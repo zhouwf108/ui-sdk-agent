@@ -1,24 +1,72 @@
 {
-  "name": "@ui-sdk/agent-driver",
-  "version": "0.0.0",
+  "name": "@ui-sdk-agent/driver",
+  "version": "0.1.0-alpha.0",
   "private": true,
   "type": "module",
-  "description": "Framework-agnostic driver layer for the @ui-sdk/core page agent: policy, confirm, task scope, wait, bridge and MCP adapters.",
-  "keywords": ["ui-sdk", "agent", "mcp", "driver", "accessibility"],
+  "description": "Framework-agnostic driver layer for the @ui-sdk/core page agent: policy, confirm, task scope, wait, affordances, bridge and MCP adapters.",
+  "keywords": [
+    "ui-sdk",
+    "agent",
+    "mcp",
+    "driver",
+    "accessibility"
+  ],
   "exports": {
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./contract": {
+      "types": "./src/types.ts"
+    },
+    "./affordances": {
+      "types": "./src/affordances.ts",
+      "default": "./src/affordances.ts"
+    },
+    "./bridge": {
+      "types": "./src/bridge.ts",
+      "default": "./src/bridge.ts"
+    },
+    "./bridge/server": {
+      "types": "./src/bridge-server.ts",
+      "default": "./src/bridge-server.ts"
+    },
+    "./mcp": {
+      "types": "./src/mcp.ts",
+      "default": "./src/mcp.ts"
+    },
+    "./remote": {
+      "types": "./src/remote.ts",
+      "default": "./src/remote.ts"
+    },
+    "./gateway": {
+      "types": "./src/gateway.ts",
+      "default": "./src/gateway.ts"
     }
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "build": "pnpm build:node",
+    "build:node": "esbuild src/bridge-server.ts src/mcp.ts --bundle --platform=node --format=esm --packages=external --outdir=dist/node --out-extension:.js=.mjs"
   },
   "peerDependencies": {
-    "@ui-sdk/core": ">=0.1.0-beta.24 <0.2"
+    "@ui-sdk/core": ">=0.1.0-beta.24 <0.2",
+    "ws": "^8.23.1"
+  },
+  "peerDependenciesMeta": {
+    "ws": {
+      "optional": true
+    }
   },
   "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/ws": "^8.18.2",
     "@ui-sdk/core": "0.1.0-beta.24",
-    "typescript": "~6.0.3"
+    "esbuild": "^0.28.2",
+    "jsdom": "^28.1.0",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2",
+    "ws": "^8.23.1"
   }
 }

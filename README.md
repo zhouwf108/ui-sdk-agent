@@ -4,9 +4,9 @@ Vite + Vue 3 + TypeScript + Tailwind CSS + [UI SDK](https://ui-sdk.dev) 的起�
 
 ```
 apps/web                示例应用（用户 / 角色管理 + 组件预览）
-packages/agent-driver   @ui-sdk/agent-driver 包骨架（当前只有类型草案）
-bridge/                 页面桥服务（Node，独立于构建）
-mcp/                    页面 MCP server（stdio，零依赖）
+packages/agent-driver   @ui-sdk-agent/driver：driver 层 + 桥 + MCP + 视觉层
+bridge/                 页面桥服务（Node，薄壳）
+mcp/                    页面 MCP server（stdio，薄壳）
 ```
 
 分支约定：`master` 保留改造前的单包结构，新功能都在 `develop` 上做。
@@ -32,7 +32,8 @@ pnpm build       # 类型检查 + 生产构建
 pnpm test        # primitive 与页面测试
 pnpm typecheck   # 递归跑各包的类型检查
 pnpm preview     # 预览构建产物
-pnpm bridge      # 起页面桥服务，127.0.0.1:5174
+pnpm bridge      # 构建驱动包并起页面桥，127.0.0.1:5174
+pnpm build:driver # 只构建 packages/agent-driver/dist/node（桥与 MCP 用）
 ```
 
 ## 目录
@@ -46,16 +47,15 @@ apps/web/
   public/
   src/
     App.vue            # 渲染用户管理页面
-    main.ts            # 挂载应用，DEV 下暴露 window.agent，注册 WebMCP 工具
-    agent.ts           # ui-sdk agent 桥（createAgent）
-    bridge.ts          # 页面侧 WebSocket 客户端
+    main.ts            # 挂载应用，DEV 下暴露 window.agent / window.agentTask，接桥与 WebMCP
+    agent.ts           # createDriver：策略、确认、在场、任务；affordances 视觉层
     style.css          # Tailwind 入口 + UI SDK 默认皮肤 + 主题覆盖
     components/        # 用户管理、角色管理、确认框、组件预览
     data/              # 用户与角色示例数据
-    lib/               # 表格 primitive、agent 视觉层、命令解析
+    lib/               # 表格 primitive、高亮、命令解析、WebMCP 注册
 packages/agent-driver/
-  src/types.ts         # 接口草案（只有类型）
-  README.md            # 包的定位与边界
+  src/                 # createDriver / wait / affordances / bridge / mcp / remote
+  README.md            # 包的定位、API 与安全模型
 docs/                  # 跨包的说明与路线图
 ```
 
@@ -87,21 +87,22 @@ docs/                  # 跨包的说明与路线图
 
 ## AI agent 桥
 
-`apps/web/src/agent.ts` 用 `createAgent()` 建桥，`main.ts` 里：
+页面侧的执行面来自 `packages/agent-driver`（`@ui-sdk-agent/driver`）：
 
-```ts
-if (import.meta.env.DEV) window.agent = agent        // 控制台调试
-registerTools(agent, { allow: (step) => !step.confirm })  // WebMCP，浏览器不支持时是空操作
-```
+- `apps/web/src/agent.ts` 用 `createDriver()` 包住 core 的 `createAgent`：`policy` 决定放行 / 确认 / 拒绝，`presence` 判断页面上有没有人能回答，`confirm` 接到 `AgentConfirmHost`，`allow` 负责在改动前高亮目标组件。
+- `main.ts` 里 DEV 环境暴露 `window.agent` / `window.agentTask`，`src/lib/webmcp.ts` 把 `snapshot` / `query` / `act` 注册到浏览器的 WebMCP，`attachBridge(driver, …)` 连本机桥。
 
 控制台示例：
 
 ```js
 window.agent.snapshot()
 await window.agent.act({ steps: [{ ref: "角色筛选", action: "setValue", args: ["编辑"] }] })
+window.agentTask.begin("添加角色并绑定用户")   // 跨多次 act 的任务
 ```
 
 页面侧可用的开关：`data-agent-confirm="..."`（必须人来按）、`data-agent-hidden`（对 agent 不可见）、`data-agent-secret`（值显示 `[redacted]`）。自定义 primitive 要在 `definePrimitive` 里加 `agent: { actions: [...] }` 才会暴露动作（见 `user-grid.ts` 的 `focusCell`）。
+
+外部调用方走桥（`pnpm bridge`）或 MCP（`node mcp/ui-sdk-page.mjs`），两条通道共用同一个 driver，不存在「换个入口就绕过确认」。细节见 [packages/agent-driver/README.md](packages/agent-driver/README.md)。
 
 
 ## 样式约定

@@ -26,6 +26,7 @@ import type {
   ObservedChange,
   createAgent,
 } from "@ui-sdk/core/agent"
+import type { DriverError } from "./errors"
 
 // ─────────────────────────────────────────────────────────────
 // 0. 从 core 派生，而不是抄一遍
@@ -75,15 +76,10 @@ export type DriverErrorCode =
   | "invalid"
   | "disposed"
 
-export interface DriverError extends Error {
-  readonly code: DriverErrorCode
-  /** 失败发生在哪一步（若已知）。 */
-  readonly step?: AgentStep
-  /** 便于宿主记录的附加信息；不要往里塞页面内容。 */
-  readonly detail?: Record<string, unknown>
-}
-
-export declare function isDriverError(value: unknown): value is DriverError
+/**
+ * 错误类是 [`./errors`](./errors.ts) 里的 `DriverError`：带 `code`、`step`、`detail`，
+ * 过桥或过 MCP 时按同一形状序列化。这里只留错误码。
+ */
 
 // ─────────────────────────────────────────────────────────────
 // 2. 策略：谁能做什么
@@ -239,6 +235,8 @@ export interface ActOptions {
   task?: string
   /** 覆盖本次调用的单步确认上限。 */
   confirmTimeout?: number
+  /** 这次调用来自哪条通道；策略通常按它分流。缺省 `"embedded"`。 */
+  source?: DriverSource
 }
 
 /**
@@ -252,6 +250,28 @@ export interface DriverAgent {
   subscribe(listener: (change: ObservedChange) => void): () => void
   /** 原样的三件 JSON Schema，可直接交给 WebMCP 或模型 API。 */
   readonly tools: readonly ToolSpec[]
+}
+
+/**
+ * 跨进程的异步面。
+ *
+ * 为什么需要它：页面里的 `snapshot()` 是同步的（core 直接读内存），而 HTTP / stdio
+ * 那头不可能同步拿到结果。MCP 与桥的调用方都只用这个接口，页面侧用
+ * `localGateway(driver)` 适配，进程外用 `connectRemotePage(options)`。
+ */
+export interface PageGateway {
+  snapshot(): Promise<SnapshotResult>
+  query(input: QueryInput): Promise<QueryResult>
+  act(input: ActInput, options?: ActOptions): Promise<ActOutcome>
+  /** 读变更记录；`clear` 为 true 时读完清空。 */
+  observe(options?: { clear?: boolean }): Promise<ObservedChange[]>
+  wait(condition: WaitCondition, options?: WaitOptions): Promise<WaitResult>
+  task(
+    op: "begin" | "end" | "status",
+    label?: string,
+  ): Promise<{ open: boolean; label: string; depth: number; ageMs: number }>
+  state(): DriverState
+  close?(): void
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -318,6 +338,11 @@ export interface DriverState {
 
 export type StateListener = (state: DriverState) => void
 
+/** 能订阅状态的最小面：页面内的 driver 与测试替身都满足。 */
+export interface StateSource {
+  subscribe(listener: StateListener): () => void
+}
+
 // ─────────────────────────────────────────────────────────────
 // 8. driver 本体
 // ─────────────────────────────────────────────────────────────
@@ -363,7 +388,7 @@ export interface DriverOptions {
   confirmTimeoutMs?: number
 }
 
-export declare function createDriver(options?: DriverOptions): LocalDriver
+/** 工厂实现见 [`./driver`](./driver.ts)：`createDriver(options)`。 */
 
 // ─────────────────────────────────────────────────────────────
 // 9. 桥：页面侧客户端 + Node 侧服务端
@@ -429,7 +454,7 @@ export interface BridgeClient {
   dispose(): void
 }
 
-export declare function attachBridge(page: LocalDriver, options: BridgeClientOptions): BridgeClient
+/** 页面侧实现见 [`./bridge`](./bridge.ts)：`attachBridge(page, options)`。 */
 
 export interface BridgeRequestAuth {
   origin?: string
@@ -476,10 +501,10 @@ export interface BridgeServer {
   close(): Promise<void>
 }
 
-export declare function createBridgeServer(options?: BridgeServerOptions): BridgeServer
+/** 服务端实现见 [`./bridge-server`](./bridge-server.ts)：`createBridgeServer(options)`。 */
 
-/** 跨进程的 Driver：方法映射到 `BridgeCall`，`state` 是最后一次已知值。 */
-export interface RemoteDriverOptions {
+/** 跨进程的页面：方法映射到 `BridgeCall`，`state` 是最后一次已知值。 */
+export interface RemotePageOptions {
   url: string
   token?: string
   /** 多个页面时按 id / URL 片段 / 标题挑。 */
@@ -487,7 +512,7 @@ export interface RemoteDriverOptions {
   timeoutMs?: number
 }
 
-export declare function connectRemoteDriver(options: RemoteDriverOptions): Driver
+/** 跨进程实现见 [`./remote`](./remote.ts)：`connectRemotePage(options)`。 */
 
 // ─────────────────────────────────────────────────────────────
 // 10. MCP：只做机制，身份留接缝
@@ -515,7 +540,7 @@ export interface McpActor {
 
 export interface McpCallContext {
   actor: McpActor | null
-  page: Driver
+  page: PageGateway
   tool: string
   signal: AbortSignal
 }
@@ -529,8 +554,18 @@ export type DefaultToolName =
   | "page_task"
   | "page_wait"
 
-/** `ToolSpec` 是三种 schema 的联合，所以只能交叉，不能 `extends`。 */
-export type McpToolSpec = ToolSpec & {
+/** 工具入参的 JSON Schema。刻意不绑 core 的那份联合类型：MCP 工具可以自定义。 */
+export interface JsonSchema {
+  type: string
+  properties?: Record<string, unknown>
+  required?: readonly string[]
+  additionalProperties?: boolean
+}
+
+export interface McpToolSpec {
+  name: string
+  description: string
+  inputSchema: JsonSchema
   /** 覆盖默认实现；默认实现把工具名映射到 agent / task / wait。 */
   handle?: (args: Record<string, unknown>, context: McpCallContext) => Promise<unknown>
 }
@@ -548,7 +583,7 @@ export interface AuditEntry {
 
 export interface McpServerOptions {
   /** 一次会话对应哪个页面。找不到返回 null，工具调用回 `no-page`。 */
-  resolveDriver(request: McpAuthRequest): Driver | null | Promise<Driver | null>
+  resolvePage(request: McpAuthRequest): PageGateway | null | Promise<PageGateway | null>
   /** 返回 null 表示未认证；未配置时不校验（仅 stdio / 回环合理）。 */
   authenticate?(request: McpAuthRequest): McpActor | null | Promise<McpActor | null>
   /** 工具级授权。默认全部放行 —— 默认档的边界靠传输，不靠这里假装有权限系统。 */
@@ -567,13 +602,18 @@ export interface McpServerOptions {
 }
 
 export interface McpServer {
-  /** 收一条 JSON-RPC 消息，返回一条响应；传输不在本层。 */
-  handle(message: unknown): Promise<unknown>
+  /**
+   * 收一条 JSON-RPC 消息，返回一条响应；传输不在本层。
+   *
+   * `request` 描述这条消息从哪来（stdio / http、token、headers、sessionId），
+   * 交给 `resolvePage` 与 `authenticate`。通知（没有 id）返回 null。
+   */
+  handle(message: unknown, request?: McpAuthRequest): Promise<unknown>
   readonly tools: readonly McpToolSpec[]
   close(): Promise<void>
 }
 
-export declare function createMcpServer(options: McpServerOptions): McpServer
+/** 服务端实现见 [`./mcp`](./mcp.ts)：`createMcpServer(options)`。 */
 
 /**
  * 本地参考档：stdio + 回环桥 + 可选 token。
@@ -588,7 +628,7 @@ export interface StdioServerOptions extends Partial<McpServerOptions> {
   timeoutMs?: number
 }
 
-export declare function runStdioServer(options?: StdioServerOptions): Promise<void>
+/** 参考 stdio 入口见 [`./mcp`](./mcp.ts)：`runStdioServer(options)`。 */
 
 // ─────────────────────────────────────────────────────────────
 // 11. 视觉层（v0.1 包含）
@@ -635,6 +675,16 @@ export interface Affordances {
   update(patch: Partial<AffordancesOptions>): void
   /** `update({ enabled })` 的简写。 */
   setEnabled(enabled: boolean): void
+  /** 跟着 driver 的状态自动亮灭；返回退订函数。 */
+  follow(source: StateSource): () => void
+  /**
+   * 把这个视觉层重新抬进 top layer 的最上层。
+   *
+   * 原生 `<dialog>.showModal()` 与 ui-sdk 的 `popover` 都会进顶层，
+   * 但前者不派发 `toggle`，监听不到——宿主弹确认框之后要回来叫一声，
+   * 否则轮廓会被遮罩压住。
+   */
+  raise(): void
 }
 
-export declare function createAffordances(options?: AffordancesOptions): Affordances
+/** 实现见 [`./affordances`](./affordances.ts)：`createAffordances(options)`。 */

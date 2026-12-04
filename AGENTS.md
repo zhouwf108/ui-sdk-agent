@@ -16,7 +16,7 @@ Before using ui-sdk, follow the `ui-sdk` skill if it is installed, and read `app
 
 To build a new component, also search `apps/web/node_modules/@ui-sdk/vue/docs/core.md` by heading, and read `rendering.md` next to it.
 
-The agent bridge is wired in `src/agent.ts` and `src/main.ts`: `createAgent()` exposes `snapshot` / `query` / `act`, DEV builds put it on `window.agent`, and `registerTools(agent, { allow })` publishes it over WebMCP.
+The agent bridge is wired in `src/agent.ts` and `src/main.ts`: `createDriver()` from `@ui-sdk-agent/driver` wraps core's `createAgent` with policy / confirm / presence / task scope, DEV builds put `driver.agent` on `window.agent` and `driver.task` on `window.agentTask`, and `src/lib/webmcp.ts` publishes `snapshot` / `query` / `act` over WebMCP. `attachBridge(driver, …)` connects the same driver to the local bridge.
 
 ## Pages the agent can see
 
@@ -38,9 +38,10 @@ Users and roles live in one in-memory singleton (`users`, `roles` refs). There i
 
 ## Permissions: `data-agent-confirm`
 
-`allowStep` in `src/agent.ts` is the only permission check in the app — the console bridge, WebMCP, the MCP server and the WebSocket bridge all go through it.
+`createAppDriver()` in `src/agent.ts` is the only place policy is decided — the console, WebMCP, the MCP server and the WebSocket bridge all go through the one driver, so no entry point can bypass it.
 
-- Mark any write action with `data-agent-confirm="…"`. Unattended callers then get the in-page prompt (`AgentConfirmHost.vue`) with that text; refusing fails the step with `The person said no to "…"`.
+- The `policy` option maps `step.confirm` to `"confirm"`; `presence()` returns `canAskPerson() && document.visibilityState !== "hidden"`, so an unattended page fails fast with `needs-person` instead of waiting five minutes.
+- The `confirm` option renders the in-page prompt (`AgentConfirmHost.vue`) through `askPerson`. `withPersonPresent(...)` bypasses the prompt for commands the person typed themselves (the DEV panel uses it) by flipping the module-level counter the policy reads.
 - The prompt is a **native `<dialog>` + `showModal()`** teleported to `body`, not `window.confirm` and not a ui-sdk `Dialog`. Reason: an already-open ui-sdk dialog makes ui-sdk's overlay stack *queue* the second one, so the confirm never appeared and the agent's `press` hung until timeout. A native modal dialog goes straight into the top layer and sits above any open ui-sdk dialog.
 - `allow` returns a `Promise<boolean>`, so nothing blocks and the page keeps rendering while it waits. Esc counts as "拒绝".
 - Delete confirmation is attached to the **row-level** delete button (no other dialog is open at that moment), so the prompt appears normally.
@@ -48,43 +49,37 @@ Users and roles live in one in-memory singleton (`users`, `roles` refs). There i
 - If the prompt goes away without an answer (host unmounts, browser closes the dialog), `setConfirmHost(false)` / the `close` handler settle it as a refusal — the caller gets `The person said no to "…"` instead of waiting for its own timeout.
 - The whole prompt is marked `data-agent-hidden`, so the agent can neither see it nor press its own "允许".
 - Do not add a second policy elsewhere. A new entry point that calls `agent.act` inherits the gate for free.
-- `withPersonPresent(...)` bypasses the prompt for commands the person typed themselves (the DEV panel uses it).
 
 ## Seeing what the agent does: the highlight
 
 `src/lib/agent-highlight.ts` paints the component an agent is about to touch, so a person can follow along.
 
-- The hook is `pointAt(step)` inside `allowStep`: core awaits `allow` before every step, so highlighting there covers the console, the DEV panel, WebMCP and the WebSocket bridge at once. `allowStep` has already waited a paint frame + 180 ms, so the ring is visible *before* the value changes.
+- The hook is `pointAt(step)` inside the driver's `allow` option: the driver awaits it before every step, so highlighting there covers the console, the DEV panel, WebMCP and the WebSocket bridge at once. `pointAt` waits a paint frame + 180 ms, so the ring is visible *before* the value changes.
 - It only sets `data-agent-target="current"` (plus a `position: fixed` `.agent-chip` with the sentence `agent 设置「角色筛选」`) and clears it to `"settled"`, which the CSS fades out. Outline and box-shadow only — never layout, so nothing jumps.
 - The fade-out is driven by `agent.subscribe` in `src/agent.ts`: any change with `source === "agent"` settles whatever is in flight (a «press 创建 → 对话框关闭» change lands on the dialog, not on the button). A 3 s watchdog and `settle()` on a refused confirm cover steps that change nothing; `clearHighlights()` runs on every route change.
-- `allowStep` keeps a `WeakSet` of steps it has seen: core asks `options.allow` **and** the caller's `allow` in turn, and four entry points pass the same function, so without it every step would highlight and confirm twice.
+- The driver keeps its own `WeakSet` per run, so a step is highlighted and confirmed once even if the step object is visited twice.
 - Colors come from `--agent-highlight` in `src/style.css`; `prefers-reduced-motion` drops the pulse but keeps the ring.
 
 ## 「agent 正在操作这个页面」
 
-`src/lib/agent-frame.ts` adds one whole-viewport glow while steps are running, so anyone looking at the window knows an agent is driving.
+`@ui-sdk-agent/driver/affordances` draws one whole-viewport glow plus a badge while the driver is busy. `src/agent.ts` only does `createAffordances().follow(driver)`; the app's `src/style.css` keeps the two colours (`--agent-highlight` / `--agent-wait`) and nothing else.
 
-- It is **not** a border: `.agent-frame-glow` paints two inset shadows (34 px and 120 px falloff) inside a fixed `inset: 0` layer, so the edge fades into the page over ~150 px.
-- **It lives in the top layer.** ui-sdk's dialogs, menus and toasts are `popover="manual"` + `showPopover()`, so no `z-index` can reach above them; `.agent-frame` uses the same trick and `raiseToTop()` re-enters it on every step and every change. (`hidePopover()` + `showPopover()` throws if the state is off, hence the guard.)
-- **A dialog is two popovers that arrive late.** `Backdrop` and the dialog panel each call `showPopover()` *after* the click handler returns — later than the last `raiseToTop()` — so raising before the press is not enough: the scrim lands on top of the glow and dims it for as long as the agent takes to think about the next step. `watchTopLayer()` closes that gap: it listens for `toggle` on `document` in the **capture** phase (the event does not bubble), ignores `newState !== "open"` and its own element (its own hide/show dispatches the same event), and re-raises inside `requestAnimationFrame` — one frame later both the backdrop and the panel are in, and the last entrant is the glow. Verified in a real browser by hit-testing `elementFromPoint` at the viewport edges: with the watcher the edge hit is `.agent-frame-glow`, without it the backdrop, and a dialog deliberately re-raised is back under the glow within a frame. `agent-frame.test.ts` locks the deferral, the self-toggle and the `closed` case.
-- The breathing is that layer's `opacity` (0.4 ↔ 1, 2.2 s). The parent `.agent-frame` owns the on/off fade, so the two animations never fight.
-- `allowStep` calls `agentBusy()` before it decides anything, and `agent.subscribe` calls it again on every `source === "agent"` change: a slow step (a save) does not let the glow go out mid-flight.
-- **A run has explicit edges.** `agent.act` is exported as a wrapper (`src/agent.ts`) that calls `agentRunStart(steps.length)` before core runs and `agentRunEnd()` in `finally`. The glow therefore goes out when the call returns, not "1 s after it looked quiet"; `MIN_ON` (1.5 s) is the only concession so a 200 ms single-step command is still seen. `agentStep()` advances the badge (`agent 正在操作此页面 · 2/3`), and `agentRunEnd()` never closes while a confirm is waiting.
-- **A task can outlive a run.** `agentTaskStart(label)` / `agentTaskEnd()` (bridge method `task`, MCP tool `page_task`, and `window.agentTask` in dev) wrap a whole request: while a task is open, `agentRunEnd()` only resets the badge progress and leaves the glow on, so "switch page → open dialog → fill → submit" reads as one continuous operation instead of blinking once per `act`. The label goes on the badge (`agent：添加角色并绑定用户 · 2/3`), which is the agent's only way to tell the person what it is doing. `agentTaskStatus()` reports `{ open, label, depth, since }`. Tasks nest and can interleave with acts; the last `end` closes, and 120 s without activity closes on its own in case a caller forgets. Without a task, everything behaves exactly as before — one `act`, one run, glow out when it returns.
-- **Nothing else may close it mid-run.** `agentIdle()` is a no-op while `runs > 0` or `tasks > 0` — a route change (`router.afterEach` still calls it), a form closing, or any other "tidy up" request during a live act would otherwise cut the glow and make one act look like two. The end belongs to `agentRunEnd()` / `agentTaskEnd()` alone.
-- The idle timer (1 s) is only a fallback for activity that never went through `act`; while a run is live its callback does nothing.
-- Before `askPerson(...)` the same code calls `settle()` + `agentWaiting()`: the **component ring** steps aside (the confirm dialog is the thing to look at), but the glow **stays on and turns amber** (`--agent-wait`) with the badge reading `等待你确认`. It keeps breathing while the person thinks — no idle timer at all, because the page must not look "quiet" when the agent is actually stuck waiting.
-- The amber stays until the run is over, not just until the answer: allowing switches back to `--agent-highlight` + `agent 正在操作此页面` (the remaining steps still run), and only `agentIdle()` at the end — or a refusal / Esc / timeout — turns it off.
-- `AgentConfirmHost` calls `raiseAgentFrame()` right after `showModal()`: a native modal dialog enters the top layer later than the glow and would otherwise sit on top of it.
+- It is **not** a border: `.uis-agent-glow` paints inset shadows inside a fixed `inset: 0` layer, so the edge fades into the page.
+- **It lives in the top layer.** ui-sdk's dialogs, menus and toasts are `popover="manual"` + `showPopover()`, so no `z-index` can reach above them; the layer uses the same trick and re-enters on every state change. (`hidePopover()` + `showPopover()` throws if the state is off, hence the guard.)
+- **A dialog is two popovers that arrive late.** `Backdrop` and the dialog panel each call `showPopover()` *after* the click handler returns — later than the last raise — so raising before the press is not enough: the scrim lands on top of the glow and dims it while the agent thinks. The layer listens for `toggle` on `document` in the **capture** phase (the event does not bubble), ignores `newState !== "open"` and its own element, and re-raises inside `requestAnimationFrame`. Verified in a real browser by hit-testing `elementFromPoint` at the viewport edges; `affordances.test.ts` locks the deferral, the self-toggle and the `closed` case.
+- **A run has explicit edges.** The driver opens a run when `act()` starts and closes it when the call returns, not "1 s after it looked quiet"; `MIN_ON` (1.5 s) is the only concession so a 200 ms single-step command is still seen. The badge reads `agent 正在操作此页面 · 2/3`.
+- **A task can outlive a run.** `driver.task.begin(label)` / `end()` (bridge `task`, MCP `page_task`, `window.agentTask` in dev) wrap a whole request: while a task is open the glow stays on between acts, so "switch page → open dialog → fill → submit" reads as one continuous operation. The label goes on the badge (`agent：添加角色并绑定用户 · 2/3`). Tasks nest, and 120 s without activity closes an abandoned one.
+- Before `askPerson(...)` the driver switches to `phase: "waiting"`: the **component ring** steps aside (the confirm dialog is the thing to look at), but the glow **stays on and turns amber** with the badge reading `等待你确认`. No idle timer while waiting — the page must not look "quiet" when the agent is stuck on a person.
+- `AgentConfirmHost` calls `raiseFrame()` right after `showModal()`: a native modal dialog enters the top layer later than the glow and does not dispatch `toggle`, so without this call the scrim covers the outline.
 - The layer is `pointer-events: none` and `aria-hidden` — it never blocks a click, never joins the accessibility tree, and never appears in `snapshot`.
-- `prefers-reduced-motion` keeps a steady 0.8 glow instead of the pulse (amber included). The badge text is the last-resort signal for anyone who misses the glow.
+- `prefers-reduced-motion` keeps a steady glow instead of the pulse (amber included). The badge text is the last-resort signal for anyone who misses the glow.
 
 ## WebSocket bridge
 
-`src/bridge.ts` (page side) + `bridge/server.mjs` (Node, no Vite dependency) connect the page to local callers. It works in dev **and** production on purpose: whether to expose it is a deployment decision, not a build flag.
+`attachBridge(driver, …)` in `src/main.ts` (page side) + `bridge/server.mjs` (Node, no Vite dependency, a thin shell over `@ui-sdk-agent/driver/bridge/server`) connect the page to local callers. It works in dev **and** production on purpose: whether to expose it is a deployment decision, not a build flag.
 
 ```sh
-pnpm bridge                                             # 127.0.0.1:5174
+pnpm bridge                                             # 127.0.0.1:5174（会先构建驱动包）
 curl -s localhost:5174/agent/status
 curl -s -X POST localhost:5174/agent -H 'Content-Type: application/json' \
   -d '{"method":"snapshot"}'
@@ -92,18 +87,20 @@ curl -s -X POST localhost:5174/agent -H 'Content-Type: application/json' \
   -d '{"method":"act","args":{"steps":[{"ref":"角色筛选","action":"setValue","args":["编辑"]}]}}'
 ```
 
-- Methods: `snapshot`, `query`, `act`, `observe`, `task`. Add `"target": "page-2"` (or a URL/title fragment) when several pages are connected.
-- `task` takes `{"op":"begin"|"end"|"status","label":"…"}` and is the outer scope for a user request that needs several `act` calls (switch page → open dialog → fill → submit → confirm). While a task is open the glow stays lit between acts, so the person sees one continuous operation instead of a blink per call; it closes at `end`, or on its own after 120 s without activity. `begin` returns the live `{ open, label, depth, since }`, `end` without an open task is an error, and `status` only reads.
-- Page side defaults to `ws://127.0.0.1:5174/__agent`; set `VITE_AGENT_BRIDGE_URL` to change it, or to `off` to disable.
-- Safety: binds `127.0.0.1` only, checks `Origin` on both the WS handshake and HTTP requests, sets no CORS header, and supports `AGENT_BRIDGE_TOKEN`. In production set the token, and keep the port off any public interface.
+- Methods: `snapshot`, `query`, `act`, `observe`, `task`, `wait`, `state`. Add `"target": "page-2"` (or a URL/title fragment) when several pages are connected.
+- `task` takes `{"op":"begin"|"end"|"status","label":"…"}` and is the outer scope for a user request that needs several `act` calls (switch page → open dialog → fill → submit → confirm). While a task is open the glow stays lit between acts; it closes at `end`, or on its own after 120 s without activity. `begin` returns the live `{ open, label, depth, ageMs }`.
+- Failures carry `{ code, message }` (`timeout` / `needs-person` / `refused` / `denied` / `no-page` / `invalid` / `disposed`), so a caller can tell "wait" from "no page" without parsing text.
+- Page side defaults to `ws://127.0.0.1:5174/__agent`; set `VITE_AGENT_BRIDGE_URL` to change it, or to `off` to disable. `VITE_AGENT_BRIDGE_TOKEN` is appended as `?token=`.
+- Safety: binds `127.0.0.1` only and **refuses to start** on any other host without an `authenticate` hook; checks `Origin` on both the WS handshake and HTTP requests; sets no CORS header; supports `AGENT_BRIDGE_TOKEN`.
 
 ## MCP server
 
-`mcp/ui-sdk-page.mjs` exposes the bridge as MCP tools (`page_snapshot`, `page_query`, `page_act`, `page_observe`, `page_task`, `page_eval`), zero dependencies. Two backends:
+`mcp/ui-sdk-page.mjs` is a thin shell over `@ui-sdk-agent/driver/mcp`: six tools (`page_snapshot`, `page_query`, `page_act`, `page_observe`, `page_task`, `page_wait`) over stdio, bridge-only (no CDP, no `page_eval`).
 
-- **The rule lives on the tool surface, not in docs.** `initialize` returns an `instructions` block whose first line is the task rule; `page_act`'s description repeats it where the decision is made; `page_task` takes a `label` that shows on the badge, so the agent has a reason to use it. `page_act` results echo `{ task }`, and two acts within 30 s without a task add a `hint` — the agent can't see the glow, so its state has to come back in the result.
-- `UI_SDK_BRIDGE_URL=http://127.0.0.1:5174/agent` — uses the WebSocket bridge; no debug port needed. `page_eval` is unavailable here.
-- unset — talks CDP directly; needs a browser started with `--remote-debugging-port`, and `page_eval` works.
+- **The rule lives on the tool surface, not in docs.** `initialize` returns an `instructions` block whose first line is the task rule; `page_act`'s description repeats it where the decision is made; `page_task` takes a `label` that shows on the badge, so the agent has a reason to use it. Two acts within 30 s without a task add a `hint` to the result — the agent can't see the glow, so its state has to come back in the result.
+- `page_wait` replaces "snapshot, sleep, snapshot": `appear` / `disappear` / `value` / `text` / `action` / `change` / `quiet`, and a timeout is an error with `code: "timeout"`, not `false`.
+- `UI_SDK_BRIDGE_URL` defaults to `http://127.0.0.1:5174/agent`; `UI_SDK_BRIDGE_TOKEN` and `UI_SDK_BRIDGE_TARGET` are passed through.
+- Build first: `pnpm build:driver` (the shell imports `packages/agent-driver/dist/node/mcp.mjs`).
 
 Register it in the host's MCP config (Zhima reads `~/.zhima/mcp.json`):
 
@@ -113,11 +110,11 @@ Register it in the host's MCP config (Zhima reads `~/.zhima/mcp.json`):
   "env": { "UI_SDK_BRIDGE_URL": "http://127.0.0.1:5174/agent" } } } }
 ```
 
-`node mcp/smoke-test.mjs` checks the protocol end to end.
+`node mcp/smoke-test.mjs` checks the protocol end to end (needs `pnpm dev` + `pnpm bridge`).
 
-Recorded but not implemented: `docs/agent-roadmap.md` lists the known gaps (act timeout, observe cursor, `page_wait`, confirm fatigue, policy table, WebMCP task tool…), each with the file and line it was measured at.
+Known gaps still recorded in `docs/agent-roadmap.md`: act timeout, observe cursor, confirm fatigue, policy table, WebMCP task tool.
 
-`packages/agent-driver/` is where those gaps land: `src/types.ts` is the interface draft (types only, no implementation), `README.md` draws the boundary — framework-agnostic core, bridge and MCP as adapters, identity left to the host.
+`packages/agent-driver/` implements the driver layer: `createDriver` + wait + task scope + affordances + bridge + MCP, all framework-agnostic. Its `README.md` is the contract; the app in `apps/web` is the reference integration.
 
 ## Component preview `/preview`
 

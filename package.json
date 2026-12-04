@@ -10,7 +10,8 @@
     "preview": "pnpm --filter @ui-sdk-example/web preview",
     "test": "pnpm --filter @ui-sdk-example/web test",
     "typecheck": "pnpm -r --if-present typecheck",
-    "bridge": "node bridge/server.mjs"
+    "build:driver": "pnpm -C packages/agent-driver build",
+    "bridge": "pnpm build:driver && node bridge/server.mjs"
   },
   "dependencies": {
     "ws": "^8.23.1"

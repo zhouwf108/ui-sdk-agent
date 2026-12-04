@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
-import { raiseAgentFrame } from "@/lib/agent-frame"
+import { raiseFrame } from "@/agent"
 import { answerPerson, asking, setConfirmHost } from "@/lib/confirm-person"
 
 /**
@@ -27,7 +27,7 @@ watch(open, async (value) => {
     if (typeof element.showModal === "function") element.showModal()
     else element.setAttribute("open", "")
     // showModal 会把 dialog 排到 top layer 最上面，把它上面那圈「等待你确认」再抬回来
-    raiseAgentFrame()
+    raiseFrame()
     rejectButton.value?.focus()
   } else if (element.open && typeof element.close === "function") {
     element.close()

@@ -1,9 +1,8 @@
-import { registerTools } from "@ui-sdk/vue/agent"
+import { attachBridge } from "@ui-sdk-agent/driver/bridge"
 import { createApp } from "vue"
-import { agent, allowStep } from "./agent"
-import { announcePage, connectAgentBridge } from "./bridge"
-import { agentIdle, agentTaskEnd, agentTaskStart, agentTaskStatus } from "./lib/agent-frame"
+import { agent, driver } from "./agent"
 import { clearHighlights } from "./lib/agent-highlight"
+import { registerWebMcpTools } from "./lib/webmcp"
 import App from "./App.vue"
 import { router } from "./router"
 import "./style.css"
@@ -11,7 +10,7 @@ import "./style.css"
 createApp(App).use(router).mount("#app")
 
 /**
- * 开发环境把桥挂到 window 上，方便在控制台直接调试：
+ * 开发环境把 agent 挂到 window 上，方便在控制台直接调试：
  *   window.agent.snapshot()
  *   await window.agent.act({ steps: [{ ref: "角色筛选", action: "setValue", args: ["编辑"] }] })
  *   window.agentTask.begin("添加角色并绑定用户")   // 一次跨多轮 act 的任务
@@ -21,28 +20,17 @@ createApp(App).use(router).mount("#app")
 declare global {
   interface Window {
     agent: typeof agent
-    agentTask?: {
-      begin: (label?: string) => void
-      end: () => void
-      status: () => ReturnType<typeof agentTaskStatus>
-    }
+    agentTask?: typeof driver.task
   }
 }
 
 if (import.meta.env.DEV) {
   window.agent = agent
-  window.agentTask = {
-    begin: agentTaskStart,
-    end: agentTaskEnd,
-    status: agentTaskStatus,
-  }
+  window.agentTask = driver.task
 }
 
-/**
- * 把 snapshot / query / act 注册到浏览器的 WebMCP（document.modelContext）。
- * 不支持 WebMCP 的浏览器里这是空操作，控制台调试不受影响。
- */
-registerTools(agent, { allow: allowStep })
+/** 浏览器内置 agent（WebMCP）里的 snapshot / query / act。不支持的浏览器是空操作。 */
+registerWebMcpTools(agent)
 
 /**
  * 页面桥：连本机的 ui-sdk 桥服务（默认 ws://127.0.0.1:5174/__agent），
@@ -55,18 +43,30 @@ registerTools(agent, { allow: allowStep })
 const configured = import.meta.env.VITE_AGENT_BRIDGE_URL as string | undefined
 const bridgeUrl = configured && configured.trim() ? configured : "ws://127.0.0.1:5174/__agent"
 
+/** 换路由后把新地址报给桥；连上之前是空操作。 */
+let announce = () => {}
+
+export function announcePage(): void {
+  announce()
+}
+
 if (bridgeUrl !== "off") {
-  connectAgentBridge(bridgeUrl)
+  const token = (import.meta.env.VITE_AGENT_BRIDGE_TOKEN as string | undefined)?.trim()
+  const client = attachBridge(driver, {
+    url: bridgeUrl,
+    ...(token ? { token } : {}),
+    announce: () => ({ url: location.href, title: document.title }),
+  })
+  announce = () => client.announce()
 }
 
 /**
  * 换路由后把新地址报给桥。注册在 router.ts 的 afterEach 之后，
  * 所以跑的时候 document.title 已经是新页面的标题。
  *
- * 顺便收掉 agent 的痕迹：旧页面的高亮和整屏边框都别再留着。
+ * 顺便收掉 agent 的痕迹：旧页面的高亮别再留着。
  */
 router.afterEach(() => {
   clearHighlights()
-  agentIdle()
   announcePage()
 })

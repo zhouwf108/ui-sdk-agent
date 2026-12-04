@@ -61,6 +61,11 @@ export function answerPerson(ok: boolean) {
   settle?.(ok)
 }
 
+/** 页面上有没有挂确认框。没挂就别问：driver 直接判 `needs-person`，不占满超时。 */
+export function canAskPerson(): boolean {
+  return hosted
+}
+
 /** 确认框挂载 / 卸载时登记，只由 AgentConfirmHost 调用。 */
 export function setConfirmHost(value: boolean) {
   hosted = value

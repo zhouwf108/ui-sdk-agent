@@ -1,13 +1,23 @@
 # Agent 能力优化清单
 
-> 状态：**待办**，2026-12-04 记录，尚未实施。
-> 每条都基于当时的代码核对，证据写到文件:行；改动前请自行确认行号是否漂移。
+> 状态：2026-12-04 记录。**其中一批已在 `packages/agent-driver` 0.1.0-alpha.0 落地**，
+> 其余仍是待办；每条都基于当时的代码核对，证据写到文件:行，改动前请自行确认行号是否漂移。
+
+## 已落地（0.1.0-alpha.0）
+
+- **B1 `page_wait`**：7 种条件，超时是 `code: "timeout"` 的错误而不是 `ok:false`。
+- **C3 无人值守快速失败**：driver 的 `presence()` 为假时直接 `needs-person`，不弹框、不等 5 分钟。
+- **D2 `page_eval`**：整个移除（连 CDP 后端一起），没有「默认关」这种半开状态。
+- **E2 工具列表随后端裁剪**：MCP 固定六个工具、桥是唯一后端，不再有两套工具面。
+- **E3 协议层单测**：`mcp.test.ts`（14）、`bridge-server.test.ts`（8）、`remote.test.ts`（6）。
+- **A2 的一部分**：页面侧 `localGateway` 保留 200 条环形日志；游标（`since`）还没做。
+- **D3 的一部分**：`audit` 钩子已接（工具、身份、裁决、耗时、结果）；落库仍在宿主。
 
 ## 现状盘点
 
-- **一个策略点**：`allowStep`（`src/agent.ts:49`）——控制台、DEV 面板、WebMCP、WebSocket 桥、MCP 全从这里过。
-- **五个入口**：`window.agent`（dev）、`AgentPanel`（命令解析）、WebMCP（`registerTools`）、WebSocket 桥（`src/bridge.ts` + `bridge/server.mjs`）、MCP（`mcp/ui-sdk-page.mjs`，6 个工具，两套后端）。
-- **三层可见性**：组件光圈（`agent-highlight.ts`）→ 整屏呼吸（`agent-frame.ts`）→ 角标文字。
+- **一个策略点**：`createAppDriver()` 的 `policy`（`apps/web/src/agent.ts`）——控制台、DEV 面板、WebMCP、WebSocket 桥、MCP 全从这个 driver 过。
+- **五个入口**：`window.agent`（dev）、`AgentPanel`（命令解析）、WebMCP（`lib/webmcp.ts`）、WebSocket 桥（`attachBridge` + `bridge/server.mjs`）、MCP（`mcp/ui-sdk-page.mjs`，6 个工具，桥是唯一后端）。
+- **三层可见性**：组件光圈（`agent-highlight.ts`）→ 整屏呼吸（`@ui-sdk-agent/driver/affordances`）→ 角标文字。
 - **两级作用域**：`run`（一次 act）与 `task`（一次用户请求，可跨 act）。
 
 ## Agent 能力与框架的边界（已核对）
