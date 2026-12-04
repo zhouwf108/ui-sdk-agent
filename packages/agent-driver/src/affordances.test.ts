@@ -166,6 +166,28 @@ describe("affordances", () => {
     aff.unmount()
   })
 
+  it("任务/一轮还在进行时，闲置计时器不收灯", async () => {
+    const aff = createAffordances({ minOnMs: 0, idleMs: 20 })
+    aff.mount()
+    const source = stateSource()
+    aff.follow(source)
+
+    source.emit(
+      snapshot({ phase: "busy", task: { id: "t1", label: "", ageMs: 0, acts: 0 } }),
+    )
+    expect(frame()?.dataset.state).toBe("on")
+
+    // 超过 idleMs 与 minOnMs，且状态没有再变化：任务还开着，灯必须还在
+    await tick(120)
+    expect(frame()?.dataset.state).toBe("on")
+
+    source.emit(snapshot({ phase: "idle" }))
+    await tick(30)
+    expect(frame()?.dataset.state).toBe("off")
+
+    aff.unmount()
+  })
+
   it("作为 popover 时抹掉 UA 默认外观，轮廓才是整屏", () => {
     const aff = createAffordances({ minOnMs: 0, idleMs: 0 })
     aff.mount()

@@ -235,15 +235,22 @@ export function createAffordances(options: AffordancesOptions = {}): Affordances
     watchTopLayer()
   }
 
+  /**
+   * 该不该收灯：等人确认时不收；**还有任务或一轮 act 在跑也不收**。
+   *
+   * 这一条是关键：闲置计时器只是兜底，不能替「结束」做决定。少了 busy 判断，
+   * agent 在两步之间想超过 1 秒，灯就会被计时器收掉，下一次状态变化再亮起来——
+   * 人看到的就是「呼吸灯一断一断」。
+   */
   function closeWhenAllowed(): void {
-    if (!frame || state?.phase === "waiting") {
+    if (!frame || state?.phase === "waiting" || state?.phase === "busy") {
       return
     }
     const left = config.minOnMs - (Date.now() - shownAt)
     if (left > 0) {
       clearTimeout(timer)
       timer = setTimeout(() => {
-        if (state?.phase !== "waiting") {
+        if (state?.phase !== "waiting" && state?.phase !== "busy") {
           setState("off")
         }
       }, left)
