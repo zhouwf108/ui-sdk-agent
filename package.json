@@ -1,36 +1,21 @@
 {
-  "name": "ui-sdk",
+  "name": "ui-sdk-workspace",
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "packageManager": "pnpm@10.28.2",
   "scripts": {
-    "dev": "vite",
-    "bridge": "node bridge/server.mjs",
-    "build": "vue-tsc -b && vite build",
-    "test": "vitest run",
-    "preview": "vite preview"
+    "dev": "pnpm --filter @ui-sdk-example/web dev",
+    "build": "pnpm --filter @ui-sdk-example/web build",
+    "preview": "pnpm --filter @ui-sdk-example/web preview",
+    "test": "pnpm --filter @ui-sdk-example/web test",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "bridge": "node bridge/server.mjs"
   },
   "dependencies": {
-    "@tanstack/vue-form": "^1.33.6",
-    "@tanstack/vue-table": "^9.3.1",
-    "@ui-sdk/core": "^0.1.0-beta.24",
-    "@ui-sdk/vue": "^0.1.0-beta.24",
-    "vue": "^3.5.46",
-    "vue-router": "^5.6.0",
     "ws": "^8.23.1"
   },
-  "devDependencies": {
-    "@tailwindcss/vite": "^4.3.5",
-    "@testing-library/dom": "^10.4.2",
-    "@testing-library/vue": "^8.1.0",
-    "@types/node": "^26.6.6",
-    "@vitejs/plugin-vue": "^6.0.11",
-    "@vue/tsconfig": "^0.9.1",
-    "jsdom": "^28.1.0",
-    "tailwindcss": "^4.3.5",
-    "typescript": "~6.0.3",
-    "vite": "^8.4.0",
-    "vitest": "^5.1.2",
-    "vue-tsc": "^3.3.14"
+  "pnpm": {
+    "onlyBuiltDependencies": ["vue-demi"]
   }
 }

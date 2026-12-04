@@ -1,12 +1,20 @@
 # AGENTS.md
 
+## 仓库结构
+
+pnpm workspace。应用在 `apps/web/`，新包在 `packages/`；`bridge/` 与 `mcp/` 留在根目录——外部连接器按绝对路径引用它们，不要移动。
+
+- 下文凡写 `src/…`、`vite.config.ts`，都指 `apps/web/` 下的同名文件。
+- 依赖装在各包自己的 `node_modules`（pnpm 不做提升），读库文档要用 `apps/web/node_modules/…`。
+- 分支：`master` 是改造前的单包结构，功能开发在 `develop` 上。
+
 ## ui-sdk
 
 This project uses ui-sdk (`@ui-sdk/vue` + `@ui-sdk/core`) on Vue 3.5+.
 
-Before using ui-sdk, follow the `ui-sdk` skill if it is installed, and read `node_modules/@ui-sdk/vue/docs/llms.txt`.
+Before using ui-sdk, follow the `ui-sdk` skill if it is installed, and read `apps/web/node_modules/@ui-sdk/vue/docs/llms.txt`.
 
-To build a new component, also search `node_modules/@ui-sdk/vue/docs/core.md` by heading, and read `rendering.md` next to it.
+To build a new component, also search `apps/web/node_modules/@ui-sdk/vue/docs/core.md` by heading, and read `rendering.md` next to it.
 
 The agent bridge is wired in `src/agent.ts` and `src/main.ts`: `createAgent()` exposes `snapshot` / `query` / `act`, DEV builds put it on `window.agent`, and `registerTools(agent, { allow })` publishes it over WebMCP.
 
@@ -76,7 +84,7 @@ Users and roles live in one in-memory singleton (`users`, `roles` refs). There i
 `src/bridge.ts` (page side) + `bridge/server.mjs` (Node, no Vite dependency) connect the page to local callers. It works in dev **and** production on purpose: whether to expose it is a deployment decision, not a build flag.
 
 ```sh
-npm run bridge                                          # 127.0.0.1:5174
+pnpm bridge                                             # 127.0.0.1:5174
 curl -s localhost:5174/agent/status
 curl -s -X POST localhost:5174/agent -H 'Content-Type: application/json' \
   -d '{"method":"snapshot"}'
@@ -108,6 +116,8 @@ Register it in the host's MCP config (Zhima reads `~/.zhima/mcp.json`):
 `node mcp/smoke-test.mjs` checks the protocol end to end.
 
 Recorded but not implemented: `docs/agent-roadmap.md` lists the known gaps (act timeout, observe cursor, `page_wait`, confirm fatigue, policy table, WebMCP task tool…), each with the file and line it was measured at.
+
+`packages/agent-driver/` is where those gaps land: `src/types.ts` is the interface draft (types only, no implementation), `README.md` draws the boundary — framework-agnostic core, bridge and MCP as adapters, identity left to the host.
 
 ## Component preview `/preview`
 
@@ -148,6 +158,6 @@ This project pins `@tanstack/vue-table` v9 and `@tanstack/vue-form` v1. v9 is a 
 
 The installed packages ship their own agent docs — read them before changing table code:
 
-- `node_modules/@tanstack/vue-table/skills/getting-started/SKILL.md`
-- `node_modules/@tanstack/vue-table/skills/table-state/SKILL.md`
-- `node_modules/@tanstack/vue-table/skills/migrate-v8-to-v9/SKILL.md`
+- `apps/web/node_modules/@tanstack/vue-table/skills/getting-started/SKILL.md`
+- `apps/web/node_modules/@tanstack/vue-table/skills/table-state/SKILL.md`
+- `apps/web/node_modules/@tanstack/vue-table/skills/migrate-v8-to-v9/SKILL.md`

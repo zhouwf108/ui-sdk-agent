@@ -1,6 +1,15 @@
 # ui-sdk 前端工程
 
-Vite + Vue 3 + TypeScript + Tailwind CSS + [UI SDK](https://ui-sdk.dev) 的起始项目。
+Vite + Vue 3 + TypeScript + Tailwind CSS + [UI SDK](https://ui-sdk.dev) 的起始项目，现在是一个 pnpm workspace：
+
+```
+apps/web                示例应用（用户 / 角色管理 + 组件预览）
+packages/agent-driver   @ui-sdk/agent-driver 包骨架（当前只有类型草案）
+bridge/                 页面桥服务（Node，独立于构建）
+mcp/                    页面 MCP server（stdio，零依赖）
+```
+
+分支约定：`master` 保留改造前的单包结构，新功能都在 `develop` 上做。
 
 ## 技术栈
 
@@ -17,31 +26,43 @@ Vite + Vue 3 + TypeScript + Tailwind CSS + [UI SDK](https://ui-sdk.dev) 的起�
 ## 命令
 
 ```bash
-npm install
-npm run dev      # 本地开发
-npm run build    # 类型检查 + 生产构建
-npm test         # primitive 与页面测试
-npm run preview  # 预览构建产物
+pnpm install     # 安装全部 workspace 依赖
+pnpm dev         # 本地开发（= pnpm -C apps/web dev）
+pnpm build       # 类型检查 + 生产构建
+pnpm test        # primitive 与页面测试
+pnpm typecheck   # 递归跑各包的类型检查
+pnpm preview     # 预览构建产物
+pnpm bridge      # 起页面桥服务，127.0.0.1:5174
 ```
 
 ## 目录
 
 ```
-src/
-  App.vue          # 渲染用户管理页面
-  main.ts          # 挂载应用，DEV 下暴露 window.agent，注册 WebMCP 工具
-  agent.ts         # ui-sdk agent 桥（createAgent）
-  style.css        # Tailwind 入口 + UI SDK 默认皮肤 + 主题覆盖
-  components/      # 用户管理页面与新增用户 Dialog
-  data/users.ts    # 用户与角色示例数据
-  lib/             # 基于 createGridFocus 的表格 primitive
-vite.config.ts     # Vue、Tailwind 插件与 @ 别名
+apps/web/
+  index.html
+  vite.config.ts       # Vue、Tailwind 插件与 @ 别名
+  vitest.config.ts
+  tsconfig*.json
+  public/
+  src/
+    App.vue            # 渲染用户管理页面
+    main.ts            # 挂载应用，DEV 下暴露 window.agent，注册 WebMCP 工具
+    agent.ts           # ui-sdk agent 桥（createAgent）
+    bridge.ts          # 页面侧 WebSocket 客户端
+    style.css          # Tailwind 入口 + UI SDK 默认皮肤 + 主题覆盖
+    components/        # 用户管理、角色管理、确认框、组件预览
+    data/              # 用户与角色示例数据
+    lib/               # 表格 primitive、agent 视觉层、命令解析
+packages/agent-driver/
+  src/types.ts         # 接口草案（只有类型）
+  README.md            # 包的定位与边界
+docs/                  # 跨包的说明与路线图
 ```
 
 ## 表格与表单的分工
 
 - **`@tanstack/vue-table` v9**：只做数据模型 —— 列定义、排序状态、列筛选状态、`getRowModel()`。
-- **`@ui-sdk/core` 的 `createGridFocus`**：只做交互 —— 一个 tab stop、方向键 / Home / End / PageUp，见 `src/lib/user-grid.ts`。
+- **`@ui-sdk/core` 的 `createGridFocus`**：只做交互 —— 一个 tab stop、方向键 / Home / End / PageUp，见 `apps/web/src/lib/user-grid.ts`。
 - **`@tanstack/vue-form`**：字段值与校验；**ui-sdk `Field` / `FieldError`** 负责把错误接到 `aria-invalid`、`aria-describedby`。
 - **Tailwind**：视觉。
 
@@ -66,7 +87,7 @@ vite.config.ts     # Vue、Tailwind 插件与 @ 别名
 
 ## AI agent 桥
 
-`src/agent.ts` 用 `createAgent()` 建桥，`main.ts` 里：
+`apps/web/src/agent.ts` 用 `createAgent()` 建桥，`main.ts` 里：
 
 ```ts
 if (import.meta.env.DEV) window.agent = agent        // 控制台调试
@@ -85,7 +106,7 @@ await window.agent.act({ steps: [{ ref: "角色筛选", action: "setValue", args
 
 ## 样式约定
 
-`src/style.css` 中按官方推荐顺序引入样式：
+`apps/web/src/style.css` 中按官方推荐顺序引入样式：
 
 ```css
 @layer ui-sdk;
