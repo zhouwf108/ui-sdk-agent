@@ -165,4 +165,20 @@ describe("affordances", () => {
     expect(document.querySelectorAll(".uis-agent-frame")).toHaveLength(1)
     aff.unmount()
   })
+
+  it("作为 popover 时抹掉 UA 默认外观，轮廓才是整屏", () => {
+    const aff = createAffordances({ minOnMs: 0, idleMs: 0 })
+    aff.mount()
+
+    const css = document.getElementById("ui-sdk-agent-driver-affordances")?.textContent ?? ""
+    // UA 会给 [popover] 加 margin:auto + fit-content + border + padding，
+    // 不覆盖的话 inset:0 会缩成居中的小块，整屏呼吸就“看不见”了
+    expect(css).toContain("margin: 0")
+    expect(css).toContain("padding: 0")
+    expect(css).toContain("border: 0")
+    expect(css).toContain("width: auto")
+    expect(css).toContain("overflow: hidden")
+
+    aff.unmount()
+  })
 })

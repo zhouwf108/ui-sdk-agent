@@ -27,6 +27,16 @@ const CSS = `
 .uis-agent-frame {
   position: fixed;
   inset: 0;
+  /* 作为 popover 时 UA 会给它一套默认外观（居中、fit-content、边框、内边距），
+     不抹掉的话整屏轮廓会缩成角标周围的一小块 */
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: hidden;
   pointer-events: none;
   opacity: 0;
   transition: opacity 180ms ease;

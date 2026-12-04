@@ -168,6 +168,9 @@ frames.follow(driver)
   压不过；本层用同一招，并监听 `toggle`（捕获阶段）把自己重新抬到最上面，
   否则弹窗遮罩一铺，呼吸就被压暗。原生 `<dialog>.showModal()` 不派发 `toggle`，
   所以确认框打开后要调一次 `raise()`。
+- **抹平 `[popover]` 的 UA 默认外观**：浏览器会给它 `margin: auto`、`fit-content`、
+  `border`、`padding`，不清掉的话 `inset: 0` 会缩成角标周围的一小块——看起来就像
+  「轮廓没了」。
 - 等人确认时**不灭，只换色**（`waitingTone`）。灯灭会让人以为 agent 走了。
 - 最短点亮 1500ms：三两步的操作原本不到一秒，没下限就像什么都没发生。
 - 默认开启；`setEnabled(false)` 整层关掉，`update()` 运行时热改颜色 / 文案 / 时长。
