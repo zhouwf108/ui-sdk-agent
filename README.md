@@ -1,0 +1,123 @@
+# ui-sdk 前端工程
+
+Vite + Vue 3 + TypeScript + Tailwind CSS + [UI SDK](https://ui-sdk.dev) 的起始项目。
+
+## 技术栈
+
+| 依赖 | 用途 |
+| --- | --- |
+| [Vite](https://vite.dev) | 开发与构建 |
+| [Vue 3](https://vuejs.org) | 视图框架（`<script setup lang="ts">`） |
+| [Tailwind CSS v4](https://tailwindcss.com) | 工具类样式，通过 `@tailwindcss/vite` 插件接入 |
+| `@ui-sdk/vue` | headless 组件，按入口导入，如 `@ui-sdk/vue/button` |
+| `@ui-sdk/core` | 组件行为层（peer 依赖），并提供默认皮肤 `web.css` |
+| [`@tanstack/vue-table`](https://tanstack.com/table) | 表格数据模型（v9）：排序、按列筛选、行模型 |
+| [`@tanstack/vue-form`](https://tanstack.com/form) | 新增用户表单的值与校验 |
+
+## 命令
+
+```bash
+npm install
+npm run dev      # 本地开发
+npm run build    # 类型检查 + 生产构建
+npm test         # primitive 与页面测试
+npm run preview  # 预览构建产物
+```
+
+## 目录
+
+```
+src/
+  App.vue          # 渲染用户管理页面
+  main.ts          # 挂载应用，DEV 下暴露 window.agent，注册 WebMCP 工具
+  agent.ts         # ui-sdk agent 桥（createAgent）
+  style.css        # Tailwind 入口 + UI SDK 默认皮肤 + 主题覆盖
+  components/      # 用户管理页面与新增用户 Dialog
+  data/users.ts    # 用户与角色示例数据
+  lib/             # 基于 createGridFocus 的表格 primitive
+vite.config.ts     # Vue、Tailwind 插件与 @ 别名
+```
+
+## 表格与表单的分工
+
+- **`@tanstack/vue-table` v9**：只做数据模型 —— 列定义、排序状态、列筛选状态、`getRowModel()`。
+- **`@ui-sdk/core` 的 `createGridFocus`**：只做交互 —— 一个 tab stop、方向键 / Home / End / PageUp，见 `src/lib/user-grid.ts`。
+- **`@tanstack/vue-form`**：字段值与校验；**ui-sdk `Field` / `FieldError`** 负责把错误接到 `aria-invalid`、`aria-describedby`。
+- **Tailwind**：视觉。
+
+几个 v9 特有的坑，改代码前先看：
+
+1. 特性和**行模型**都要登记，只登记特性时 state 变了行不变：
+
+   ```ts
+   const features = tableFeatures({
+     columnFilteringFeature,
+     rowSortingFeature,
+     filteredRowModel: createFilteredRowModel(),
+     sortedRowModel: createSortedRowModel(),
+     filterFns: { equals: filterFn_equals },
+     sortFns: { text: sortFn_text },
+   })
+   ```
+
+2. 单元格 `id` 用**位置**（`user-grid-${row}-${col}`），不要用 `cell.id`：后者随排序变化，网格会丢掉活动单元格。
+3. 排序 / 筛选会改变行数，越界的 `active` 会让网格失去 tab stop；`user-grid.ts` 里用 `inRange` 兜底并 `ensureActive()` 收回第一格。
+4. `form.handleSubmit()` 在 `canSubmit` 为 false 时不会再跑校验，错误文案会停在旧值 —— 所以每个字段都配了 `onChange` 校验。
+
+## AI agent 桥
+
+`src/agent.ts` 用 `createAgent()` 建桥，`main.ts` 里：
+
+```ts
+if (import.meta.env.DEV) window.agent = agent        // 控制台调试
+registerTools(agent, { allow: (step) => !step.confirm })  // WebMCP，浏览器不支持时是空操作
+```
+
+控制台示例：
+
+```js
+window.agent.snapshot()
+await window.agent.act({ steps: [{ ref: "角色筛选", action: "setValue", args: ["编辑"] }] })
+```
+
+页面侧可用的开关：`data-agent-confirm="..."`（必须人来按）、`data-agent-hidden`（对 agent 不可见）、`data-agent-secret`（值显示 `[redacted]`）。自定义 primitive 要在 `definePrimitive` 里加 `agent: { actions: [...] }` 才会暴露动作（见 `user-grid.ts` 的 `focusCell`）。
+
+
+## 样式约定
+
+`src/style.css` 中按官方推荐顺序引入样式：
+
+```css
+@layer ui-sdk;
+@import 'tailwindcss';
+@import '@ui-sdk/core/web.css' layer(components);
+```
+
+`web.css` 提供默认外观，落在 `components` 层，因此 Tailwind 工具类（utilities 层）总能覆盖它。也可以删掉 `web.css` 这一行，完全用 Tailwind 自己写样式。
+
+默认皮肤是直角风格（`--ui-radius: 0`），且颜色用 `light-dark()` 跟随系统主题。本项目页面只有浅色设计，因此在 layer 之外固定了浅色并覆盖圆角：
+
+```css
+:root {
+  color-scheme: light;
+  --ui-radius: 0.5rem;
+}
+```
+
+写在 layer 之外才能盖过 `components` 层里的默认值；同理可以覆盖 `--ui-primary`、`--ui-border` 等变量。
+
+## 使用组件
+
+```ts
+import { Button } from '@ui-sdk/vue/button'
+import { Switch, SwitchThumb } from '@ui-sdk/vue/switch'
+import { Toggle } from '@ui-sdk/vue/toggle'
+```
+
+多部件组件（如 Dialog）从同一入口导入各部分：
+
+```ts
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@ui-sdk/vue/dialog'
+```
+
+组件通过 `data-*` 属性暴露状态，可直接配合 Tailwind 变体使用，例如 `data-pressed:bg-neutral-900`、`data-checked:`。文档：<https://ui-sdk.dev/docs/vue/installation>
