@@ -12,13 +12,6 @@ import type {
 
 const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"])
 
-const DEFAULT_ORIGINS = [
-  "http://localhost:5173",
-  "http://127.0.0.1:5173",
-  "http://localhost:4173",
-  "http://127.0.0.1:4173",
-]
-
 const CODES = new Set<string>([
   "timeout",
   "needs-person",
@@ -47,15 +40,15 @@ type Entry = {
 /**
  * 桥服务端：页面连进来，调用方走 HTTP。
  *
- * 默认配置本身就窄：只绑回环、校验 Origin、不放 CORS 头、可选 token。
- * 想绑到外部地址必须自己提供 `authenticate` —— 没有就等于拒绝启动，
- * 不是「默认放行 + 文档提醒」。
+ * **监听地址、端口、允许的来源都由调用方传入**：包不默认 `127.0.0.1:5174`，
+ * 也不读环境变量——那是启动脚本的部署策略。包只保留自己的安全底线：
+ * 绑非回环地址没有 `authenticate` 就拒绝启动，不是「默认放行 + 文档提醒」。
  */
-export function createBridgeServer(options: BridgeServerOptions = {}): BridgeServer {
-  const host = options.host ?? "127.0.0.1"
-  const port = options.port ?? 5174
+export function createBridgeServer(options: BridgeServerOptions): BridgeServer {
+  const host = options.host
+  const port = options.port
   const path = options.path ?? "/__agent"
-  const origins = [...(options.origins ?? DEFAULT_ORIGINS)]
+  const origins = [...options.origins]
   const token = options.token ?? ""
   const timeoutMs = options.timeoutMs ?? 320_000
 

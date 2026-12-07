@@ -73,14 +73,22 @@ const client = attachBridge(driver, {
 })
 ```
 
-Node 侧：
+Node 侧（地址、端口、允许的来源都由调用方给）：
 
 ```ts
 import { createBridgeServer } from "@ui-sdk-agent/driver/bridge/server"
 
-const server = createBridgeServer({ port: 5174, token: process.env.AGENT_TOKEN })
+const server = createBridgeServer({
+  host: "127.0.0.1",
+  port: 5174,
+  origins: ["http://localhost:5173"],
+  token: process.env.AGENT_TOKEN,
+})
 await server.listen()
 ```
+
+包不替你选地址：`host` / `port` / `origins` 都是必填；默认值、环境变量属于启动脚本
+（本仓库的 `bridge/server.mjs` 负责那部分）。
 
 然后任何能发 HTTP 的进程都可以：
 
@@ -98,8 +106,11 @@ curl -s -X POST localhost:5174/agent -H 'Content-Type: application/json' \
 ```ts
 import { createMcpServer, runStdioServer } from "@ui-sdk-agent/driver/mcp"
 
-// 本地参考档：stdio + 回环桥 + 环境变量里的 token
-runStdioServer()
+// 本地参考档：stdio；桥地址与 token 由调用方传入（包不读环境变量）
+runStdioServer({
+  bridgeUrl: "http://127.0.0.1:5174/agent",
+  token: process.env.AGENT_TOKEN,
+})
 
 // 生产：接自家身份
 createMcpServer({

@@ -86,7 +86,7 @@ Users and roles live in one in-memory singleton (`users`, `roles` refs). There i
 
 ## WebSocket bridge
 
-`attachBridge(driver, …)` in `src/main.ts` (page side) + `bridge/server.mjs` (Node, no Vite dependency, a thin shell over `@ui-sdk-agent/driver/bridge/server`) connect the page to local callers. It works in dev **and** production on purpose: whether to expose it is a deployment decision, not a build flag.
+`attachBridge(driver, …)` in `src/agent/bridge.ts` (page side) + `bridge/server.mjs` (Node, no Vite dependency, a thin **project** adapter over `@ui-sdk-agent/driver/bridge/server`) connect the page to local callers. It works in dev **and** production on purpose: whether to expose it is a deployment decision, not a build flag.
 
 ```sh
 pnpm bridge                                             # 127.0.0.1:5174（会先构建驱动包）
@@ -101,7 +101,7 @@ curl -s -X POST localhost:5174/agent -H 'Content-Type: application/json' \
 - `task` takes `{"op":"begin"|"end"|"status","label":"…"}` and is the outer scope for a user request that needs several `act` calls (switch page → open dialog → fill → submit → confirm). While a task is open the glow stays lit between acts; it closes at `end`, or on its own after 120 s without activity. `begin` returns the live `{ open, label, depth, ageMs }`.
 - Failures carry `{ code, message }` (`timeout` / `needs-person` / `refused` / `denied` / `no-page` / `invalid` / `disposed`), so a caller can tell "wait" from "no page" without parsing text.
 - Page side defaults to `ws://127.0.0.1:5174/__agent`; set `VITE_AGENT_BRIDGE_URL` to change it, or to `off` to disable. `VITE_AGENT_BRIDGE_TOKEN` is appended as `?token=`.
-- Safety: binds `127.0.0.1` only and **refuses to start** on any other host without an `authenticate` hook; checks `Origin` on both the WS handshake and HTTP requests; sets no CORS header; supports `AGENT_BRIDGE_TOKEN`.
+- Safety: the package requires `host` / `port` / `origins` from the caller (no defaults, no env reads inside `packages/agent-driver/src`); it **refuses to start** on any non-loopback host without an `authenticate` hook, checks `Origin` on both the WS handshake and HTTP requests, sets no CORS header, and forwards `token`. The project shell owns `AGENT_BRIDGE_HOST/PORT/ORIGINS/TOKEN` and its defaults.
 
 ## MCP server
 
@@ -109,8 +109,8 @@ curl -s -X POST localhost:5174/agent -H 'Content-Type: application/json' \
 
 - **The rule lives on the tool surface, not in docs.** `initialize` returns an `instructions` block whose first line is the task rule; `page_act`'s description repeats it where the decision is made; `page_task` takes a `label` that shows on the badge, so the agent has a reason to use it. Two acts within 30 s without a task add a `hint` to the result — the agent can't see the glow, so its state has to come back in the result.
 - `page_wait` replaces "snapshot, sleep, snapshot": `appear` / `disappear` / `value` / `text` / `action` / `change` / `quiet`, and a timeout is an error with `code: "timeout"`, not `false`.
-- `UI_SDK_BRIDGE_URL` defaults to `http://127.0.0.1:5174/agent`; `UI_SDK_BRIDGE_TOKEN` and `UI_SDK_BRIDGE_TARGET` are passed through.
-- Build first: `pnpm build:driver` (the shell imports `packages/agent-driver/dist/node/mcp.mjs`).
+- `UI_SDK_BRIDGE_URL` (default `http://127.0.0.1:5174/agent`), `UI_SDK_BRIDGE_TOKEN` and `UI_SDK_BRIDGE_TARGET` are read **by the shell only**; the package's `runStdioServer({ bridgeUrl, token, target })` has no defaults and no env access.
+- Build first: `pnpm build:driver` (the shell imports `@ui-sdk-agent/driver/mcp`, whose export points at `dist/node/mcp.mjs`).
 
 Register it in the host's MCP config (Zhima reads `~/.zhima/mcp.json`):
 

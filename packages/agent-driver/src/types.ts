@@ -432,7 +432,7 @@ export type PageFrame =
 export type ServerFrame = BridgeCall
 
 export interface BridgeClientOptions {
-  /** `ws://127.0.0.1:5174/__agent` */
+  /** 由调用方传入，例如 `ws://127.0.0.1:5174/__agent`。 */
   url: string
   /** 服务端要求时带在查询串上。 */
   token?: string
@@ -472,13 +472,20 @@ export interface BridgePageInfo {
 }
 
 export interface BridgeServerOptions {
-  /** 默认 127.0.0.1。 */
-  host?: string
-  port?: number
-  /** WebSocket 路径，默认 `/__agent`。 */
+  /**
+   * 监听地址。**必填**：包不猜部署环境，由调用方（薄壳 / 宿主）传入，
+   * 想读环境变量或默认 `127.0.0.1` 都放在那一层。
+   */
+  host: string
+  /** 监听端口。**必填**；传 0 表示让系统挑一个空闲端口。 */
+  port: number
+  /** WebSocket 路径，默认 `/__agent`（包内的协议约定，不是部署地址）。 */
   path?: string
-  /** 允许的页面来源。空数组表示不校验（仅回环时合理）。 */
-  origins?: readonly string[]
+  /**
+   * 允许的页面来源。**必填**：空数组表示不校验（仅回环时合理），
+   * 所以「放行哪些站点」必须由调用方明确表态，不由包替你决定。
+   */
+  origins: readonly string[]
   token?: string
   /** 单次调用超时，必须大于确认上限。 */
   timeoutMs?: number
@@ -623,8 +630,13 @@ export interface McpServer {
  */
 export interface StdioServerOptions extends Partial<McpServerOptions> {
   token?: string
-  /** 默认 http://127.0.0.1:5174/agent。 */
-  bridgeUrl?: string
+  /**
+   * 桥的调用地址。**必填**：包不写默认 IP / 端口，也不读环境变量——
+   * `UI_SDK_BRIDGE_URL` 之类的约定属于启动它的薄壳。
+   */
+  bridgeUrl: string
+  /** 多个页面时按 id / URL 片段 / 标题挑一个。 */
+  target?: string
   timeoutMs?: number
 }
 

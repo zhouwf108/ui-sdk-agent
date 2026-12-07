@@ -33,11 +33,11 @@
     },
     "./bridge/server": {
       "types": "./src/bridge-server.ts",
-      "default": "./src/bridge-server.ts"
+      "default": "./dist/node/bridge-server.mjs"
     },
     "./mcp": {
       "types": "./src/mcp.ts",
-      "default": "./src/mcp.ts"
+      "default": "./dist/node/mcp.mjs"
     },
     "./remote": {
       "types": "./src/remote.ts",

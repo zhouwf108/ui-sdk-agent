@@ -2,7 +2,7 @@
 import { WebSocket } from "ws"
 import { afterEach, describe, expect, it } from "vitest"
 import { createBridgeServer } from "./bridge-server"
-import type { BridgeServer } from "./types"
+import type { BridgeServer, BridgeServerOptions } from "./types"
 
 let running: BridgeServer | undefined
 let client: WebSocket | undefined
@@ -24,7 +24,7 @@ async function waitOpen(socket: WebSocket): Promise<void> {
   })
 }
 
-async function start(options: Parameters<typeof createBridgeServer>[0] = {}) {
+async function start(options: Partial<BridgeServerOptions> = {}) {
   const server = createBridgeServer({ host: "127.0.0.1", port: 0, origins: [], ...options })
   const { port } = await server.listen()
   running = server
@@ -120,7 +120,9 @@ describe("createBridgeServer", () => {
   })
 
   it("非回环地址没有 authenticate 直接拒绝构造", () => {
-    expect(() => createBridgeServer({ host: "0.0.0.0" })).toThrow(/authenticate/)
+    expect(() => createBridgeServer({ host: "0.0.0.0", port: 0, origins: [] })).toThrow(
+      /authenticate/,
+    )
   })
 
   it("status 与页面事件同步", async () => {

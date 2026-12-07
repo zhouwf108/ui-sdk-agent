@@ -446,16 +446,16 @@ export interface StdioHandle {
 }
 
 /**
- * 参考档：stdio + 回环桥，零额外依赖。
+ * 参考档：stdio + 桥，零额外依赖。
  *
- * 凭据来自环境（`UI_SDK_BRIDGE_TOKEN`），桥端会逐次校验；这一层不假装有账号体系。
- * stdout 只写 JSON-RPC，诊断一律走 stderr。
+ * 地址、token、选哪个页面全部由**调用方**传入（`StdioServerOptions`），
+ * 包不读环境变量、也不写默认 IP / 端口——`UI_SDK_BRIDGE_*` 那套约定属于
+ * `mcp/ui-sdk-page.mjs` 这类启动脚本。stdout 只写 JSON-RPC，诊断走 stderr。
  */
-export function runStdioServer(options: StdioServerOptions = {}): StdioHandle {
-  const bridgeUrl =
-    options.bridgeUrl ?? process.env.UI_SDK_BRIDGE_URL ?? "http://127.0.0.1:5174/agent"
-  const token = options.token ?? process.env.UI_SDK_BRIDGE_TOKEN ?? ""
-  const target = process.env.UI_SDK_BRIDGE_TARGET ?? ""
+export function runStdioServer(options: StdioServerOptions): StdioHandle {
+  const bridgeUrl = options.bridgeUrl
+  const token = options.token ?? ""
+  const target = options.target ?? ""
   const timeoutMs = options.timeoutMs ?? 320_000
 
   let page: PageGateway | null = null

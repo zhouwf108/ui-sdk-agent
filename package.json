@@ -16,6 +16,9 @@
   "dependencies": {
     "ws": "^8.23.1"
   },
+  "devDependencies": {
+    "@ui-sdk-agent/driver": "workspace:*"
+  },
   "pnpm": {
     "onlyBuiltDependencies": ["vue-demi"]
   }
