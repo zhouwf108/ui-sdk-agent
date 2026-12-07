@@ -7,15 +7,16 @@ import type {
 } from "./types"
 
 /**
- * 浏览器内置 agent（WebMCP）的注册。
+ * WebMCP 注册。工具清单、描述、schema 仍用 core 的 `agentTools`，只重写宿主接线。
  *
- * 为什么不直接用 core 的 `registerTools`：它在内部用 WeakMap 记住「哪个 agent
- * 配了哪把 allow」，而 driver 的 agent 是包装对象，查表落空，每次调用都退化成
- * 一条没有信息的错误。这里用同一份 `agentTools` 自己注册，执行面直接走 driver——
- * 策略、确认、任务作用域因此和桥、MCP 完全一致，不会出现「浏览器这条道绕过确认」。
+ * 不能用 core 的 `registerTools`：它靠内部 WeakMap 按 core 的 agent 对象取
+ * 带 allow 的 act/query，传进去的是我们的包装对象，取到 undefined，
+ * 每次调用只回一句 TypeError。直接注册 core 的 agent 更糟——core.act 不经过
+ * driver，`allowStep` 找不到当前 run 会直接放行，策略、确认、任务归属全丢。
+ * 所以 execute 走 `agent.act`，让四个入口汇到同一条路。
  *
- * 纯 DOM：`document.modelContext` 是实验特性，所以宿主形状收成最小面，
- * 测试可以塞一个假的；宿主不支持时整段是空操作，不抛错。
+ * `document.modelContext` 是实验特性，宿主形状收成最小面，测试可注入；
+ * 不支持时整段是空操作。
  */
 export function registerWebMcpTools(
   agent: DriverAgent,
