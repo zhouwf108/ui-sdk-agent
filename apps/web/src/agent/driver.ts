@@ -9,46 +9,23 @@ import { createHighlight } from "@ui-sdk-agent/driver/highlight"
 import { elementOf } from "@ui-sdk/vue/observe"
 import { confirm } from "./confirm"
 
-/**
- * 「有个人在旁边」的计数器（包内实现：计数、异常归零）。
- *
- * 面板里的命令是本人敲的，再弹一次确认属于重复询问；而 MCP、WebSocket 桥、
- * 浏览器内置 agent 都是无人值守的调用方，必须过确认。用计数而不是布尔，
- * 因为 act 期间可能有别的调用方嵌套，恢复时不能把别人的状态抹掉。
- */
+/** 面板里是本人敲的命令，不该再确认；MCP、桥、浏览器 agent 仍要过 confirm。 */
 export const humanScope = createHumanScope()
 
-/**
- * 逐组件高亮。ref → 元素 只能由宿主提供：包依赖它就没法跨框架复用了。
- * `mark()` 已把 resolver 的异常当成「找不到」，这里不必再包 try/catch。
- */
+/** ref → 元素只能由宿主提供（包不能依赖 Vue）；`mark()` 已把 resolver 异常当成找不到。 */
 export const highlight = createHighlight({
   resolve: (target) => elementOf(target.ref),
 })
 
-/**
- * 整屏呼吸轮廓 + 角标：只读 driver 的状态，不参与任何决策。
- *
- * 视觉层不显式 mount：第一次进入 busy 时自己建节点，
- * 测试里没真正操作页面就不会凭空多出一层 DOM。
- */
+/** 不显式 mount：首次进入 busy 才建节点，没操作过就不会多出一层 DOM。 */
 const frames = createAffordances()
 
 /**
- * 造一个接了本应用策略的 driver。
+ * 导出成工厂：测试能用同一套策略，又不会跟应用单例共享确认队列。
  *
- * 导出成工厂是为了让测试也能用同一套策略（面板命令放行、无人值守要确认），
- * 又不会跟应用里的单例共享确认队列。
- *
- * - policy：带 `data-agent-confirm` 且不是人自己发的步骤要人点头。控制台、MCP、
- *   桥、WebMCP 都汇到这一个出口，所以不存在「换个入口就绕过确认」。
- * - presence：页面上真有人能回答吗？确认框没挂载、标签页在后台时直接
- *   `needs-person`，不占满 5 分钟。
- * - onStep：开发期把每一步打到控制台；观察者抛错不会改变裁决。
- * - allow：每一步之前先把目标组件点亮。core 的 allow 是 await 的，
- *   所以人真的看得见再放行。
- * - confirm：走页面里的组件（AgentConfirmHost），不是 window.confirm——后者会
- *   把 JS 线程整个卡住，动画、订阅、桥的心跳全停。
+ * presence 为假（确认框没挂、标签页在后台）直接 `needs-person`，不空等超时；
+ * 确认走页面组件而不是 `window.confirm`——后者会卡住整个 JS 线程，
+ * 动画、订阅、桥心跳全停。
  */
 export function createAppDriver(overrides: DriverOptions = {}): LocalDriver {
   const driver = createDriver({
@@ -61,7 +38,7 @@ export function createAppDriver(overrides: DriverOptions = {}): LocalDriver {
       }
     },
     allow: async (step) => {
-      // 先亮，再改：mark() 等一帧 + dwell 才返回，人看到的一定是「先亮，后变」
+      // 先亮再改：mark() 会等一帧 + dwell，人看到的是「先亮后变」
       await highlight.mark(step)
       return true
     },
@@ -77,16 +54,15 @@ export function createAppDriver(overrides: DriverOptions = {}): LocalDriver {
     ...overrides,
   })
 
-  // 视觉层绑定在这里，不在模块顶层：拿到的是「正被使用的这个 driver」。
-  // 高亮只认 `source: "agent"` 的变更——人自己动的组件不该把指示提前关掉。
+  // 绑在工厂里而不是模块顶层：跟随的必须是实际在用的这个 driver。
   highlight.follow(driver.agent)
   frames.follow(driver)
 
   return driver
 }
 
-/** 应用里的单例：所有入口（控制台、面板、桥、MCP、WebMCP）共用它。 */
+/** 所有入口共用的单例。 */
 export const driver = createAppDriver()
 
-/** 对外只暴露 agent 面：snapshot / query / act / subscribe / tools。 */
+/** 页面组件只拿这个 agent 面。 */
 export const agent = driver.agent

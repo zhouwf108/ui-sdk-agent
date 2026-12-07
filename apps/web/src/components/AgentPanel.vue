@@ -9,7 +9,7 @@ import { roleLabel, roleOptions } from "@/data/store"
 import type { Role } from "@/data/users"
 import { COMMAND_HELP, parseCommand, type ParsedCommand } from "@/lib/agent-commands"
 
-/** 桥可以注入，测试里传自己的实例；默认用应用里的单例。 */
+/** 可注入，测试用；默认应用里的单例。 */
 const props = defineProps<{ bridge?: typeof agent }>()
 
 const bridge = computed(() => props.bridge ?? agent)

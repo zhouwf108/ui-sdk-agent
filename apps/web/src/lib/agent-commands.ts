@@ -100,10 +100,7 @@ function parseAdd(rest: string, options: RoleOption[]): ParsedCommand {
   return { kind: "add", name, email, role }
 }
 
-/**
- * 把一条中文命令解析成结构化指令：大小写与多余空白都不敏感，中英文别名等价。
- * 认识不了的输入不抛错，用 invalid / unknown 交给面板提示。
- */
+/** 认识不了的输入不抛错，交给面板提示。 */
 export function parseCommand(input: string, options: RoleOption[] = DEFAULT_ROLES): ParsedCommand {
   const raw = input.trim()
   const lowered = raw.toLowerCase()

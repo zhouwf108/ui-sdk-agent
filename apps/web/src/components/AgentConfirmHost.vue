@@ -5,13 +5,10 @@ import { asking, confirm } from "@/agent"
 /**
  * agent 的确认框。
  *
- * 三个要点：
- * - 数据驱动而不是阻塞：allow 返回 Promise，人点完才继续，页面照常渲染；
- * - 整块标了 data-agent-hidden，agent 看不见也点不到「允许」——否则它自己确认自己；
- * - 用原生 <dialog> + showModal 而不是 ui-sdk 的 Dialog：页面里可能已经开着
- *   一个 ui-sdk 弹窗，而它的弹层管理器在另一个 dialog 开着时会把这层排队，
- *   结果就是"确认请求挂起、框却不出现"。原生 dialog 直接进 top layer，
- *   叠在已有弹窗之上，跟谁都不抢。
+ * 用原生 <dialog> 而不是 ui-sdk 的 Dialog：页面里可能已经开着 ui-sdk 弹窗，
+ * 它的弹层管理器会把这一层排队，结果「请求挂起、框却不出现」；
+ * 原生 dialog 直接进 top layer，跟谁都不抢。
+ * 整块 data-agent-hidden，免得 agent 点到「允许」自己确认自己。
  */
 const open = computed(() => asking.value !== null)
 const panel = ref<HTMLDialogElement | null>(null)
