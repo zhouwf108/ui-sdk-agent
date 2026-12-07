@@ -25,3 +25,10 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# 临时产物（一次性脚本、截图、抓包输出）
+.tmp-*
+*.tmp
+tmp/
+.tmp/
+*.tmp.*
