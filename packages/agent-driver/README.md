@@ -1,66 +1,237 @@
 # @ui-sdk-agent/driver
 
-> 给 `@ui-sdk/core` 的页面 agent 补上「driver 层」：策略、人机确认、任务作用域、等待、可见反馈，以及桥与 MCP 两种传输。
-> 版本 `0.1.0-alpha.0`，包内**不含任何 UI 框架**。
+> 给 `@ui-sdk/core` 的页面 agent 加一层与 UI 框架无关的驱动：策略与确认、任务作用域、`wait`、可见反馈，以及桥和 MCP 两种传输。
+>
+> 它不是模型，也不是 agent 框架，不渲染任何组件。
 
-包名用 `@ui-sdk-agent` scope：`@ui-sdk` 是 ui-sdk 官方的 scope，没有发布权限时不能占用自己的包名在上面。
+`@ui-sdk/core` 负责「页面上有什么、怎么改」：`createAgent` 的 `snapshot` / `query` / `act`、变更流，以及 `data-agent-confirm` / `data-agent-hidden` / `data-agent-secret` 三个安全属性。本包负责改之前和改之后的事：
 
-## 它解决什么
+- 这一步准不准（`policy` / `presence` / `confirm` / `allow`）
+- 一次用户请求跨多次 `act` 时算不算同一件事（`task`）
+- 等异步结果，而不是 `setTimeout` 轮询（`wait`）
+- 人怎么看见 agent 在做什么（`highlight` / `affordances`）
+- 外部调用方怎么进来（`bridge` / MCP / WebMCP）
 
-`@ui-sdk/core` 给了三件事：`createAgent`（snapshot / query / act）、变更流、以及 `data-agent-*` 三个安全属性。它刻意不做运维层。每个把页面开放给 agent 的项目，都会重写下面这四件事：
-
-- 谁在调、允许做什么（策略 / 确认 / 拒绝 / 无人值守时怎么办）
-- 一次用户请求跨多次 `act` 时，怎么算「同一件事」
-- 等异步结果时，怎么不写成 `setTimeout` + 轮询
-- 人在页面上怎么看见 agent 正在做什么
-
-本包就是这四件事的实现，传输只是适配器。
+框架只出现在宿主侧：包只知道 DOM 和 core。
 
 ## 安装
 
+本包当前 `private: true`，没有发布到 registry；在本仓库内按 workspace 引用：
+
+```json
+{ "dependencies": { "@ui-sdk-agent/driver": "workspace:*" } }
+```
+
+peer 依赖是 `@ui-sdk/core >=0.1.0-beta.24 <0.2`；`ws` 只有 `/bridge/server` 需要，是可选 peer。
+
+页面侧子入口直接指向源码（`exports` 的 `types` / `default` 都是 `src/*.ts`，由宿主 bundler 编译）；Node 侧的两个入口指向构建产物，用之前先构建：
+
 ```sh
-pnpm add @ui-sdk-agent/driver
-# peer：@ui-sdk/core >= 0.1.0-beta.24 < 0.2
+pnpm -C packages/agent-driver build   # esbuild → dist/node/*.mjs（/bridge/server、/mcp）
 ```
 
-页面侧入口直接吃源码（`exports` 指向 `src/*.ts`，由宿主 bundler 编译）；Node 侧的桥服务端与 MCP 入口需要先构建：
-
-```sh
-pnpm -C packages/agent-driver build   # esbuild → dist/node/*.mjs
-```
-
-## 三种接法，一个内核
-
-```
-                    ┌─ 站内 agent：driver.agent.act()
-createDriver() ─────┼─ 外部 agent：/bridge（WS + HTTP）
-                    └─ 外部 agent：/mcp（stdio，或自己的 HTTP 传输）
-```
-
-策略、确认、任务、等待、状态流完全共用；差别只在事件从哪来。
-
-### 1. 站内
+## 最小用法
 
 ```ts
 import { createDriver } from "@ui-sdk-agent/driver"
 
 const driver = createDriver({
+  // 带 data-agent-confirm 的步骤要人点头，其余放行
   policy: (step) => (step.confirm ? "confirm" : "allow"),
-  confirm: (request) => appDialogs.ask(request.sentence, request.signal),  // 渲染归宿主
-  presence: () => document.visibilityState === "visible",
+  // 没人能回答时快速失败，而不是等满 5 分钟
+  presence: () => !document.hidden,
+  // 宿主渲染确认框；包只等一个 Promise<boolean>
+  confirm: (request) => askPerson(request.sentence, request.signal),
+})
+
+driver.agent.snapshot()                      // 同步：页面上有哪些组件
+await driver.agent.query({ text: "姓名" })    // 按文案或列表项查组件
+const outcome = await driver.agent.act({
+  steps: [{ ref: "角色筛选", action: "setValue", args: ["编辑"] }],
+})
+
+outcome.ok          // 整次是否成功
+outcome.decisions   // 每步的裁决：verdict / by / durationMs
+outcome.runId
+outcome.hint        // 两次 act 之间没包任务时的提醒
+
+const off = driver.agent.subscribe((change) => {
+  console.log(change.source, change.ref, change.key)   // 只有 "agent" 是 agent 改的
+})
+driver.subscribe((state) => console.log(state.phase))  // idle | busy | waiting | disposed
+driver.dispose()
+```
+
+不配置 `confirm` 时，需要确认的步骤直接以 `needs-person` 失败，不会弹任何东西。
+
+## 策略与确认
+
+每一步都走同一条路，站内、桥、MCP、WebMCP 都不能绕：
+
+1. `onStep`（可选观察点，抛错会被吞掉）
+2. `policy` → `allow`（core 的逃生口）→ `deny` 直接失败为 `denied`
+3. 需要确认时，`presence()` 为假 → `needs-person`，不调用 `confirm`
+4. `confirm()` → `true` 放行；`false` / abort / 超时 → `refused` 或 `timeout`
+
+`policy` 可以是函数，也可以是 `{ classify }`；返回 `"allow" | "confirm" | "deny"` 或 `{ verdict, reason }`：
+
+```ts
+createDriver({
+  policy: (step, context) => {
+    // context: { source, task, present, marked }
+    if (context.source !== "embedded") return "confirm"
+    return step.confirm ? "confirm" : "allow"
+  },
   allow: async (step) => {
-    await highlight(step)   // 改之前先让人看见
+    // core 的钩子，在 policy 之后；返回 false 同样按拒绝处理
+    console.log("about to run", step.component, step.action)
+    return true
+  },
+})
+```
+
+`onStep(step, { source, taskId, index })` 只读，用来打日志或埋点；`index` 从 1 开始。
+
+`act` 的第二个参数可以指定来源，缺省 `embedded`：
+
+```ts
+await driver.agent.act({ steps }, { source: "custom" })   // 桥：bridge，MCP：mcp，WebMCP：custom
+```
+
+### 谁发的：`humanScope`
+
+面板里本人敲的命令不该再确认，外部调用必须过确认。区别只是「这段调用是人发的」：
+
+```ts
+import { createDriver, createHumanScope } from "@ui-sdk-agent/driver"
+
+const human = createHumanScope()
+const driver = createDriver({
+  policy: (step) => (step.confirm && !human.active ? "confirm" : "allow"),
+})
+
+// 面板按钮里
+await human.run(() => driver.agent.act({ steps }))
+```
+
+用计数而不是布尔：`act` 期间可能有别的调用方嵌套；同步抛错和 Promise 拒绝都会归零。
+
+### 确认队列
+
+`@ui-sdk-agent/driver/confirm` 负责单飞、可中止、卸载收尾、默认不就绪；宿主只把 `pending` 渲染成自己的框：
+
+```ts
+import { createConfirmBroker } from "@ui-sdk-agent/driver/confirm"
+
+const broker = createConfirmBroker<{ sentence: string }>()
+broker.subscribe((pending) => { pendingState.value = pending })  // null 表示没有在等的
+broker.setReady(true)                                           // 确认框挂载后
+const ok = await broker.ask({ sentence: "要删除这条吗？" }, signal)
+
+createDriver({
+  presence: () => broker.ready,
+  confirm: (request) => broker.ask({ sentence: request.sentence }, request.signal),
+})
+```
+
+`presence` 用 `broker.ready` 时，框没挂载就直接 `needs-person`；如果只把 `ask` 的 `false` 传回去，driver 看到的是 `refused`。
+
+## 任务
+
+一次 `act()` 是一轮 run，有明确的开始和结束。`task` 是外层，可以包住多次 `act`、换页、开弹窗、等人：
+
+```ts
+const task = driver.task.begin("添加角色并绑定用户")
+await driver.agent.act({ steps: [...] })
+driver.task.end()                 // 没开任务时抛 invalid
+
+await driver.task.run("添加角色并绑定用户", async (scope) => {
+  await scope.act({ steps: [...] })   // 自动挂到这个任务
+  scope.attention("等你确认角色名")    // 只把视觉层切成等待，不结束任务
+})
+```
+
+- `begin(label?)` 返回 `{ id, label, ageMs, acts }`；`status()` 返回 `{ open, label, depth, ageMs }`。
+- 任务可以嵌套；120 秒没有动作会自动结束，防止调用方忘了 `end`。
+- 两次 `act` 相隔 30 秒内、又没有包任务时，第二次结果带 `hint`：agent 看不见页面上的灯，这件事必须回到结果里。
+
+## wait
+
+```ts
+const hit = await driver.wait({ kind: "appear", ref: "新增用户" })
+hit.matched?.ref
+
+await driver.wait({ kind: "value", ref: "邮箱", equals: "a@b.co" }, { timeoutMs: 3000 })
+await driver.wait({ kind: "quiet", ms: 200 })
+```
+
+7 种条件：`appear` / `disappear` / `value` / `text` / `action` / `change` / `quiet`。选项是 `timeoutMs`（默认 5000）、`intervalMs`（默认 100）、`signal`。超时抛 `DriverError`（`code: "timeout"`），不是返回 `false`；`signal` 取消抛 `refused`。
+
+## 视觉层
+
+### highlight：马上要动的是这一处
+
+```ts
+import { createHighlight } from "@ui-sdk-agent/driver/highlight"
+
+const highlight = createHighlight({
+  // 包不认识 Vue/React：ref → 元素由宿主提供
+  resolve: (target) => document.querySelector(`[data-agent-ref="${target.ref}"]`),
+})
+
+const driver = createDriver({
+  allow: async (step) => {
+    await highlight.mark(step)   // 等画过一帧 + dwell（默认 180ms）再返回
     return true
   },
 })
 
-await driver.agent.act({ steps: [{ ref: "角色筛选", action: "setValue", args: ["编辑"] }] })
+highlight.follow(driver.agent)   // source === "agent" 的变更落地就淡出
 ```
 
-`confirm` 是回调不是组件；包不渲染确认框，只负责「问、等、收尾」。`confirm` 收到
-`signal`，调用方超时或取消时 abort，宿主要据此关掉自己的框。
+- 只画 `outline` 和 `position: fixed` 的角标，不参与布局。
+- `mark()` 返回是否真的找到并点亮；`markElement(el, text?)` 不需要 resolver；`settle(ref?)` / `clear()` 收尾。
+- 角标用 `popover="manual"`，并监听 `toggle` 重新入 top layer，避免被弹窗遮罩盖住。
+- 选项：`enabled`、`tone`、`text`（`{verb}` / `{label}` / `{component}` / `{action}`）、`verbs`、`dwellMs`、`watchdogMs`（默认 3000）、`fadeMs`、`scrollIntoView`。
+- `watchdogMs` 兜住没产生变更的步骤；换路由时宿主调 `clear()`。`update()` / `setEnabled()` / `raise()` / `destroy()` 可在运行时调用。
 
-### 2. 桥（外部调用方 → 页面）
+### affordances：这个页面正由 agent 操作
+
+```ts
+import { createAffordances } from "@ui-sdk-agent/driver/affordances"
+
+const frames = createAffordances({
+  badge: { busy: "agent 正在操作此页面" },
+  watchTopLayer: true,
+})
+frames.follow(driver)
+```
+
+- 整屏呼吸轮廓 + 角标，`pointer-events: none`、`aria-hidden`，不挡点击、不进无障碍树。
+- 在 top layer 里：`watchTopLayer`（默认 `true`）监听 `toggle` / `beforetoggle` 和 `<dialog open>`，新弹层出现时自动抬回最上面；宿主自己接管层序时再关掉。
+- 等人确认时不灭，只换成 `waitingTone`（默认琥珀）并显示「等待你确认」。
+- `minOnMs` 默认 1500，`idleMs` 默认 1000；任务或一轮 run 还在跑时，闲置计时器不会收灯。
+- `update()` / `setEnabled()` / `mount()` / `unmount()` / `raise()`；`follow()` 返回退订函数。
+
+## WebMCP
+
+```ts
+import { registerWebMcpTools } from "@ui-sdk-agent/driver/webmcp"
+
+const dispose = registerWebMcpTools(driver.agent, {
+  onError: (error, tool) => console.warn(tool, error),
+})
+```
+
+- 宿主有 `document.modelContext` 才注册，不支持时是空操作；测试可以用 `context` 注入假宿主。
+- 工具清单来自 core 的 `agentTools`，但 `execute` 走 driver，策略、确认、任务和桥 / MCP 一致。
+- 标注：`snapshot` 只读、`act` 有副作用、三者内容都不可信。
+- 执行失败按返回形状返回（`act` → `{ ok: false, error }`），不把异常丢给浏览器；单个工具注册被拒不影响其余。
+- `dispose()` 或传入的 `signal` 会 abort 交给宿主的 signal。
+
+## 桥与 MCP
+
+### 桥：外部进程 ↔ 页面
 
 页面侧：
 
@@ -69,11 +240,15 @@ import { attachBridge } from "@ui-sdk-agent/driver/bridge"
 
 const client = attachBridge(driver, {
   url: "ws://127.0.0.1:5174/__agent",
-  announce: () => ({ url: location.href, title: document.title }), // SPA 换路由后再报一次
+  token: "…",                                     // 可选，拼到查询串
+  methods: ["snapshot", "query", "act", "wait"],   // 可选，缺省全部
+  announce: () => ({ url: location.href, title: document.title }),  // SPA 换路由后再报一次
 })
+client.announce()
+client.dispose()
 ```
 
-Node 侧（地址、端口、允许的来源都由调用方给）：
+Node 侧：
 
 ```ts
 import { createBridgeServer } from "@ui-sdk-agent/driver/bridge/server"
@@ -81,16 +256,18 @@ import { createBridgeServer } from "@ui-sdk-agent/driver/bridge/server"
 const server = createBridgeServer({
   host: "127.0.0.1",
   port: 5174,
-  origins: ["http://localhost:5173"],
+  origins: [],              // 空数组 = 不校验，只适合回环
   token: process.env.AGENT_TOKEN,
 })
 await server.listen()
+server.status.pages        // [{ id, url, title, connectedAt, state? }]
+await server.close()
 ```
 
-包不替你选地址：`host` / `port` / `origins` 都是必填；默认值、环境变量属于启动脚本
-（本仓库的 `bridge/server.mjs` 负责那部分）。
-
-然后任何能发 HTTP 的进程都可以：
+- `host` / `port` / `origins` 必填，包不读环境变量、不写默认地址——那是启动脚本的事。
+- 绑非回环地址却不给 `authenticate`，构造时直接抛错；`Origin` 在 WS 握手和 HTTP 两侧都校验。
+- 方法：`snapshot` / `query` / `act` / `observe` / `task` / `wait` / `state`；多页面用 `target` 选（页面 id，或 URL / 标题片段）。
+- HTTP 是 `GET /agent/status` 与 `POST /agent`，有 token 时带 `Authorization: Bearer <token>`。
 
 ```sh
 curl -s localhost:5174/agent/status
@@ -98,222 +275,81 @@ curl -s -X POST localhost:5174/agent -H 'Content-Type: application/json' \
   -d '{"method":"snapshot"}'
 ```
 
-方法：`snapshot` / `query` / `act` / `observe` / `task` / `wait` / `state`。
-多个页面用 `"target": "page-2"`（或 URL / 标题片段）挑。
-
-### 3. MCP
+### MCP
 
 ```ts
 import { createMcpServer, runStdioServer } from "@ui-sdk-agent/driver/mcp"
 
-// 本地参考档：stdio；桥地址与 token 由调用方传入（包不读环境变量）
-runStdioServer({
-  bridgeUrl: "http://127.0.0.1:5174/agent",
-  token: process.env.AGENT_TOKEN,
-})
-
-// 生产：接自家身份
-createMcpServer({
+const server = createMcpServer({
   resolvePage: (request) => pages.forSession(request.sessionId),
-  authenticate: async (request) => idp.verify(request.token),  // actor 或 null
+  authenticate: (request) => idp.verify(request.token),   // actor 或 null
   authorize: (actor, tool, args) => acl.can(actor, tool, args),
-  audit: (entry) => store.append(entry),
+  audit: (entry) => auditLog.append(entry),
 })
+await server.handle({ jsonrpc: "2.0", id: 1, method: "tools/list" })
+
+// 本地参考档：stdio + 回环桥；地址、token 由调用方给
+runStdioServer({ bridgeUrl: "http://127.0.0.1:5174/agent", token: process.env.AGENT_TOKEN })
 ```
 
-六个默认工具：`page_snapshot`、`page_query`、`page_act`、`page_observe`、`page_task`、`page_wait`。
-`initialize.instructions` 的第一条就是「什么时候该 `page_task {op:"begin"}`」——
-agent 决定怎么用工具之前，唯一会完整读一段话的地方就是这里。
+六个默认工具：`page_snapshot`、`page_query`、`page_act`、`page_observe`、`page_task`、`page_wait`。`initialize` 返回的 `instructions` 第 1 条就是「什么时候先 `page_task`」——这是模型唯一会完整读一段话的地方。
 
-进程外用 `connectRemotePage({ url, token, target })` 把桥包成同样的 `PageGateway`。
+跨进程取页面也可以用 `connectRemotePage({ url, token, target, timeoutMs })`，它把桥包成同一个 `PageGateway`。
 
-## 包结构
-
-```
-@ui-sdk-agent/driver
-├── .                createDriver / createHumanScope / DriverError / 全部类型
-├── ./contract       纯类型入口（不引入实现）
-├── ./affordances    视觉层①：整屏呼吸轮廓 + 角标（纯 DOM）
-├── ./highlight      视觉层②：逐组件高亮 + 跟走角标（ref 由宿主解析）
-├── ./webmcp         浏览器内置 agent 的 registerTool 适配（纯 DOM）
-├── ./confirm        确认队列内核（单飞 / 可中止 / 卸载收尾，UI 归宿主）
-├── ./gateway        页面内 driver → PageGateway（含变更环形日志）
-├── ./remote         PageGateway → HTTP
-├── ./bridge         浏览器侧 WS 客户端
-├── ./bridge/server  Node 侧桥服务端（回环 / Origin / token / 多页面）
-└── ./mcp            MCP 机制 + stdio 入口
-```
-
-依赖：`peerDependencies` 只有 `@ui-sdk/core`；`ws` 是 `/bridge/server` 的可选 peer；
-`/mcp` 只用 Node 内置模块。对 core 的引用收敛在 `src/core-adapter.ts`。
-
-## 策略与确认的顺序
-
-每一步都走同一条路，任何入口都不能绕：
-
-0. `onStep`（可选）：只读观察点，日志 / 埋点；抛错被吞掉
-1. `policy` → `allow`（core 的逃生口）/ `deny` → 直接 `denied`，不进入确认
-2. `presence()` 为假 → `needs-person`，**不弹任何东西**，也不占满 5 分钟
-3. `confirm()` → 人答 `true` 放行；`false` / Esc / abort / 超时 → `refused` 或 `timeout`
-4. 每次裁决写进 `ActOutcome.decisions`，带时长和 `by: "policy" | "person"`
-
-错误码是结构化的：`timeout` / `needs-person` / `refused` / `denied` / `no-page` / `invalid` / `disposed`。
-agent 需要据此决策（重试、换目标、问人），字符串匹配做不到。
-
-### 谁发的：`humanScope`
-
-面板里本人敲的命令不该再弹一次确认，而 MCP / 桥 / 浏览器 agent 必须过确认。区别只在
-「这一段调用是人发的」，所以包给一个与框架无关的计数器：
+## 错误与状态
 
 ```ts
-import { createHumanScope } from "@ui-sdk-agent/driver"
+import { isDriverError } from "@ui-sdk-agent/driver"
 
-const human = createHumanScope()
-
-createDriver({
-  // 人自己发的就放行，其余照常确认
-  policy: (step) => (step.confirm && !human.active ? "confirm" : "allow"),
-})
-
-// 面板按钮里
-await human.run(() => agent.act({ steps }))
+try {
+  await driver.agent.act({ steps })
+} catch (error) {
+  if (isDriverError(error)) {
+    switch (error.code) {
+      case "needs-person": /* 换人工 */ break
+      case "refused":      /* 人已拒绝，别重试同一步 */ break
+      case "timeout":      /* 超时，换策略或问人 */ break
+    }
+  }
+}
 ```
 
-计数而不是布尔：act 期间可能有别的调用方嵌套。同步抛错与 Promise 拒绝都会归零，
-否则 `active` 会永久为真、之后所有人都绕过确认。
+错误码：`timeout` / `needs-person` / `refused` / `denied` / `no-page` / `invalid` / `disposed`。过桥时序列化成 `{ code, message }`；过 MCP 时 `isError` 为真，`code` 写进返回文本。
 
-### 每一步的观察点：`onStep`
+`driver.state` 是当前快照，`driver.subscribe(listener)` 推变化：
 
 ```ts
-createDriver({
-  onStep: (step, { source, taskId, index }) => {
-    if (import.meta.env.DEV) console.debug(source, index, step.component, step.action)
-  },
-})
+{
+  phase: "idle" | "busy" | "waiting" | "disposed",
+  task: TaskInfo | null,
+  depth: number,
+  run: RunInfo | null,
+  waiting: ConfirmRequest | null,
+  revision: number,
+}
 ```
 
-在策略与高亮之前调用，只读；抛出的异常会被吞掉，不改变这一步的裁决。
-日志、埋点、外部进度条放这里，不要塞进 `allow`（`allow` 的返回值决定这一步是否执行）。
+## 入口一览
 
-## 任务与提示
+| 入口 | 内容 |
+| --- | --- |
+| `.` | `createDriver` / `createHumanScope` / `DriverError` / `isDriverError` / 全部类型 |
+| `./contract` | 纯类型（`src/types.ts`），不引入实现 |
+| `./affordances` | 整屏轮廓 + 角标 |
+| `./highlight` | 逐组件高亮 + 角标 |
+| `./webmcp` | 浏览器内置 agent 的工具注册 |
+| `./confirm` | 确认队列（UI 归宿主） |
+| `./gateway` | 页面内 driver → `PageGateway`（含 200 条变更环形日志） |
+| `./remote` | `PageGateway` → HTTP |
+| `./bridge` | 浏览器侧 WS 客户端 |
+| `./bridge/server` | Node 侧桥（`ws` + 回环 / Origin / token / 多页面） |
+| `./mcp` | MCP 机制 + stdio 入口 |
 
-- 一次 `act()` 是一轮 run，有明确的开头和结尾（不靠「看起来安静了」去猜）。
-- `task` 是外层，可以包住多次 `act`、换页、开弹窗、等人；`driver.task.begin(label)` /
-  `end()` / `status()`，或 `task.run(label, body)` 保证收尾。
-- 120 秒没有动作自动结束，防调用方忘了 `end`。
-- 两次 `act` 相隔 30 秒内又没包任务时，结果里带 `hint`——agent 看不见页面上的灯，
-  所以「灯灭过」这件事必须回到结果里。
+## 已知限制
 
-## 视觉层（affordances）
-
-```ts
-import { createAffordances } from "@ui-sdk-agent/driver/affordances"
-
-const frames = createAffordances({ tone: "var(--brand)", badge: { busy: "agent 操作中" } })
-frames.follow(driver)
-```
-
-- 整屏一圈柔光 + 角标，`pointer-events: none`、`aria-hidden`，不挡点击、不进无障碍树。
-- **在 top layer 里**：ui-sdk 的弹层是 `popover="manual"` + `showPopover()`，普通 z-index
-  压不过；本层用同一招，并自动跟着层序走：监听 `toggle` / `beforetoggle`（捕获阶段），
-  再用 `MutationObserver` 看 `dialog[open]`——原生 `<dialog>.showModal()` 有的引擎不派发
-  `toggle`，而 `open` 属性一定会变。抬升放在微任务里，赶在绘制之前，遮罩铺上来时轮廓
-  已经在上面了。宿主不必在每个弹窗后面手动调 `raise()`；只有自己接管层序时用
-  `watchTopLayer: false` 关掉。
-- **抹平 `[popover]` 的 UA 默认外观**：浏览器会给它 `margin: auto`、`fit-content`、
-  `border`、`padding`，不清掉的话 `inset: 0` 会缩成角标周围的一小块——看起来就像
-  「轮廓没了」。
-- 等人确认时**不灭，只换色**（`waitingTone`）。灯灭会让人以为 agent 走了。
-- 最短点亮 1500ms：三两步的操作原本不到一秒，没下限就像什么都没发生。
-- 默认开启；`setEnabled(false)` 整层关掉，`update()` 运行时热改颜色 / 文案 / 时长。
-
-## 视觉层（highlight）
-
-`affordances` 说的是「这个页面正由 agent 操作」，highlight 说的是「**马上要动的是这一处**」。
-
-```ts
-import { createHighlight } from "@ui-sdk-agent/driver/highlight"
-
-const highlight = createHighlight({
-  // 包不认识 Vue/React，唯一需要宿主补的就是这一行：
-  resolve: (target) => document.querySelector(`[data-agent-ref="${target.ref}"]`),
-})
-
-// allow 里：先亮，再改
-allow: async (step) => highlight.mark(step)
-
-// 变更流里：改动落地就收
-highlight.follow(driver.agent)
-```
-
-- 只画 `outline` + 一个 `position: fixed` 的角标，不参与布局，不会把界面挤动。
-- 角标同样是 `popover="manual"`：不进 top layer 就会被弹窗遮罩压住；同样监听
-  `toggle` 把自己重新抬高。
-- `mark()` 等到「画过一帧 + `dwellMs`（默认 180ms）」才返回，所以 `allow` await 它之后
-  再做改动，人看到的一定是「先亮，后变」。
-- `settle()` 由任何 `source === "agent"` 的变更触发：点「创建」导致弹窗关闭时，变更
-  落在弹窗上而不是按钮上，所以不按 ref 逐个匹配。
-- 兜底：`watchdogMs`（默认 3s）收掉失败/被拒、什么都没改的步骤；换路由时 `clear()`。
-- 皮肤可换：`tone`（默认落到宿主的 `--agent-highlight`）、`text` 模板
-  （`{verb}` / `{label}` / `{component}` / `{action}`）、`verbs`、`fadeMs`。
-- 与 affordances 一样：`pointer-events: none`、`aria-hidden`，不挡点击、不进无障碍树、
-  不进 `snapshot`。
-- 两者互相独立，可以只开一个；也可以都关掉，只用状态流自己画。
-
-## 浏览器内置 agent（WebMCP）
-
-```ts
-import { registerWebMcpTools } from "@ui-sdk-agent/driver/webmcp"
-
-const dispose = registerWebMcpTools(agent, { onError: (e, tool) => log.warn(tool, e) })
-```
-
-- 有 `document.modelContext` 才注册，没有就静默返回空操作——实验特性不能要求宿主先探测。
-- 不走 core 的 `registerTools`：它用 WeakMap 按 agent 对象查 `allow`，而驱动层的 agent 是
-  包装对象，查表落空后每次调用都变成一条没有信息的错误。这里用同一份 `agentTools` 自己注册，
-  执行面直接走 driver，策略 / 确认 / 任务作用域与桥、MCP 完全一致。
-- 错误按返回形状给出（`act` → `{ ok:false, error }`）：抛出去的异常到浏览器 agent 那里只剩
-  一句无内容的话。单个工具被拒不影响其余注册。
-- `snapshot` 标只读、`act` 标有副作用、三者都标内容不可信（页面文本可能来自用户）。
-- `dispose()` 或传入的 `signal` 都会 abort 交给宿主的 signal。
-
-## 确认队列（confirm）
-
-```ts
-import { createConfirmBroker } from "@ui-sdk-agent/driver/confirm"
-
-const broker = createConfirmBroker<{ sentence: string }>()
-broker.subscribe((pending) => { state.value = pending })  // 宿主把它接到组件上
-broker.setReady(true)                                     // 确认框挂载后
-const ok = await broker.ask({ sentence: "要删除这条吗？" }, signal)
-```
-
-四条规则收进包，宿主不必各写一遍：
-
-1. **单飞**：同时只有一个问题在等，并发进来的直接 `false`，否则答案会落到别人身上。
-2. **可中止**：调用方 abort（超时 / 取消）按拒绝收尾，不留悬空对话框。
-3. **卸载即收尾**：`setReady(false)` 会 resolve 正在等的 Promise，调用方立刻拿到结果，
-   而不是挂到自己的 5 分钟超时。
-4. **默认不就绪**（fail closed）：没人能回答时 `ask` 立刻 `false`，driver 据此判 `needs-person`。
-
-包只提供回调与状态，不渲染任何东西；`subscribe` 返回退订函数，`reset()` 供测试清场。
-
-## 安全模型
-
-三道闸门，全部 fail closed：
-
-1. **策略**：`policy` 的 `deny` 不进入确认，直接失败。
-2. **人**：`presence` 为假快速失败；`confirm` 没有宿主就按拒绝收尾。
-3. **身份**（仅外部通道）：桥绑定非回环地址且没有 `authenticate` → **构造时直接抛错**；
-   MCP 的 `authenticate` 返回 `null` → 工具调用失败。
-
-身份为什么不在包里：stdio 的凭据来自环境；HTTP 的 OAuth 属于宿主与既有授权服务器。
-本包只做 resource server 的接缝——验证宿主给出的 actor，不发明登录。
-
-## v0.1 的范围
-
-已实现：`createDriver`（含 `onStep` 观察点）、`createHumanScope`、`wait`（7 种条件）、`bridge`（客户端 + 服务端）、`mcp`（6 个工具 +
-钩子 + stdio）、`connectRemotePage`、`affordances`、`highlight`、`webmcp`、`confirm`。
-
-暂不做：审计存储、配额、多 agent 并发隔离、任意 JS 求值（`page_eval`）——最后一项会绕过
-`act` 的语义与 `allow`，等于开后门；调试用浏览器 DevTools，不进包。
+- core 还在 beta（`>=0.1.0-beta.24 <0.2`），页面侧类型跟随 core；升级时只需要看 `src/core-adapter.ts`。
+- WebMCP 依赖实验性的 `document.modelContext`，浏览器不支持时整段空操作。
+- `/bridge/server` 与 `/mcp` 指向 `dist/node`，没构建时导入会失败。
+- 视觉层的角标依赖 Popover API；不支持时退化为普通 fixed 元素，可能被弹窗遮罩盖住。
+- 包不做身份系统：桥的 `authenticate`、MCP 的 `authenticate` / `authorize` 都是宿主给的接缝，不填就是没有。
+- 没有 `page_eval`：任意 JS 会绕过 `act` 的语义和 `allow`，调试请用 DevTools。
