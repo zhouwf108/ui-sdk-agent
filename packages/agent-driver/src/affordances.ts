@@ -21,6 +21,7 @@ const DEFAULTS = {
   waitingTone: "var(--agent-wait, #f59e0b)",
   minOnMs: 1500,
   idleMs: 1000,
+  watchTopLayer: true,
 }
 
 const CSS = `
@@ -88,6 +89,7 @@ type Resolved = {
   waitingTone: string
   minOnMs: number
   idleMs: number
+  watchTopLayer: boolean
   badge: Required<AffordanceBadgeText>
 }
 
@@ -98,6 +100,7 @@ function resolve(input: Partial<Omit<Resolved, "badge">> & { badge?: AffordanceB
     waitingTone: input.waitingTone ?? DEFAULTS.waitingTone,
     minOnMs: input.minOnMs ?? DEFAULTS.minOnMs,
     idleMs: input.idleMs ?? DEFAULTS.idleMs,
+    watchTopLayer: input.watchTopLayer ?? DEFAULTS.watchTopLayer,
     badge: { ...DEFAULT_BADGE, ...input.badge },
   }
 }
@@ -125,7 +128,8 @@ export function createAffordances(options: AffordancesOptions = {}): Affordances
   let badge: HTMLSpanElement | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
   let shownAt = 0
-  let watching = false
+  let promoteScheduled = false
+  let teardownWatch: (() => void) | null = null
   let state: DriverState | null = null
   let unsubscribe: (() => void) | null = null
 
@@ -153,32 +157,85 @@ export function createAffordances(options: AffordancesOptions = {}): Affordances
     }
   }
 
-  function watchTopLayer(): void {
-    if (watching || !doc) {
+  function promote(): void {
+    if (frame?.isConnected) {
+      raise(frame)
+    }
+  }
+
+  /**
+   * 合并同一帧内的多次抬升请求，并且赶在绘制之前做。
+   *
+   * 为什么用微任务：`<dialog>.showModal()` 会改 `open` 属性，MutationObserver
+   * 的回调就是微任务；在这里把自己重新入层，浏览器还没画下一帧，遮罩铺上来时
+   * 轮廓已经在它上面了，中间不会出现「被压暗」的一帧。
+   */
+  function schedulePromote(): void {
+    if (promoteScheduled || !frame?.isConnected || frame.dataset.state === "off") {
       return
     }
-    watching = true
-    doc.addEventListener(
-      "toggle",
-      (event) => {
-        if (event.target === frame) {
+    promoteScheduled = true
+    queueMicrotask(() => {
+      promoteScheduled = false
+      promote()
+    })
+  }
+
+  /**
+   * 自动跟着顶层的层序走，宿主不必在每个弹窗后面手动 `raise()`。
+   *
+   * 三条来源，缺一不可：
+   * - `toggle` / `beforetoggle`：popover（ui-sdk 的弹层）走这条，`beforetoggle`
+   *   比实际入层早一步，微任务里抬升能零帧差；
+   * - `MutationObserver` 看 `open` 属性：`<dialog>.showModal()` 在所有引擎里都会
+   *   改这个属性，而 `toggle` 有的引擎不派发、或者派发得晚；
+   * - 自己入层也会派发事件，必须按 `frame.contains(target)` 挡掉，否则自激。
+   */
+  function watchTopLayer(): void {
+    if (teardownWatch || !doc || !config.watchTopLayer) {
+      return
+    }
+    const view = doc.defaultView
+    if (!view) {
+      return
+    }
+
+    const onToggle = (event: Event): void => {
+      const target = event.target as Node | null
+      if (!target || frame?.contains(target)) {
+        return
+      }
+      const next = (event as ToggleEvent).newState
+      if (next === "closed") {
+        return
+      }
+      schedulePromote()
+    }
+
+    const observer = new view.MutationObserver((records) => {
+      for (const record of records) {
+        const el = record.target as Element
+        if (el.tagName === "DIALOG" && el.hasAttribute("open")) {
+          schedulePromote()
           return
         }
-        const next = (event as ToggleEvent).newState
-        if (next && next !== "open") {
-          return
-        }
-        if (!frame?.isConnected) {
-          return
-        }
-        requestAnimationFrame(() => {
-          if (frame?.isConnected) {
-            raise(frame)
-          }
-        })
-      },
-      true,
-    )
+      }
+    })
+
+    doc.addEventListener("toggle", onToggle, true)
+    doc.addEventListener("beforetoggle", onToggle, true)
+    observer.observe(doc.documentElement, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["open"],
+    })
+
+    teardownWatch = () => {
+      doc.removeEventListener("toggle", onToggle, true)
+      doc.removeEventListener("beforetoggle", onToggle, true)
+      observer.disconnect()
+      teardownWatch = null
+    }
   }
 
   function setState(next: "on" | "waiting" | "off"): void {
@@ -325,6 +382,11 @@ export function createAffordances(options: AffordancesOptions = {}): Affordances
       frame.style.setProperty("--uis-agent-tone", config.tone)
       frame.style.setProperty("--uis-agent-wait-tone", config.waitingTone)
     }
+    if (!config.watchTopLayer) {
+      teardownWatch?.()
+    } else if (frame?.isConnected) {
+      watchTopLayer()
+    }
     if (!config.enabled) {
       clearTimeout(timer)
       setState("off")
@@ -345,6 +407,7 @@ export function createAffordances(options: AffordancesOptions = {}): Affordances
     unmount() {
       unsubscribe?.()
       unsubscribe = null
+      teardownWatch?.()
       clearTimeout(timer)
       timer = undefined
       frame?.remove()

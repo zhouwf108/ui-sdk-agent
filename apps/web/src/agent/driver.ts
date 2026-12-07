@@ -86,8 +86,3 @@ export const agent = driver.agent
  */
 const frames = createAffordances()
 frames.follow(driver)
-
-/** 原生 `<dialog>.showModal()` 会盖住轮廓，确认框打开后回来叫一声。 */
-export function raiseFrame(): void {
-  frames.raise()
-}

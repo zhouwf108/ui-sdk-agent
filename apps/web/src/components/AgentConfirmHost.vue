@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
-import { raiseFrame } from "@/agent"
 import { answerPerson, asking, setConfirmHost } from "@/agent"
 
 /**
@@ -26,8 +25,7 @@ watch(open, async (value) => {
     // jsdom 没实现 showModal，测试里退化成普通 open，断言仍可跑
     if (typeof element.showModal === "function") element.showModal()
     else element.setAttribute("open", "")
-    // showModal 会把 dialog 排到 top layer 最上面，把它上面那圈「等待你确认」再抬回来
-    raiseFrame()
+    // 不用手动抬轮廓：affordances 盯着 `dialog[open]` 与 toggle，微任务里自己回到最上层
     rejectButton.value?.focus()
   } else if (element.open && typeof element.close === "function") {
     element.close()

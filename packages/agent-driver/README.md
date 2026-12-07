@@ -179,9 +179,11 @@ frames.follow(driver)
 
 - 整屏一圈柔光 + 角标，`pointer-events: none`、`aria-hidden`，不挡点击、不进无障碍树。
 - **在 top layer 里**：ui-sdk 的弹层是 `popover="manual"` + `showPopover()`，普通 z-index
-  压不过；本层用同一招，并监听 `toggle`（捕获阶段）把自己重新抬到最上面，
-  否则弹窗遮罩一铺，呼吸就被压暗。原生 `<dialog>.showModal()` 不派发 `toggle`，
-  所以确认框打开后要调一次 `raise()`。
+  压不过；本层用同一招，并自动跟着层序走：监听 `toggle` / `beforetoggle`（捕获阶段），
+  再用 `MutationObserver` 看 `dialog[open]`——原生 `<dialog>.showModal()` 有的引擎不派发
+  `toggle`，而 `open` 属性一定会变。抬升放在微任务里，赶在绘制之前，遮罩铺上来时轮廓
+  已经在上面了。宿主不必在每个弹窗后面手动调 `raise()`；只有自己接管层序时用
+  `watchTopLayer: false` 关掉。
 - **抹平 `[popover]` 的 UA 默认外观**：浏览器会给它 `margin: auto`、`fit-content`、
   `border`、`padding`，不清掉的话 `inset: 0` 会缩成角标周围的一小块——看起来就像
   「轮廓没了」。

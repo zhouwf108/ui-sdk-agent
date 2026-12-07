@@ -678,6 +678,11 @@ export interface AffordancesOptions {
   minOnMs?: number
   /** 无事多久收灯，默认 1000ms。 */
   idleMs?: number
+  /**
+   * 有新的顶层元素（`<dialog>.showModal()`、popover）出现时自动把自己抬回最上面。
+   * 默认 true。宿主若自己接管了层序（例如把轮廓画进别的容器）可以关掉。
+   */
+  watchTopLayer?: boolean
 }
 
 export interface Affordances {
@@ -692,9 +697,9 @@ export interface Affordances {
   /**
    * 把这个视觉层重新抬进 top layer 的最上层。
    *
-   * 原生 `<dialog>.showModal()` 与 ui-sdk 的 `popover` 都会进顶层，
-   * 但前者不派发 `toggle`，监听不到——宿主弹确认框之后要回来叫一声，
-   * 否则轮廓会被遮罩压住。
+   * 一般不用手动调：`watchTopLayer`（默认开）会盯着 `<dialog open>` 与所有
+   * `toggle` / `beforetoggle`，新弹层一出现就自动抬回来。留这个方法是给
+   * 没有事件可听的宿主兜底（第三方弹层、Canvas 里的自制弹窗）。
    */
   raise(): void
 }
