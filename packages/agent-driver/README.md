@@ -14,20 +14,38 @@
 
 框架只出现在宿主侧：包只知道 DOM 和 core。
 
+## 动手看看
+
+两段演示都是芝麻（Zhima）通过 MCP 调用这个包操作真实页面：`page_task` 包住跨页流程，`page_act` 执行动作，每一步先高亮目标组件，整屏轮廓呼吸；需要人确认时轮廓换成等待色，由人点「允许」。
+
+**新增一个角色，再把新用户绑到这个角色上**（跨两个页面、两次确认）：
+
+![芝麻通过 MCP 新增角色并把用户绑定到该角色上](./docs/demo-add-role-user.webp)
+
+**连续 10 次角色筛选，每次间隔 2 秒**（原速播放，约 24 秒）：
+
+![芝麻通过 MCP 连续执行 10 次角色筛选](./docs/demo-filter-roles.webp)
+
 ## 安装
 
-本包当前 `private: true`，没有发布到 registry；在本仓库内按 workspace 引用：
-
-```json
-{ "dependencies": { "@ui-sdk-agent/driver": "workspace:*" } }
+```sh
+pnpm add @ui-sdk-agent/driver @ui-sdk/core
+# npm i @ui-sdk-agent/driver @ui-sdk/core
+# yarn add @ui-sdk-agent/driver @ui-sdk/core
 ```
 
-peer 依赖是 `@ui-sdk/core >=0.1.0-beta.24 <0.2`；`ws` 只有 `/bridge/server` 需要，是可选 peer。
+`@ui-sdk/core` 是 peer 依赖（`>=0.1.0-beta.24 <0.2`），随包一起装即可。页面侧只依赖它和 DOM，不依赖 Vue / React。
 
-页面侧子入口直接指向源码（`exports` 的 `types` / `default` 都是 `src/*.ts`，由宿主 bundler 编译）；Node 侧的两个入口指向构建产物，用之前先构建：
+只有用到 Node 侧的 `/bridge/server` 时才需要 `ws`（可选 peer）：
 
 ```sh
-pnpm -C packages/agent-driver build   # esbuild → dist/node/*.mjs（/bridge/server、/mcp）
+pnpm add ws
+```
+
+页面侧子入口（`.`, `./affordances`, `./highlight`, `./confirm`, `./webmcp`, `./gateway`, `./remote`, `./bridge`）发布的是源码，由宿主 bundler 编译；Node 侧入口（`./bridge/server`、`./mcp`）指向预构建产物，直接用 Node 跑之前先构建一次：
+
+```sh
+pnpm --filter @ui-sdk-agent/driver build   # esbuild → dist/node/*.mjs
 ```
 
 ## 最小用法
@@ -223,7 +241,7 @@ const dispose = registerWebMcpTools(driver.agent, {
 })
 ```
 
-- 宿主有 `document.modelContext` 才注册，不支持时是空操作；测试可以用 `context` 注入假宿主。
+- 宿主有 `document.modelContext` 才注册（实验特性），不支持时是空操作；测试可以用 `context` 注入假宿主。
 - 工具清单来自 core 的 `agentTools`，但 `execute` 走 driver，策略、确认、任务和桥 / MCP 一致。
 - 标注：`snapshot` 只读、`act` 有副作用、三者内容都不可信。
 - 执行失败按返回形状返回（`act` → `{ ok: false, error }`），不把异常丢给浏览器；单个工具注册被拒不影响其余。
@@ -344,12 +362,3 @@ try {
 | `./bridge` | 浏览器侧 WS 客户端 |
 | `./bridge/server` | Node 侧桥（`ws` + 回环 / Origin / token / 多页面） |
 | `./mcp` | MCP 机制 + stdio 入口 |
-
-## 已知限制
-
-- core 还在 beta（`>=0.1.0-beta.24 <0.2`），页面侧类型跟随 core；升级时只需要看 `src/core-adapter.ts`。
-- WebMCP 依赖实验性的 `document.modelContext`，浏览器不支持时整段空操作。
-- `/bridge/server` 与 `/mcp` 指向 `dist/node`，没构建时导入会失败。
-- 视觉层的角标依赖 Popover API；不支持时退化为普通 fixed 元素，可能被弹窗遮罩盖住。
-- 包不做身份系统：桥的 `authenticate`、MCP 的 `authenticate` / `authorize` 都是宿主给的接缝，不填就是没有。
-- 没有 `page_eval`：任意 JS 会绕过 `act` 的语义和 `allow`，调试请用 DevTools。
