@@ -2,9 +2,9 @@ import { createApp } from "vue"
 import {
   agent,
   announcePage,
-  clearHighlights,
   connectPageBridge,
   driver,
+  highlight,
   registerWebMcpTools,
 } from "./agent"
 import App from "./App.vue"
@@ -46,6 +46,6 @@ connectPageBridge(driver)
  * 顺便收掉 agent 的痕迹：旧页面的高亮别再留着。
  */
 router.afterEach(() => {
-  clearHighlights()
+  highlight.clear()
   announcePage()
 })

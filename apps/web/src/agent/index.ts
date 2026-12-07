@@ -12,7 +12,7 @@
  * 不直接碰 driver 包，也不各自决定策略。新增入口时改这里，而不是散到组件里。
  */
 export { agent, createAppDriver, driver, withPersonPresent } from "./driver"
-export { clearHighlights, highlight, pointAt, settle } from "./highlight"
+export { highlight } from "./highlight"
 export {
   answerPerson,
   askPerson,

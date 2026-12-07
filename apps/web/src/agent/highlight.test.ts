@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { elementOf } from "@ui-sdk/vue/observe"
-import { clearHighlights, highlight, pointAt } from "./highlight"
+import { highlight } from "./highlight"
 
 vi.mock("@ui-sdk/vue/observe", () => ({ elementOf: vi.fn() }))
 
@@ -13,7 +13,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  clearHighlights()
+  highlight.clear()
 })
 
 describe("agent-highlight adapter", () => {
@@ -22,7 +22,7 @@ describe("agent-highlight adapter", () => {
     document.body.appendChild(el)
     refToElement.mockReturnValue(el)
 
-    const ok = await pointAt({
+    const ok = await highlight.mark({
       ref: "c7",
       component: "input",
       label: "姓名",
@@ -40,17 +40,17 @@ describe("agent-highlight adapter", () => {
       throw new Error("unknown ref")
     })
 
-    expect(await pointAt({ ref: "gone", component: "input", action: "setValue" })).toBe(false)
+    expect(await highlight.mark({ ref: "gone", component: "input", action: "setValue" })).toBe(false)
     expect(document.querySelectorAll(".uis-agent-chip")).toHaveLength(0)
   })
 
-  it("clearHighlights 换路由时收干净", async () => {
+  it("clear 换路由时收干净", async () => {
     const el = document.createElement("div")
     document.body.appendChild(el)
     refToElement.mockReturnValue(el)
-    await pointAt({ ref: "c7", component: "input", action: "press" })
+    await highlight.mark({ ref: "c7", component: "input", action: "press" })
 
-    clearHighlights()
+    highlight.clear()
 
     expect(el.hasAttribute("data-uis-agent-target")).toBe(false)
     expect(document.querySelectorAll(".uis-agent-chip")).toHaveLength(0)

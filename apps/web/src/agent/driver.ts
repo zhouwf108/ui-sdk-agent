@@ -1,6 +1,6 @@
 import { createDriver, type DriverOptions, type LocalDriver } from "@ui-sdk-agent/driver"
 import { createAffordances } from "@ui-sdk-agent/driver/affordances"
-import { highlight, pointAt } from "./highlight"
+import { highlight } from "./highlight"
 import { askPerson, canAskPerson } from "./confirm"
 
 /**
@@ -44,7 +44,8 @@ export function createAppDriver(overrides: DriverOptions = {}): LocalDriver {
       if (import.meta.env.DEV) {
         console.debug(`[agent] ${step.component} ${step.action}`, step.args, step.confirm ?? "")
       }
-      await pointAt(step)
+      // 先亮，再改：mark() 等一帧 + dwell 才返回，人看到的一定是「先亮，后变」
+      await highlight.mark(step)
       return true
     },
     confirm: (request) =>
