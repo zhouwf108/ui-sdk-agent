@@ -22,7 +22,8 @@ The agent wiring lives in `src/agent/` — the only place in `apps/web` that imp
 
 - `index.ts` is the barrel that page code imports (`@/agent`); nothing outside this directory imports `@ui-sdk-agent/driver`.
 - `driver.ts` owns the singleton, the policy, and both visual layers (`createAffordances().follow(driver)` + `highlight.follow(driver.agent)`); `createAppDriver(overrides)` exists so tests get the same policy without sharing the confirm queue.
-- `highlight.ts` is the only `elementOf` adapter; `confirm.ts` bridges confirm requests to `AgentConfirmHost.vue`; `webmcp.ts` registers the three tools; `bridge.ts` reads `VITE_AGENT_BRIDGE_URL` / `VITE_AGENT_BRIDGE_TOKEN`.
+- `highlight.ts` is the only `elementOf` adapter; `confirm.ts` is a thin Vue binding over `createConfirmBroker()` from `@ui-sdk-agent/driver/confirm` (it only mirrors `pending` into a `shallowRef` for `AgentConfirmHost.vue`); `webmcp.ts` calls `registerWebMcpTools` from `@ui-sdk-agent/driver/webmcp` and only supplies `onError`; `bridge.ts` reads `VITE_AGENT_BRIDGE_URL` / `VITE_AGENT_BRIDGE_TOKEN`.
+- WebMCP must not go back to core's `registerTools(agent, { allow })`: it resolves `allow` through a WeakMap keyed by the agent object, and the driver's agent is a wrapper, so every call would become an information-free error. The package registers the same `agentTools` itself and executes through the driver.
 - A new entry point (another transport, a command runner, a test harness) extends this directory and exports through the barrel — never call `agent.act` from a component with its own policy.
 
 ## Pages the agent can see

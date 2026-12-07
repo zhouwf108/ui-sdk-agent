@@ -135,6 +135,8 @@ agent 决定怎么用工具之前，唯一会完整读一段话的地方就是�
 ├── ./contract       纯类型入口（不引入实现）
 ├── ./affordances    视觉层①：整屏呼吸轮廓 + 角标（纯 DOM）
 ├── ./highlight      视觉层②：逐组件高亮 + 跟走角标（ref 由宿主解析）
+├── ./webmcp         浏览器内置 agent 的 registerTool 适配（纯 DOM）
+├── ./confirm        确认队列内核（单飞 / 可中止 / 卸载收尾，UI 归宿主）
 ├── ./gateway        页面内 driver → PageGateway（含变更环形日志）
 ├── ./remote         PageGateway → HTTP
 ├── ./bridge         浏览器侧 WS 客户端
@@ -220,6 +222,44 @@ highlight.follow(driver.agent)
   不进 `snapshot`。
 - 两者互相独立，可以只开一个；也可以都关掉，只用状态流自己画。
 
+## 浏览器内置 agent（WebMCP）
+
+```ts
+import { registerWebMcpTools } from "@ui-sdk-agent/driver/webmcp"
+
+const dispose = registerWebMcpTools(agent, { onError: (e, tool) => log.warn(tool, e) })
+```
+
+- 有 `document.modelContext` 才注册，没有就静默返回空操作——实验特性不能要求宿主先探测。
+- 不走 core 的 `registerTools`：它用 WeakMap 按 agent 对象查 `allow`，而驱动层的 agent 是
+  包装对象，查表落空后每次调用都变成一条没有信息的错误。这里用同一份 `agentTools` 自己注册，
+  执行面直接走 driver，策略 / 确认 / 任务作用域与桥、MCP 完全一致。
+- 错误按返回形状给出（`act` → `{ ok:false, error }`）：抛出去的异常到浏览器 agent 那里只剩
+  一句无内容的话。单个工具被拒不影响其余注册。
+- `snapshot` 标只读、`act` 标有副作用、三者都标内容不可信（页面文本可能来自用户）。
+- `dispose()` 或传入的 `signal` 都会 abort 交给宿主的 signal。
+
+## 确认队列（confirm）
+
+```ts
+import { createConfirmBroker } from "@ui-sdk-agent/driver/confirm"
+
+const broker = createConfirmBroker<{ sentence: string }>()
+broker.subscribe((pending) => { state.value = pending })  // 宿主把它接到组件上
+broker.setReady(true)                                     // 确认框挂载后
+const ok = await broker.ask({ sentence: "要删除这条吗？" }, signal)
+```
+
+四条规则收进包，宿主不必各写一遍：
+
+1. **单飞**：同时只有一个问题在等，并发进来的直接 `false`，否则答案会落到别人身上。
+2. **可中止**：调用方 abort（超时 / 取消）按拒绝收尾，不留悬空对话框。
+3. **卸载即收尾**：`setReady(false)` 会 resolve 正在等的 Promise，调用方立刻拿到结果，
+   而不是挂到自己的 5 分钟超时。
+4. **默认不就绪**（fail closed）：没人能回答时 `ask` 立刻 `false`，driver 据此判 `needs-person`。
+
+包只提供回调与状态，不渲染任何东西；`subscribe` 返回退订函数，`reset()` 供测试清场。
+
 ## 安全模型
 
 三道闸门，全部 fail closed：
@@ -235,7 +275,7 @@ highlight.follow(driver.agent)
 ## v0.1 的范围
 
 已实现：`createDriver`、`wait`（7 种条件）、`bridge`（客户端 + 服务端）、`mcp`（6 个工具 +
-钩子 + stdio）、`connectRemotePage`、`affordances`、`highlight`。
+钩子 + stdio）、`connectRemotePage`、`affordances`、`highlight`、`webmcp`、`confirm`。
 
 暂不做：审计存储、配额、多 agent 并发隔离、任意 JS 求值（`page_eval`）——最后一项会绕过
 `act` 的语义与 `allow`，等于开后门；调试用浏览器 DevTools，不进包。

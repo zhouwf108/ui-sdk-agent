@@ -11,13 +11,14 @@
 - **E2 工具列表随后端裁剪**：MCP 固定六个工具、桥是唯一后端，不再有两套工具面。
 - **E3 协议层单测**：`mcp.test.ts`（14）、`bridge-server.test.ts`（8）、`remote.test.ts`（6）。
 - **视觉层收敛**：逐组件高亮从应用搬进 `@ui-sdk-agent/driver/highlight`，宿主只注入 `resolve(ref) → Element`（Vue 用 `elementOf`），包内负责描边、top layer 角标、dwell 与兜底。
+- **WebMCP 与确认队列收敛**：`/webmcp`（自己注册 `agentTools`，执行走 driver；不用 core 的 `registerTools`，WeakMap 查表会落空）、`/confirm`（`createConfirmBroker()`：单飞、可中止、卸载收尾、默认不就绪）。应用侧只剩 `shallowRef` 绑定与 `onError`。
 - **A2 的一部分**：页面侧 `localGateway` 保留 200 条环形日志；游标（`since`）还没做。
 - **D3 的一部分**：`audit` 钩子已接（工具、身份、裁决、耗时、结果）；落库仍在宿主。
 
 ## 现状盘点
 
 - **一个策略点**：`createAppDriver()` 的 `policy`（`apps/web/src/agent/driver.ts`）——控制台、DEV 面板、WebMCP、WebSocket 桥、MCP 全从这个 driver 过。
-- **五个入口**：`window.agent`（dev）、`AgentPanel`（命令解析）、WebMCP（`src/agent/webmcp.ts`）、WebSocket 桥（`src/agent/bridge.ts` + `bridge/server.mjs`）、MCP（`mcp/ui-sdk-page.mjs`，6 个工具，桥是唯一后端）。
+- **五个入口**：`window.agent`（dev）、`AgentPanel`（命令解析）、WebMCP（`packages/agent-driver/src/webmcp.ts`，应用侧 `src/agent/webmcp.ts` 只给 `onError`）、WebSocket 桥（`src/agent/bridge.ts` + `bridge/server.mjs`）、MCP（`mcp/ui-sdk-page.mjs`，6 个工具，桥是唯一后端）。
 - **三层可见性**：组件光圈（`@ui-sdk-agent/driver/highlight`，宿主注入 ref 解析）→ 整屏呼吸（`/affordances`）→ 角标文字。
 - **两级作用域**：`run`（一次 act）与 `task`（一次用户请求，可跨 act）。
 
@@ -42,13 +43,13 @@
 | B3 | P1 | `page_query` 返回总数 | MCP | 翻页决策不靠猜 |
 | B4 | P1 | 更多状态机提示 | `src/agent/bridge.ts` | 减少无效重复动作 |
 | C1 | P2 | 高亮结果态（成功/失败） | `src/agent/highlight.ts` | 人看得出成败 |
-| C2 | P2 | 确认「本任务内不再问同类」 | `src/agent/confirm.ts`, `AgentConfirmHost.vue` | 降低确认疲劳 |
-| C3 | P2 | 无人值守快速失败 | `src/agent/confirm.ts` + `driver.ts` | 不等满 5 分钟 |
+| C2 | P2 | 确认「本任务内不再问同类」 | `packages/agent-driver/src/confirm.ts`, `AgentConfirmHost.vue` | 降低确认疲劳 |
+| C3 | P2 | 无人值守快速失败 | 已落地：`/confirm` 默认不就绪 + driver `presence()` | 不等满 5 分钟 |
 | C4 | P2 | 角标展开最近 3 步 | `packages/agent-driver/src/highlight.ts` | 人可追溯 |
 | D1 | P3 | 兜底策略表（读/写/删） | `src/agent/driver.ts` | 漏标 confirm 不再裸奔 |
 | D2 | P3 | `page_eval` 默认关 | `mcp/ui-sdk-page.mjs` | 收掉绕过 act 的逃生口 |
 | D3 | P3 | 审计留痕 | 桥 + MCP | 可复盘「谁批了什么」 |
-| E1 | P4 | WebMCP 补 `page_task` | `src/main.ts` | 浏览器 agent 也有任务域 |
+| E1 | P4 | WebMCP 补 `page_task` | `packages/agent-driver/src/webmcp.ts` | 浏览器 agent 也有任务域 |
 | E2 | P4 | 工具列表随后端裁剪 | MCP | 少一次必错的试错 |
 | E3 | P4 | 协议层单测 | `mcp/` | 防协议回归 |
 
@@ -116,7 +117,7 @@
 
 ### C3 无人值守快速失败
 
-- 现状：`confirm-person.ts:28` 只在确认框未挂载时立即拒绝。
+- 现状：`packages/agent-driver/src/confirm.ts` 在队列不就绪时立即拒绝；driver 的 `presence()` 再加 `visibilityState`。
 - 做法：`document.visibilityState === "hidden"` 或 60s 无用户输入 → 直接回 `needs-person`，不占满 core 的 5 分钟。
 
 ### C4 角标展开最近 3 步

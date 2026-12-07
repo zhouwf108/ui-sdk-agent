@@ -27,6 +27,14 @@
       "types": "./src/highlight.ts",
       "default": "./src/highlight.ts"
     },
+    "./webmcp": {
+      "types": "./src/webmcp.ts",
+      "default": "./src/webmcp.ts"
+    },
+    "./confirm": {
+      "types": "./src/confirm.ts",
+      "default": "./src/confirm.ts"
+    },
     "./bridge": {
       "types": "./src/bridge.ts",
       "default": "./src/bridge.ts"

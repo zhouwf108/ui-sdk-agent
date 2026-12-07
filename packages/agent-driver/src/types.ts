@@ -770,3 +770,67 @@ export interface Highlight {
 }
 
 /** 实现见 [`./highlight`](./highlight.ts)：`createHighlight(options)`。 */
+
+// ─────────────────────────────────────────────────────────────
+// 13. WebMCP：把 driver 的三个方法交给浏览器内置 agent
+//
+// 纯 DOM，不认识框架；`document.modelContext` 是实验特性，所以宿主形状做成
+// 最小面，测试可以塞一个假的。工具集合来自 core 的 `agentTools`，执行面直接
+// 走 driver——策略、确认、任务作用域与桥 / MCP 完全一致。
+// ─────────────────────────────────────────────────────────────
+
+/** 浏览器 `document.modelContext` 的最小面。 */
+export interface WebMcpToolHost {
+  registerTool(tool: unknown, options: { signal: AbortSignal }): Promise<void> | void
+}
+
+export interface WebMcpOptions {
+  /** 默认 `globalThis.document`。 */
+  document?: Document
+  /** 覆盖从 document 上探测到的 modelContext；测试或非标准宿主用。 */
+  context?: WebMcpToolHost | null
+  /** 外部的中止信号；触发时与 `dispose()` 等效。 */
+  signal?: AbortSignal
+  /** 单个工具注册失败时回调；默认忽略——一个被拒不该拖垮其余。 */
+  onError?: (error: unknown, tool: string) => void
+}
+
+/** 注册结果：调用即注销（abort 掉传给宿主的 signal）。宿主不支持时是空操作。 */
+export type WebMcpRegistration = () => void
+
+/** 实现见 [`./webmcp`](./webmcp.ts)：`registerWebMcpTools(agent, options)`。 */
+
+// ─────────────────────────────────────────────────────────────
+// 14. 确认队列：单飞、可中止、宿主一卸载就收尾
+//
+// 和 UI 无关：宿主用 `subscribe` 把 pending 渲染成自己的框，用 `answer` 回答。
+// 默认 `ready: false`（fail closed）：宿主明确报告「框已挂载」之前，
+// `ask` 直接拒绝，不会让人白等一个没人能回答的问题。
+// ─────────────────────────────────────────────────────────────
+
+export interface ConfirmBrokerOptions {
+  /** 开始时就绪吗？默认 false。 */
+  ready?: boolean
+}
+
+export interface ConfirmBroker<Q = unknown> {
+  /** 宿主确认 UI 是否已挂载。 */
+  readonly ready: boolean
+  /** 正等着回答的问题；null 表示没有。 */
+  readonly pending: Q | null
+  /**
+   * 问一个问题，等人答。以下情况立刻 resolve(false)：宿主未就绪、
+   * 已经有问题在等（单飞，不排队）、调用方的 signal 已 abort。
+   */
+  ask(question: Q, signal?: AbortSignal): Promise<boolean>
+  /** 人点了允许 / 拒绝。没有在等的问题时是空操作。 */
+  answer(ok: boolean): void
+  /** 宿主挂载 / 卸载；卸载时把在等的问题按「拒绝」收尾。 */
+  setReady(ready: boolean): void
+  /** 订阅 pending 变化，用来驱动宿主的框。返回退订函数。 */
+  subscribe(listener: (pending: Q | null) => void): () => void
+  /** 清掉残留状态（测试或强制重置）；不改变 ready。 */
+  reset(): void
+}
+
+/** 实现见 [`./confirm`](./confirm.ts)：`createConfirmBroker(options)`。 */

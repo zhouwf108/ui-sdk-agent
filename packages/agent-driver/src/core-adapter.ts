@@ -1,5 +1,8 @@
 import { createAgent, type AgentAction } from "@ui-sdk/core/agent"
 
+/** core 的 `agentTools` 只从这里出去：包内其他模块不直接 import core。 */
+export { agentTools } from "@ui-sdk/core/agent"
+
 /** core 的 agent 实例；只在这里出现，其他模块一律用 `CoreAgent`。 */
 export type CoreAgent = ReturnType<typeof createAgent>
 
