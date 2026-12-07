@@ -23,15 +23,12 @@ export const humanScope = createHumanScope()
  *
  * `elementOf` 是 core 的 registry，入口挂在 `@ui-sdk/vue/observe` 上；把这行
  * 搬进驱动包就等于让包依赖 Vue，React / 原生页面就没法复用了。
+ *
+ * 不用自己 try/catch：`mark()` 已经把 `resolve` 的异常当成「找不到」并返回 false
+ * （包内 highlight.test.ts 覆盖了这一条）。
  */
 export const highlight = createHighlight({
-  resolve: (target) => {
-    try {
-      return elementOf(target.ref)
-    } catch {
-      return null
-    }
-  },
+  resolve: (target) => elementOf(target.ref),
 })
 
 /**

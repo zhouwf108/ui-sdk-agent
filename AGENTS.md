@@ -68,7 +68,7 @@ Users and roles live in one in-memory singleton (`users`, `roles` refs). There i
 - The chip is `popover="manual"` and listens for `toggle` in the capture phase for the same reason the glow does: a dialog's scrim arrives after the click handler returns, and anything not in the top layer gets dimmed under it. Do not move it back to a plain `z-index`.
 - The fade-out is driven by `highlight.follow(driver.agent)` in `createAppDriver`: any change with `source === "agent"` settles whatever is in flight (a «press 创建 → 对话框关闭» change lands on the dialog, not on the button). A 3 s watchdog and `settle()` on a refused confirm cover steps that change nothing; `highlight.clear()` runs on every route change.
 - Colors come from `--agent-highlight` in `src/style.css`; the package's CSS variables are `--uis-agent-target-tone` and `--uis-agent-fade-ms`. `prefers-reduced-motion` drops the pulse but keeps the ring.
-- `packages/agent-driver/src/highlight.test.ts` locks the single-chip rule, the resolver/false cases, `follow` ignoring person-made changes and the top-layer attributes; `apps/web`'s test only covers the adapter (ref forwarding + throw → false).
+- `packages/agent-driver/src/highlight.test.ts` locks the single-chip rule, the resolver/false cases, `follow` ignoring person-made changes and the top-layer attributes. There is no app-side highlight test: the adapter is one line (`elementOf(target.ref)`), the package already treats a throwing resolver as "not found", and `AgentPanel` / `AgentConfirmHost` / `app.boot` exercise the wiring end to end.
 
 ## 「agent 正在操作这个页面」
 
