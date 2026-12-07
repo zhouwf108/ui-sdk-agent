@@ -5,7 +5,8 @@ import {
   type LocalDriver,
 } from "@ui-sdk-agent/driver"
 import { createAffordances } from "@ui-sdk-agent/driver/affordances"
-import { highlight } from "./highlight"
+import { createHighlight } from "@ui-sdk-agent/driver/highlight"
+import { elementOf } from "@ui-sdk/vue/observe"
 import { confirm } from "./confirm"
 
 /**
@@ -16,6 +17,30 @@ import { confirm } from "./confirm"
  * 因为 act 期间可能有别的调用方嵌套，恢复时不能把别人的状态抹掉。
  */
 export const humanScope = createHumanScope()
+
+/**
+ * 逐组件高亮：包负责描边、角标、层级与淡出，这里只补它唯一不知道的东西。
+ *
+ * `elementOf` 是 core 的 registry，入口挂在 `@ui-sdk/vue/observe` 上；把这行
+ * 搬进驱动包就等于让包依赖 Vue，React / 原生页面就没法复用了。
+ */
+export const highlight = createHighlight({
+  resolve: (target) => {
+    try {
+      return elementOf(target.ref)
+    } catch {
+      return null
+    }
+  },
+})
+
+/**
+ * 整屏呼吸轮廓 + 角标：只读 driver 的状态，不参与任何决策。
+ *
+ * 视觉层不显式 mount：第一次进入 busy 时自己建节点，
+ * 测试里没真正操作页面就不会凭空多出一层 DOM。
+ */
+const frames = createAffordances()
 
 /**
  * 造一个接了本应用策略的 driver。
@@ -29,7 +54,7 @@ export const humanScope = createHumanScope()
  *   `needs-person`，不占满 5 分钟。
  * - onStep：开发期把每一步打到控制台；观察者抛错不会改变裁决。
  * - allow：每一步之前先把目标组件点亮。core 的 allow 是 await 的，
- *   所以人真的看得见再放行；高亮由 agent.subscribe 收掉。
+ *   所以人真的看得见再放行。
  * - confirm：走页面里的组件（AgentConfirmHost），不是 window.confirm——后者会
  *   把 JS 线程整个卡住，动画、订阅、桥的心跳全停。
  */
@@ -60,15 +85,10 @@ export function createAppDriver(overrides: DriverOptions = {}): LocalDriver {
     ...overrides,
   })
 
-  /**
-   * 改动落地，高亮退场。
-   *
-   * 订阅放在包里（`highlight.follow`），只认 `source: "agent"`：人自己动的组件
-   * 不该把 agent 的指示提前关掉。步骤是串行的，所以任何一个 agent 变更都足以
-   * 说明「刚才那一步已经发生」，不按 ref 逐个匹配——像「点创建 → 弹窗关闭」
-   * 这种，变更落在弹窗上而不是按钮上。
-   */
+  // 视觉层绑定在这里，不在模块顶层：拿到的是「正被使用的这个 driver」。
+  // 高亮只认 `source: "agent"` 的变更——人自己动的组件不该把指示提前关掉。
   highlight.follow(driver.agent)
+  frames.follow(driver)
 
   return driver
 }
@@ -78,12 +98,3 @@ export const driver = createAppDriver()
 
 /** 对外只暴露 agent 面：snapshot / query / act / subscribe / tools。 */
 export const agent = driver.agent
-
-/**
- * 整屏呼吸轮廓 + 角标：只读 driver 的状态，不参与任何决策。
- *
- * 视觉层不在这里显式 mount：第一次进入 busy 时自己建节点，
- * 测试里没真正操作页面就不会凭空多出一层 DOM。
- */
-const frames = createAffordances()
-frames.follow(driver)

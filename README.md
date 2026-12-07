@@ -89,7 +89,7 @@ docs/                  # 跨包的说明与路线图
 
 页面侧的执行面来自 `packages/agent-driver`（`@ui-sdk-agent/driver`）：
 
-- `apps/web/src/agent/` 是应用里唯一 import 驱动包的地方，按职责拆开：`driver.ts`（`createDriver()` 包住 core 的 `createAgent`：`policy` 决定放行 / 确认 / 拒绝，`presence` 判断有没有人能回答，`confirm` 接到 `AgentConfirmHost`，`allow` 负责在改动前高亮）、`highlight.ts`、`confirm.ts`、`webmcp.ts`、`bridge.ts`，再由 `index.ts` 统一导出。
+- `apps/web/src/agent/` 是应用里唯一 import 驱动包的地方，按职责拆开：`driver.ts`（`createDriver()` 包住 core 的 `createAgent`：`policy` 决定放行 / 确认 / 拒绝，`presence` 判断有没有人能回答，`confirm` 接到 `AgentConfirmHost`，`allow` 负责在改动前高亮；同时创建 `humanScope`、高亮实例 `highlight` 与整屏轮廓 `frames`）、`confirm.ts`、`webmcp.ts`、`bridge.ts`，再由 `index.ts` 统一导出。
 - `main.ts` 里 DEV 环境暴露 `window.agent` / `window.agentTask`，然后调 `registerWebMcpTools(agent)`（注册 `snapshot` / `query` / `act` 到浏览器 WebMCP）与 `connectPageBridge(driver)`（连本机桥）。
 
 控制台示例：

@@ -43,7 +43,7 @@
 | B2 | P1 | `act` 失败带组件现状 | `src/bridge.ts` | 少一次「失败→快照→猜」 |
 | B3 | P1 | `page_query` 返回总数 | MCP | 翻页决策不靠猜 |
 | B4 | P1 | 更多状态机提示 | `src/agent/bridge.ts` | 减少无效重复动作 |
-| C1 | P2 | 高亮结果态（成功/失败） | `src/agent/highlight.ts` | 人看得出成败 |
+| C1 | P2 | 高亮结果态（成功/失败） | `packages/agent-driver/src/highlight.ts` | 人看得出成败 |
 | C2 | P2 | 确认「本任务内不再问同类」 | `packages/agent-driver/src/confirm.ts`, `AgentConfirmHost.vue` | 降低确认疲劳 |
 | C3 | P2 | 无人值守快速失败 | 已落地：`/confirm` 默认不就绪 + driver `presence()` | 不等满 5 分钟 |
 | C4 | P2 | 角标展开最近 3 步 | `packages/agent-driver/src/highlight.ts` | 人可追溯 |
@@ -109,7 +109,7 @@
 ### C1 高亮结果态
 
 - 现状：pending → settled 淡出，看不出成功/失败。
-- 做法：`agent-highlight.ts` 增加 success / failure 两个终态（绿/红描边，一帧后淡出）；由 `act` 结果驱动，失败时也调用。
+- 做法：`packages/agent-driver/src/highlight.ts` 增加 success / failure 两个终态（绿/红描边，一帧后淡出）；由 `act` 结果驱动，失败时也调用。
 
 ### C2 确认「本任务内不再问同类」
 
