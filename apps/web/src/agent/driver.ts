@@ -19,13 +19,8 @@ import { confirm } from "./confirm"
 export const humanScope = createHumanScope()
 
 /**
- * 逐组件高亮：包负责描边、角标、层级与淡出，这里只补它唯一不知道的东西。
- *
- * `elementOf` 是 core 的 registry，入口挂在 `@ui-sdk/vue/observe` 上；把这行
- * 搬进驱动包就等于让包依赖 Vue，React / 原生页面就没法复用了。
- *
- * 不用自己 try/catch：`mark()` 已经把 `resolve` 的异常当成「找不到」并返回 false
- * （包内 highlight.test.ts 覆盖了这一条）。
+ * 逐组件高亮。ref → 元素 只能由宿主提供：包依赖它就没法跨框架复用了。
+ * `mark()` 已把 resolver 的异常当成「找不到」，这里不必再包 try/catch。
  */
 export const highlight = createHighlight({
   resolve: (target) => elementOf(target.ref),
