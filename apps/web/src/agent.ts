@@ -1,6 +1,6 @@
 import { createDriver, type DriverOptions, type LocalDriver } from "@ui-sdk-agent/driver"
 import { createAffordances } from "@ui-sdk-agent/driver/affordances"
-import { pointAt, settle } from "./lib/agent-highlight"
+import { highlight, pointAt } from "./lib/agent-highlight"
 import { askPerson, canAskPerson } from "./lib/confirm-person"
 
 /**
@@ -62,15 +62,12 @@ export function createAppDriver(overrides: DriverOptions = {}): LocalDriver {
   /**
    * 改动落地，高亮退场。
    *
-   * 只认 `source: "agent"`：人自己动的组件不该把 agent 的指示提前关掉。步骤是串行的，
-   * 所以任何一个 agent 变更都足以说明「刚才那一步已经发生」，不按 ref 逐个匹配——
-   * 像「点创建 → 弹窗关闭」这种，变更落在弹窗上而不是按钮上。
+   * 订阅放在包里（`highlight.follow`），只认 `source: "agent"`：人自己动的组件
+   * 不该把 agent 的指示提前关掉。步骤是串行的，所以任何一个 agent 变更都足以
+   * 说明「刚才那一步已经发生」，不按 ref 逐个匹配——像「点创建 → 弹窗关闭」
+   * 这种，变更落在弹窗上而不是按钮上。
    */
-  driver.agent.subscribe((change) => {
-    if (change.source === "agent") {
-      settle()
-    }
-  })
+  highlight.follow(driver.agent)
 
   return driver
 }

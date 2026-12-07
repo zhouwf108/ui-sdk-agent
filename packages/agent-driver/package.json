@@ -23,6 +23,10 @@
       "types": "./src/affordances.ts",
       "default": "./src/affordances.ts"
     },
+    "./highlight": {
+      "types": "./src/highlight.ts",
+      "default": "./src/highlight.ts"
+    },
     "./bridge": {
       "types": "./src/bridge.ts",
       "default": "./src/bridge.ts"

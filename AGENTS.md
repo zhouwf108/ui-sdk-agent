@@ -52,13 +52,15 @@ Users and roles live in one in-memory singleton (`users`, `roles` refs). There i
 
 ## Seeing what the agent does: the highlight
 
-`src/lib/agent-highlight.ts` paints the component an agent is about to touch, so a person can follow along.
+`@ui-sdk-agent/driver/highlight` paints the component an agent is about to touch, so a person can follow along. It is framework-agnostic: the package draws, the host only answers "which element is this ref?".
 
-- The hook is `pointAt(step)` inside the driver's `allow` option: the driver awaits it before every step, so highlighting there covers the console, the DEV panel, WebMCP and the WebSocket bridge at once. `pointAt` waits a paint frame + 180 ms, so the ring is visible *before* the value changes.
-- It only sets `data-agent-target="current"` (plus a `position: fixed` `.agent-chip` with the sentence `agent 设置「角色筛选」`) and clears it to `"settled"`, which the CSS fades out. Outline and box-shadow only — never layout, so nothing jumps.
-- The fade-out is driven by `agent.subscribe` in `src/agent.ts`: any change with `source === "agent"` settles whatever is in flight (a «press 创建 → 对话框关闭» change lands on the dialog, not on the button). A 3 s watchdog and `settle()` on a refused confirm cover steps that change nothing; `clearHighlights()` runs on every route change.
-- The driver keeps its own `WeakSet` per run, so a step is highlighted and confirmed once even if the step object is visited twice.
-- Colors come from `--agent-highlight` in `src/style.css`; `prefers-reduced-motion` drops the pulse but keeps the ring.
+- `src/lib/agent-highlight.ts` is now an **8-line adapter**: `createHighlight({ resolve: target => elementOf(target.ref) })`. `elementOf` lives in `@ui-sdk/vue/observe`, so putting the lookup itself in the package would make the driver depend on Vue. Everything else — outline, chip, painting order, fade, watchdog — is in the package.
+- The hook is `pointAt(step)` inside the driver's `allow` option: the driver awaits it before every step, so highlighting there covers the console, the DEV panel, WebMCP and the WebSocket bridge at once. `mark()` waits a paint frame + 180 ms, so the ring is visible *before* the value changes.
+- It only sets `data-uis-agent-target="current"` (plus a `position: fixed` `.uis-agent-chip` with the sentence `agent 设置「角色筛选」`) and clears it to `"settled"`, which the package's injected CSS fades out. Outline and box-shadow only — never layout, so nothing jumps.
+- The chip is `popover="manual"` and listens for `toggle` in the capture phase for the same reason the glow does: a dialog's scrim arrives after the click handler returns, and anything not in the top layer gets dimmed under it. Do not move it back to a plain `z-index`.
+- The fade-out is driven by `highlight.follow(driver.agent)` in `createAppDriver`: any change with `source === "agent"` settles whatever is in flight (a «press 创建 → 对话框关闭» change lands on the dialog, not on the button). A 3 s watchdog and `settle()` on a refused confirm cover steps that change nothing; `clearHighlights()` runs on every route change.
+- Colors come from `--agent-highlight` in `src/style.css`; the package's CSS variables are `--uis-agent-target-tone` and `--uis-agent-fade-ms`. `prefers-reduced-motion` drops the pulse but keeps the ring.
+- `packages/agent-driver/src/highlight.test.ts` locks the single-chip rule, the resolver/false cases, `follow` ignoring person-made changes and the top-layer attributes; `apps/web`'s test only covers the adapter (ref forwarding + throw → false).
 
 ## 「agent 正在操作这个页面」
 
@@ -115,7 +117,7 @@ Register it in the host's MCP config (Zhima reads `~/.zhima/mcp.json`):
 
 Known gaps still recorded in `docs/agent-roadmap.md`: act timeout, observe cursor, confirm fatigue, policy table, WebMCP task tool.
 
-`packages/agent-driver/` implements the driver layer: `createDriver` + wait + task scope + affordances + bridge + MCP, all framework-agnostic. Its `README.md` is the contract; the app in `apps/web` is the reference integration.
+`packages/agent-driver/` implements the driver layer: `createDriver` + wait + task scope + affordances + highlight + bridge + MCP, all framework-agnostic. Its `README.md` is the contract; the app in `apps/web` is the reference integration.
 
 ## Component preview `/preview`
 

@@ -1,77 +1,58 @@
-import { afterEach, beforeEach, expect, test, vi } from "vitest"
-import { clearHighlights, markTarget, pointAt, settle } from "./agent-highlight"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { elementOf } from "@ui-sdk/vue/observe"
+import { clearHighlights, highlight, pointAt } from "./agent-highlight"
 
-function block(text = "字段"): HTMLDivElement {
-  const el = document.createElement("div")
-  el.textContent = text
-  document.body.appendChild(el)
-  return el
-}
+vi.mock("@ui-sdk/vue/observe", () => ({ elementOf: vi.fn() }))
+
+const refToElement = vi.mocked(elementOf)
 
 beforeEach(() => {
-  clearHighlights()
+  highlight.update({ dwellMs: 0 })
+  refToElement.mockReset()
   document.body.innerHTML = ""
 })
 
 afterEach(() => {
   clearHighlights()
-  vi.useRealTimers()
 })
 
-test("把一个元素点亮，并在旁边挂上说明角标", async () => {
-  const el = block()
+describe("agent-highlight adapter", () => {
+  it("把 ref 交给 vue 的 elementOf，再让包去画", async () => {
+    const el = document.createElement("div")
+    document.body.appendChild(el)
+    refToElement.mockReturnValue(el)
 
-  await markTarget(el, "agent 设置「姓名」", { dwell: 0 })
+    const ok = await pointAt({
+      ref: "c7",
+      component: "input",
+      label: "姓名",
+      action: "setValue",
+    })
 
-  expect(el.getAttribute("data-agent-target")).toBe("current")
-  const chip = document.querySelector(".agent-chip")
-  expect(chip?.textContent).toBe("agent 设置「姓名」")
-  expect(chip?.getAttribute("aria-hidden")).toBe("true")
-})
+    expect(ok).toBe(true)
+    expect(refToElement).toHaveBeenCalledWith("c7")
+    expect(el.getAttribute("data-uis-agent-target")).toBe("current")
+    expect(document.querySelector(".uis-agent-chip")?.textContent).toBe("agent 设置「姓名」")
+  })
 
-test("一次只有一个主角：点亮第二个时，第一个退成淡出状态", async () => {
-  const first = block("第一个")
-  const second = block("第二个")
+  it("elementOf 抛错时当作找不到，不打断 allow", async () => {
+    refToElement.mockImplementation(() => {
+      throw new Error("unknown ref")
+    })
 
-  await markTarget(first, "agent 点击「新增用户」", { dwell: 0 })
-  await markTarget(second, "agent 设置「邮箱」", { dwell: 0 })
+    expect(await pointAt({ ref: "gone", component: "input", action: "setValue" })).toBe(false)
+    expect(document.querySelectorAll(".uis-agent-chip")).toHaveLength(0)
+  })
 
-  expect(first.getAttribute("data-agent-target")).toBe("settled")
-  expect(second.getAttribute("data-agent-target")).toBe("current")
-  expect(document.querySelectorAll(".agent-chip")).toHaveLength(1)
-})
+  it("clearHighlights 换路由时收干净", async () => {
+    const el = document.createElement("div")
+    document.body.appendChild(el)
+    refToElement.mockReturnValue(el)
+    await pointAt({ ref: "c7", component: "input", action: "press" })
 
-test("改动落地后标记淡出，随后被摘干净", async () => {
-  const el = block()
-  await markTarget(el, "agent 点击「创建用户」", { dwell: 0 })
+    clearHighlights()
 
-  vi.useFakeTimers()
-  settle()
-  expect(el.getAttribute("data-agent-target")).toBe("settled")
-  expect(document.querySelector(".agent-chip")).toBeNull()
-
-  vi.advanceTimersByTime(800)
-  expect(el.hasAttribute("data-agent-target")).toBe(false)
-})
-
-test("clearHighlights 立刻收掉所有痕迹", async () => {
-  const el = block()
-  await markTarget(el, "agent 展开「角色筛选」", { dwell: 0 })
-
-  clearHighlights()
-
-  expect(el.hasAttribute("data-agent-target")).toBe(false)
-  expect(document.querySelectorAll(".agent-chip")).toHaveLength(0)
-})
-
-test("离页元素和查不到的 ref 都不点亮、也不抛错", async () => {
-  const detached = document.createElement("div")
-
-  await markTarget(detached, "agent 点击「幽灵」", { dwell: 0 })
-  expect(detached.hasAttribute("data-agent-target")).toBe(false)
-  expect(document.querySelectorAll(".agent-chip")).toHaveLength(0)
-
-  expect(await pointAt({ ref: "no-such-ref", component: "input", action: "setValue" })).toBe(
-    false,
-  )
+    expect(el.hasAttribute("data-uis-agent-target")).toBe(false)
+    expect(document.querySelectorAll(".uis-agent-chip")).toHaveLength(0)
+  })
 })

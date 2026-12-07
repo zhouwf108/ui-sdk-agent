@@ -122,7 +122,8 @@ agent 决定怎么用工具之前，唯一会完整读一段话的地方就是�
 @ui-sdk-agent/driver
 ├── .                createDriver / DriverError / 全部类型
 ├── ./contract       纯类型入口（不引入实现）
-├── ./affordances    视觉层：呼吸轮廓 + 角标（纯 DOM）
+├── ./affordances    视觉层①：整屏呼吸轮廓 + 角标（纯 DOM）
+├── ./highlight      视觉层②：逐组件高亮 + 跟走角标（ref 由宿主解析）
 ├── ./gateway        页面内 driver → PageGateway（含变更环形日志）
 ├── ./remote         PageGateway → HTTP
 ├── ./bridge         浏览器侧 WS 客户端
@@ -175,6 +176,39 @@ frames.follow(driver)
 - 最短点亮 1500ms：三两步的操作原本不到一秒，没下限就像什么都没发生。
 - 默认开启；`setEnabled(false)` 整层关掉，`update()` 运行时热改颜色 / 文案 / 时长。
 
+## 视觉层（highlight）
+
+`affordances` 说的是「这个页面正由 agent 操作」，highlight 说的是「**马上要动的是这一处**」。
+
+```ts
+import { createHighlight } from "@ui-sdk-agent/driver/highlight"
+
+const highlight = createHighlight({
+  // 包不认识 Vue/React，唯一需要宿主补的就是这一行：
+  resolve: (target) => document.querySelector(`[data-agent-ref="${target.ref}"]`),
+})
+
+// allow 里：先亮，再改
+allow: async (step) => highlight.mark(step)
+
+// 变更流里：改动落地就收
+highlight.follow(driver.agent)
+```
+
+- 只画 `outline` + 一个 `position: fixed` 的角标，不参与布局，不会把界面挤动。
+- 角标同样是 `popover="manual"`：不进 top layer 就会被弹窗遮罩压住；同样监听
+  `toggle` 把自己重新抬高。
+- `mark()` 等到「画过一帧 + `dwellMs`（默认 180ms）」才返回，所以 `allow` await 它之后
+  再做改动，人看到的一定是「先亮，后变」。
+- `settle()` 由任何 `source === "agent"` 的变更触发：点「创建」导致弹窗关闭时，变更
+  落在弹窗上而不是按钮上，所以不按 ref 逐个匹配。
+- 兜底：`watchdogMs`（默认 3s）收掉失败/被拒、什么都没改的步骤；换路由时 `clear()`。
+- 皮肤可换：`tone`（默认落到宿主的 `--agent-highlight`）、`text` 模板
+  （`{verb}` / `{label}` / `{component}` / `{action}`）、`verbs`、`fadeMs`。
+- 与 affordances 一样：`pointer-events: none`、`aria-hidden`，不挡点击、不进无障碍树、
+  不进 `snapshot`。
+- 两者互相独立，可以只开一个；也可以都关掉，只用状态流自己画。
+
 ## 安全模型
 
 三道闸门，全部 fail closed：
@@ -190,7 +224,7 @@ frames.follow(driver)
 ## v0.1 的范围
 
 已实现：`createDriver`、`wait`（7 种条件）、`bridge`（客户端 + 服务端）、`mcp`（6 个工具 +
-钩子 + stdio）、`connectRemotePage`、`affordances`。
+钩子 + stdio）、`connectRemotePage`、`affordances`、`highlight`。
 
 暂不做：审计存储、配额、多 agent 并发隔离、任意 JS 求值（`page_eval`）——最后一项会绕过
 `act` 的语义与 `allow`，等于开后门；调试用浏览器 DevTools，不进包。

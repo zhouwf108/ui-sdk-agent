@@ -688,3 +688,73 @@ export interface Affordances {
 }
 
 /** 实现见 [`./affordances`](./affordances.ts)：`createAffordances(options)`。 */
+
+// ─────────────────────────────────────────────────────────────
+// 12. 视觉层之二：逐组件高亮
+//
+// 和 affordances 是同一类东西：只读步骤与变更、只画像素，不参与任何决策。
+// 区别是它要知道「这个 ref 对应页面上哪个元素」——而 ref → 元素是 UI 框架的
+// 知识（core 的 `elementOf` 在 `@ui-sdk/vue/observe` 里）。所以这里不做解析，
+// 只留一个 `resolve` 接缝：宿主给函数，包负责画、等一帧、收尾。
+// ─────────────────────────────────────────────────────────────
+
+/** 高亮要指向什么。宿主可以只传 `ref`，其余字段只用于文案与匹配。 */
+export interface HighlightTarget {
+  ref: string
+  component?: string
+  label?: string
+  action?: string
+}
+
+/** 把 ref 解析成页面元素。返回 null/undefined 表示找不到（离页、已卸载）。 */
+export type HighlightResolver = (target: HighlightTarget) => Element | null | undefined
+
+/** 角标文案：`{verb}`、`{label}`、`{component}`、`{action}` 会被替换。 */
+export type HighlightText = string | ((target: HighlightTarget) => string)
+
+export interface HighlightOptions {
+  document?: Document
+  /** 默认 true。false 时 `mark()` 直接返回 false，不创建任何节点。 */
+  enabled?: boolean
+  /** 唯一必须由宿主提供的东西；不给则 `mark()` 永远返回 false。 */
+  resolve?: HighlightResolver
+  /** 高亮色，默认读 `--agent-highlight`。 */
+  tone?: string
+  /** 角标文案模板，默认 `agent {verb}「{label}」`。 */
+  text?: HighlightText
+  /** 动作 → 动词，用于 `{verb}`；默认内置 setValue/点击/选择等常用写法。 */
+  verbs?: Record<string, string>
+  /** 点亮后等多久再返回（让高亮先被看见），默认 180ms。 */
+  dwellMs?: number
+  /** 没等到变更时的兜底寿命，默认 3000ms。 */
+  watchdogMs?: number
+  /** 淡出时长，默认 700ms。 */
+  fadeMs?: number
+  /** 目标不在视口内时先滚过去，默认 true。 */
+  scrollIntoView?: boolean
+}
+
+/** 能订阅变更的最小面：`driver.agent` 与测试替身都满足。 */
+export interface ChangeFeed {
+  subscribe(listener: (change: ObservedChange) => void): () => void
+}
+
+export interface Highlight {
+  /** 按 ref 点亮，等一帧 + `dwellMs` 后返回是否真的点亮。给 `allow` 用。 */
+  mark(target: HighlightTarget): Promise<boolean>
+  /** 直接点亮一个已知元素（不需要 resolver），供宿主自己的提示用。 */
+  markElement(el: Element, text?: string, options?: { dwellMs?: number }): Promise<boolean>
+  /** 变更落地：把在途标记淡出。不传 `ref` 表示「任何一个 agent 变更都算」。 */
+  settle(ref?: string): void
+  /** 立刻抹掉所有标记（换路由时用）。 */
+  clear(): void
+  update(patch: Partial<HighlightOptions>): void
+  setEnabled(enabled: boolean): void
+  /** 跟着变更流自动 `settle`：只认 `source === "agent"`，返回退订函数。 */
+  follow(source: ChangeFeed): () => void
+  /** 把角标重新抬进 top layer（原生 `<dialog>.showModal()` 之后叫一声）。 */
+  raise(): void
+  destroy(): void
+}
+
+/** 实现见 [`./highlight`](./highlight.ts)：`createHighlight(options)`。 */
