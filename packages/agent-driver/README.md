@@ -1,5 +1,7 @@
 # @ui-sdk-agent/driver
 
+[English](./README.en.md) · 简体中文
+
 > 给 `@ui-sdk/core` 的页面 agent 加一层与 UI 框架无关的驱动：策略与确认、任务作用域、`wait`、可见反馈，以及桥和 MCP 两种传输。
 >
 > 它不是模型，也不是 agent 框架，不渲染任何组件。
