@@ -1,5 +1,5 @@
 import { attachBridge } from "@ui-sdk-agent/driver/bridge"
-import type { LocalDriver } from "@ui-sdk-agent/driver"
+import type { BridgeClient, LocalDriver } from "@ui-sdk-agent/driver"
 
 /**
  * 页面桥：连本机的 ui-sdk 桥服务（默认 ws://127.0.0.1:5174/__agent），
@@ -12,22 +12,31 @@ import type { LocalDriver } from "@ui-sdk-agent/driver"
  * 放在 `src/agent/` 里的原因和其它适配器一样：所有「包 ↔ 应用」的接线集中一处，
  * 页面组件和路由只看见 `announcePage()` 这样的应用语义。
  */
+let client: BridgeClient | null = null
 let announce = () => {}
 
 export function connectPageBridge(driver: LocalDriver): void {
-  const configured = import.meta.env.VITE_AGENT_BRIDGE_URL as string | undefined
-  const url = configured && configured.trim() ? configured : "ws://127.0.0.1:5174/__agent"
+  const configured = (import.meta.env.VITE_AGENT_BRIDGE_URL as string | undefined)?.trim()
+  const url = configured || "ws://127.0.0.1:5174/__agent"
+
+  // 重复调用（HMR、或将来在组件里调用）不能让旧客户端在后台一直重连：
+  // attachBridge 默认 3s 重试，只有 dispose 才会停。
+  client?.dispose()
+  client = null
+  announce = () => {}
+
   if (url === "off") {
     return
   }
 
   const token = (import.meta.env.VITE_AGENT_BRIDGE_TOKEN as string | undefined)?.trim()
-  const client = attachBridge(driver, {
+  const next = attachBridge(driver, {
     url,
     ...(token ? { token } : {}),
     announce: () => ({ url: location.href, title: document.title }),
   })
-  announce = () => client.announce()
+  client = next
+  announce = () => next.announce()
 }
 
 /**

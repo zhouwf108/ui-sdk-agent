@@ -10,7 +10,7 @@ import UserManagement from "./UserManagement.vue"
 beforeEach(() => resetStore())
 
 // 面板和页面共用同一个桥，测试里通过 :bridge 注入。
-// 策略用应用真实的那套：面板命令由本人发出，withPersonPresent 会放行带确认标记的步骤。
+// 策略用应用真实的那套：面板命令由本人发出，humanScope 会放行带确认标记的步骤。
 const agent = createAppDriver().agent
 
 /** 和 App.vue 一样把页面和面板挂在同一个根下，ui-sdk 的 id 才不会两套计数撞车。 */

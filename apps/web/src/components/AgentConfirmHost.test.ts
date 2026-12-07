@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/vue"
 import { createAgent } from "@ui-sdk/vue/agent"
 import { beforeEach, expect, test } from "vitest"
 import AgentConfirmHost from "./AgentConfirmHost.vue"
-import { askPerson, asking, resetPerson } from "@/agent"
+import { asking, confirm } from "@/agent"
 
 const pending = {
   sentence: "将新增一名用户并写入列表",
@@ -11,13 +11,13 @@ const pending = {
 }
 
 beforeEach(() => {
-  resetPerson()
+  confirm.reset()
 })
 
 test("允许 answers true and closes the prompt", async () => {
   render(AgentConfirmHost)
 
-  const answer = askPerson(pending)
+  const answer = confirm.ask(pending)
   await screen.findByText(pending.sentence)
   expect(screen.getByText("创建用户")).toBeTruthy()
 
@@ -30,7 +30,7 @@ test("允许 answers true and closes the prompt", async () => {
 test("拒绝 answers false", async () => {
   render(AgentConfirmHost)
 
-  const answer = askPerson(pending)
+  const answer = confirm.ask(pending)
   await screen.findByText(pending.sentence)
 
   await fireEvent.click(screen.getByRole("button", { name: "拒绝" }))
@@ -40,7 +40,7 @@ test("拒绝 answers false", async () => {
 
 test("the agent can't see or press the prompt itself", async () => {
   render(AgentConfirmHost)
-  askPerson(pending)
+  confirm.ask(pending)
   await screen.findByText(pending.sentence)
 
   const agent = createAgent({ allow: () => true })

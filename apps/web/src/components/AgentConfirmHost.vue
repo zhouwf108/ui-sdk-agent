@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
-import { answerPerson, asking, setConfirmHost } from "@/agent"
+import { asking, confirm } from "@/agent"
 
 /**
  * agent 的确认框。
@@ -37,7 +37,7 @@ watch(open, async (value) => {
 /** Esc 归"拒绝"：没明说允许就不执行。 */
 function onCancel(event: Event) {
   event.preventDefault()
-  answerPerson(false)
+  confirm.answer(false)
 }
 
 /**
@@ -45,11 +45,11 @@ function onCancel(event: Event) {
  * 否则调用方会一直等一个再也不会有人回答的问题。
  */
 function onClose() {
-  if (asking.value !== null) answerPerson(false)
+  if (asking.value !== null) confirm.answer(false)
 }
 
-onMounted(() => setConfirmHost(true))
-onBeforeUnmount(() => setConfirmHost(false))
+onMounted(() => confirm.setReady(true))
+onBeforeUnmount(() => confirm.setReady(false))
 </script>
 
 <template>
@@ -101,14 +101,14 @@ onBeforeUnmount(() => setConfirmHost(false))
           ref="rejectButton"
           type="button"
           class="inline-flex h-9 items-center justify-center rounded-md border border-neutral-300 bg-white px-3.5 text-sm font-medium text-neutral-700 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
-          @click="answerPerson(false)"
+          @click="confirm.answer(false)"
         >
           拒绝
         </button>
         <button
           type="button"
           class="inline-flex h-9 items-center justify-center rounded-md border border-neutral-900 bg-neutral-900 px-3.5 text-sm font-medium text-white hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
-          @click="answerPerson(true)"
+          @click="confirm.answer(true)"
         >
           允许
         </button>

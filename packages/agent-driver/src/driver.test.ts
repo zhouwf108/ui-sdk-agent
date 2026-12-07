@@ -126,8 +126,34 @@ describe("createDriver / act", () => {
     ).rejects.toMatchObject({ code: "denied" })
   })
 
-  it("要确认但没人在场：needs-person，且不弹确认", async () => {
-    const confirm = vi.fn(async () => true)
+  it("onStep 每步回调一次并带上来源与序号；观察者抛错不影响执行", async () => {
+    const seen: unknown[] = []
+    const { driver, core } = setup({
+      onStep: (step, context) => {
+        seen.push({ ref: step.ref, action: step.action, ...context })
+        throw new Error("observer boom")
+      },
+    })
+
+    const result = await driver.agent.act(
+      {
+        steps: [
+          { ref: "角色筛选", action: "setValue", args: ["编辑"] },
+          { ref: "创建", action: "press" },
+        ],
+      },
+      { source: "custom" },
+    )
+
+    expect(result.ok).toBe(true)
+    expect(core.applied).toHaveLength(2)
+    expect(seen).toEqual([
+      { ref: "c1", action: "setValue", source: "custom", index: 1 },
+      { ref: "c2", action: "press", source: "custom", index: 2 },
+    ])
+  })
+
+  it("要确认但没人在场：needs-person，且不弹确认", async () => {    const confirm = vi.fn(async () => true)
     const { driver } = setup({ policy: { classify: () => "confirm" }, presence: () => false, confirm })
 
     await expect(

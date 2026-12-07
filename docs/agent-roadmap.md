@@ -12,6 +12,7 @@
 - **E3 协议层单测**：`mcp.test.ts`（14）、`bridge-server.test.ts`（8）、`remote.test.ts`（6）。
 - **视觉层收敛**：逐组件高亮从应用搬进 `@ui-sdk-agent/driver/highlight`，宿主只注入 `resolve(ref) → Element`（Vue 用 `elementOf`），包内负责描边、top layer 角标、dwell 与兜底。
 - **WebMCP 与确认队列收敛**：`/webmcp`（自己注册 `agentTools`，执行走 driver；不用 core 的 `registerTools`，WeakMap 查表会落空）、`/confirm`（`createConfirmBroker()`：单飞、可中止、卸载收尾、默认不就绪）。应用侧只剩 `shallowRef` 绑定与 `onError`。
+- **策略辅助收进根入口**：`createHumanScope()`（「这一段是人发的」，计数 + 异常归零）与 `onStep`（每一步的只读观察点）。应用侧原来的 `withPersonPresent` 与 `allow` 里的日志都改用它。
 - **A2 的一部分**：页面侧 `localGateway` 保留 200 条环形日志；游标（`since`）还没做。
 - **D3 的一部分**：`audit` 钩子已接（工具、身份、裁决、耗时、结果）；落库仍在宿主。
 

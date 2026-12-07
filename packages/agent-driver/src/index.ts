@@ -5,5 +5,6 @@
  * 传输适配器在 `@ui-sdk-agent/driver/bridge` 与 `/mcp`，视觉层在 `/affordances` 与 `/highlight`。
  */
 export { createDriver } from "./driver"
+export { createHumanScope } from "./human"
 export { DriverError, isDriverError } from "./errors"
 export * from "./types"

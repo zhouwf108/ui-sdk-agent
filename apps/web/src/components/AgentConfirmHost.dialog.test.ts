@@ -4,7 +4,7 @@ import { expect, test } from "vitest"
 import { nextTick } from "vue"
 import AgentConfirmHost from "./AgentConfirmHost.vue"
 import UserManagement from "./UserManagement.vue"
-import { answerPerson, askPerson, asking, resetPerson } from "@/agent"
+import { asking, confirm } from "@/agent"
 
 const pending = {
   sentence: "将新增一名用户并写入列表",
@@ -13,7 +13,7 @@ const pending = {
 }
 
 test("the prompt survives while the 新增用户 dialog is open", async () => {
-  resetPerson()
+  confirm.reset()
   render({
     components: { UserManagement, AgentConfirmHost },
     template: "<UserManagement /><AgentConfirmHost />",
@@ -24,7 +24,7 @@ test("the prompt survives while the 新增用户 dialog is open", async () => {
   expect(opened.ok, opened.error?.message).toBe(true)
   await screen.findByRole("dialog")
 
-  const answer = askPerson(pending)
+  const answer = confirm.ask(pending)
   await nextTick()
   // 让人来得及点头：确认框不该在出现的同时自己关掉
   expect(asking.value).not.toBeNull()
@@ -37,10 +37,10 @@ test("the prompt survives while the 新增用户 dialog is open", async () => {
 })
 
 test("a click that lands outside doesn't answer for the person", async () => {
-  resetPerson()
+  confirm.reset()
   render(AgentConfirmHost)
 
-  const answer = askPerson(pending)
+  const answer = confirm.ask(pending)
   await screen.findByText(pending.sentence)
 
   // agent 的 press 会真的派发点击，坐标落在框外；这不能被当成"拒绝"
@@ -55,6 +55,6 @@ test("a click that lands outside doesn't answer for the person", async () => {
   ])
   expect(closed).toBe("still waiting")
 
-  answerPerson(false)
+  confirm.answer(false)
   expect(await answer).toBe(false)
 })

@@ -319,6 +319,18 @@ export function buildDriver(
     run.step += 1
     store.patch({ run: runInfo(run) })
 
+    if (options.onStep) {
+      try {
+        options.onStep(step, {
+          source: run.source,
+          ...(run.taskId === undefined ? {} : { taskId: run.taskId }),
+          index: run.step,
+        })
+      } catch {
+        // 观察者的问题不能改变这一步的裁决
+      }
+    }
+
     const startedAt = Date.now()
     const present = await humanPresent()
 

@@ -131,7 +131,7 @@ agent 决定怎么用工具之前，唯一会完整读一段话的地方就是�
 
 ```
 @ui-sdk-agent/driver
-├── .                createDriver / DriverError / 全部类型
+├── .                createDriver / createHumanScope / DriverError / 全部类型
 ├── ./contract       纯类型入口（不引入实现）
 ├── ./affordances    视觉层①：整屏呼吸轮廓 + 角标（纯 DOM）
 ├── ./highlight      视觉层②：逐组件高亮 + 跟走角标（ref 由宿主解析）
@@ -151,6 +151,7 @@ agent 决定怎么用工具之前，唯一会完整读一段话的地方就是�
 
 每一步都走同一条路，任何入口都不能绕：
 
+0. `onStep`（可选）：只读观察点，日志 / 埋点；抛错被吞掉
 1. `policy` → `allow`（core 的逃生口）/ `deny` → 直接 `denied`，不进入确认
 2. `presence()` 为假 → `needs-person`，**不弹任何东西**，也不占满 5 分钟
 3. `confirm()` → 人答 `true` 放行；`false` / Esc / abort / 超时 → `refused` 或 `timeout`
@@ -158,6 +159,41 @@ agent 决定怎么用工具之前，唯一会完整读一段话的地方就是�
 
 错误码是结构化的：`timeout` / `needs-person` / `refused` / `denied` / `no-page` / `invalid` / `disposed`。
 agent 需要据此决策（重试、换目标、问人），字符串匹配做不到。
+
+### 谁发的：`humanScope`
+
+面板里本人敲的命令不该再弹一次确认，而 MCP / 桥 / 浏览器 agent 必须过确认。区别只在
+「这一段调用是人发的」，所以包给一个与框架无关的计数器：
+
+```ts
+import { createHumanScope } from "@ui-sdk-agent/driver"
+
+const human = createHumanScope()
+
+createDriver({
+  // 人自己发的就放行，其余照常确认
+  policy: (step) => (step.confirm && !human.active ? "confirm" : "allow"),
+})
+
+// 面板按钮里
+await human.run(() => agent.act({ steps }))
+```
+
+计数而不是布尔：act 期间可能有别的调用方嵌套。同步抛错与 Promise 拒绝都会归零，
+否则 `active` 会永久为真、之后所有人都绕过确认。
+
+### 每一步的观察点：`onStep`
+
+```ts
+createDriver({
+  onStep: (step, { source, taskId, index }) => {
+    if (import.meta.env.DEV) console.debug(source, index, step.component, step.action)
+  },
+})
+```
+
+在策略与高亮之前调用，只读；抛出的异常会被吞掉，不改变这一步的裁决。
+日志、埋点、外部进度条放这里，不要塞进 `allow`（`allow` 的返回值决定这一步是否执行）。
 
 ## 任务与提示
 
@@ -276,7 +312,7 @@ const ok = await broker.ask({ sentence: "要删除这条吗？" }, signal)
 
 ## v0.1 的范围
 
-已实现：`createDriver`、`wait`（7 种条件）、`bridge`（客户端 + 服务端）、`mcp`（6 个工具 +
+已实现：`createDriver`（含 `onStep` 观察点）、`createHumanScope`、`wait`（7 种条件）、`bridge`（客户端 + 服务端）、`mcp`（6 个工具 +
 钩子 + stdio）、`connectRemotePage`、`affordances`、`highlight`、`webmcp`、`confirm`。
 
 暂不做：审计存储、配额、多 agent 并发隔离、任意 JS 求值（`page_eval`）——最后一项会绕过

@@ -4,7 +4,7 @@ import { Button } from "@ui-sdk/vue/button"
 import { Field, FieldLabel } from "@ui-sdk/vue/field"
 import { Input } from "@ui-sdk/vue/input"
 import { computed, onMounted, onUnmounted, ref } from "vue"
-import { agent, withPersonPresent } from "@/agent"
+import { agent, humanScope } from "@/agent"
 import { roleLabel, roleOptions } from "@/data/store"
 import type { Role } from "@/data/users"
 import { COMMAND_HELP, parseCommand, type ParsedCommand } from "@/lib/agent-commands"
@@ -90,7 +90,7 @@ async function run() {
   running.value = true
   try {
     // 面板里的命令是本人敲的，不再弹确认；无人值守的调用方仍走 allow 的确认
-    const res = await withPersonPresent(() => bridge.value.act({ steps: stepsFor(parsed) }))
+    const res = await humanScope.run(() => bridge.value.act({ steps: stepsFor(parsed) }))
     result.value = res.ok
       ? { tone: "ok", title: "已执行", detail: describeSteps(res) }
       : { tone: "error", title: "执行失败", detail: [res.error?.message ?? "未知错误"] }

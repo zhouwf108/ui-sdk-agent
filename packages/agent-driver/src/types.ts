@@ -157,6 +157,33 @@ export type ConfirmHandler = (request: ConfirmRequest) => Promise<boolean>
  */
 export type PresenceProbe = () => boolean | Promise<boolean>
 
+/**
+ * 「现在这几步是本人发的」的计数器。
+ *
+ * 面板里的命令是本人敲的，再弹一次确认属于重复询问；而 MCP、桥、浏览器内置 agent
+ * 都是无人值守的调用方，必须过确认。用计数而不是布尔：act 期间可能有别的调用方
+ * 嵌套，恢复时不能把别人的状态抹掉。
+ *
+ * 典型用法：`policy` 里 `step.confirm && !human.active ? "confirm" : "allow"`，
+ * 面板执行时 `human.run(() => agent.act(...))`。
+ */
+export interface HumanScope {
+  /** 当前是否有人在操作。 */
+  readonly active: boolean
+  /** 在「人正在操作」的上下文里执行；同步抛错与 Promise 拒绝都会正确归零。 */
+  run<T>(body: () => Promise<T>): Promise<T>
+}
+
+/**
+ * 每一步放行之前的观察点：日志、埋点、外部提示。
+ *
+ * 只读，抛出的异常会被吞掉——观察者不该改变这一步的裁决。
+ */
+export type StepObserver = (
+  step: AgentAction,
+  context: { source: DriverSource; taskId?: string; index: number },
+) => void
+
 // ─────────────────────────────────────────────────────────────
 // 4. 作用域：run 与 task
 // ─────────────────────────────────────────────────────────────
@@ -378,6 +405,11 @@ export interface DriverOptions {
   allow?: AllowHook
   confirm?: ConfirmHandler
   presence?: PresenceProbe
+  /**
+   * 每一步之前的回调（日志、埋点、外部 UI）。先于策略与高亮执行，
+   * 抛错只会被吞掉，不改变这一步的裁决。
+   */
+  onStep?: StepObserver
   /** 状态变化时回调；等价于 subscribe，但省一次手动登记。 */
   notify?: StateListener
   /** 失败的统一出口。抛出异常不会中断调用方，只用于上报。 */

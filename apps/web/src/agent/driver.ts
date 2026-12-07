@@ -1,24 +1,21 @@
-import { createDriver, type DriverOptions, type LocalDriver } from "@ui-sdk-agent/driver"
+import {
+  createDriver,
+  createHumanScope,
+  type DriverOptions,
+  type LocalDriver,
+} from "@ui-sdk-agent/driver"
 import { createAffordances } from "@ui-sdk-agent/driver/affordances"
 import { highlight } from "./highlight"
-import { askPerson, canAskPerson } from "./confirm"
+import { confirm } from "./confirm"
 
 /**
- * 「有个人在旁边」的记账器。
+ * 「有个人在旁边」的计数器（包内实现：计数、异常归零）。
  *
  * 面板里的命令是本人敲的，再弹一次确认属于重复询问；而 MCP、WebSocket 桥、
  * 浏览器内置 agent 都是无人值守的调用方，必须过确认。用计数而不是布尔，
  * 因为 act 期间可能有别的调用方嵌套，恢复时不能把别人的状态抹掉。
  */
-let present = 0
-
-/** 在「人正在操作」的上下文里执行，期间的确认步骤直接放行。 */
-export function withPersonPresent<T>(run: () => Promise<T>): Promise<T> {
-  present += 1
-  return run().finally(() => {
-    present -= 1
-  })
-}
+export const humanScope = createHumanScope()
 
 /**
  * 造一个接了本应用策略的 driver。
@@ -26,10 +23,11 @@ export function withPersonPresent<T>(run: () => Promise<T>): Promise<T> {
  * 导出成工厂是为了让测试也能用同一套策略（面板命令放行、无人值守要确认），
  * 又不会跟应用里的单例共享确认队列。
  *
- * - policy：带 `data-agent-confirm` 的步骤要人点头。控制台、MCP、桥、WebMCP
- *   都汇到这一个出口，所以不存在「换个入口就绕过确认」。
+ * - policy：带 `data-agent-confirm` 且不是人自己发的步骤要人点头。控制台、MCP、
+ *   桥、WebMCP 都汇到这一个出口，所以不存在「换个入口就绕过确认」。
  * - presence：页面上真有人能回答吗？确认框没挂载、标签页在后台时直接
  *   `needs-person`，不占满 5 分钟。
+ * - onStep：开发期把每一步打到控制台；观察者抛错不会改变裁决。
  * - allow：每一步之前先把目标组件点亮。core 的 allow 是 await 的，
  *   所以人真的看得见再放行；高亮由 agent.subscribe 收掉。
  * - confirm：走页面里的组件（AgentConfirmHost），不是 window.confirm——后者会
@@ -38,18 +36,20 @@ export function withPersonPresent<T>(run: () => Promise<T>): Promise<T> {
 export function createAppDriver(overrides: DriverOptions = {}): LocalDriver {
   const driver = createDriver({
     name: "ui-sdk 示例页",
-    policy: (step) => (step.confirm && present === 0 ? "confirm" : "allow"),
-    presence: () => canAskPerson() && document.visibilityState !== "hidden",
-    allow: async (step) => {
+    policy: (step) => (step.confirm && !humanScope.active ? "confirm" : "allow"),
+    presence: () => confirm.ready && document.visibilityState !== "hidden",
+    onStep: (step) => {
       if (import.meta.env.DEV) {
         console.debug(`[agent] ${step.component} ${step.action}`, step.args, step.confirm ?? "")
       }
+    },
+    allow: async (step) => {
       // 先亮，再改：mark() 等一帧 + dwell 才返回，人看到的一定是「先亮，后变」
       await highlight.mark(step)
       return true
     },
     confirm: (request) =>
-      askPerson(
+      confirm.ask(
         {
           sentence: request.sentence,
           component: request.label ?? request.component,
