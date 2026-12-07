@@ -4,7 +4,7 @@ import { expect, test } from "vitest"
 import { nextTick } from "vue"
 import AgentConfirmHost from "./AgentConfirmHost.vue"
 import UserManagement from "./UserManagement.vue"
-import { answerPerson, askPerson, asking, resetPerson } from "@/lib/confirm-person"
+import { answerPerson, askPerson, asking, resetPerson } from "@/agent"
 
 const pending = {
   sentence: "将新增一名用户并写入列表",

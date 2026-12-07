@@ -5,7 +5,7 @@ import {
   asking,
   resetPerson,
   setConfirmHost,
-} from "./confirm-person"
+} from "./confirm"
 
 const pending = {
   sentence: "将新增一名用户并写入列表",

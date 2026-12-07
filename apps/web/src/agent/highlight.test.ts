@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { elementOf } from "@ui-sdk/vue/observe"
-import { clearHighlights, highlight, pointAt } from "./agent-highlight"
+import { clearHighlights, highlight, pointAt } from "./highlight"
 
 vi.mock("@ui-sdk/vue/observe", () => ({ elementOf: vi.fn() }))
 

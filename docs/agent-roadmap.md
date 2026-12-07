@@ -16,8 +16,8 @@
 
 ## 现状盘点
 
-- **一个策略点**：`createAppDriver()` 的 `policy`（`apps/web/src/agent.ts`）——控制台、DEV 面板、WebMCP、WebSocket 桥、MCP 全从这个 driver 过。
-- **五个入口**：`window.agent`（dev）、`AgentPanel`（命令解析）、WebMCP（`lib/webmcp.ts`）、WebSocket 桥（`attachBridge` + `bridge/server.mjs`）、MCP（`mcp/ui-sdk-page.mjs`，6 个工具，桥是唯一后端）。
+- **一个策略点**：`createAppDriver()` 的 `policy`（`apps/web/src/agent/driver.ts`）——控制台、DEV 面板、WebMCP、WebSocket 桥、MCP 全从这个 driver 过。
+- **五个入口**：`window.agent`（dev）、`AgentPanel`（命令解析）、WebMCP（`src/agent/webmcp.ts`）、WebSocket 桥（`src/agent/bridge.ts` + `bridge/server.mjs`）、MCP（`mcp/ui-sdk-page.mjs`，6 个工具，桥是唯一后端）。
 - **三层可见性**：组件光圈（`@ui-sdk-agent/driver/highlight`，宿主注入 ref 解析）→ 整屏呼吸（`/affordances`）→ 角标文字。
 - **两级作用域**：`run`（一次 act）与 `task`（一次用户请求，可跨 act）。
 
@@ -40,12 +40,12 @@
 | B1 | P1 | `page_wait` 等待条件 | 桥 + MCP | 消灭轮询，最省 token |
 | B2 | P1 | `act` 失败带组件现状 | `src/bridge.ts` | 少一次「失败→快照→猜」 |
 | B3 | P1 | `page_query` 返回总数 | MCP | 翻页决策不靠猜 |
-| B4 | P1 | 更多状态机提示 | `src/bridge.ts` | 减少无效重复动作 |
-| C1 | P2 | 高亮结果态（成功/失败） | `src/lib/agent-highlight.ts` | 人看得出成败 |
-| C2 | P2 | 确认「本任务内不再问同类」 | `confirm-person.ts`, `AgentConfirmHost.vue` | 降低确认疲劳 |
-| C3 | P2 | 无人值守快速失败 | `src/lib/confirm-person.ts` | 不等满 5 分钟 |
-| C4 | P2 | 角标展开最近 3 步 | `src/lib/agent-frame.ts` | 人可追溯 |
-| D1 | P3 | 兜底策略表（读/写/删） | `src/agent.ts` | 漏标 confirm 不再裸奔 |
+| B4 | P1 | 更多状态机提示 | `src/agent/bridge.ts` | 减少无效重复动作 |
+| C1 | P2 | 高亮结果态（成功/失败） | `src/agent/highlight.ts` | 人看得出成败 |
+| C2 | P2 | 确认「本任务内不再问同类」 | `src/agent/confirm.ts`, `AgentConfirmHost.vue` | 降低确认疲劳 |
+| C3 | P2 | 无人值守快速失败 | `src/agent/confirm.ts` + `driver.ts` | 不等满 5 分钟 |
+| C4 | P2 | 角标展开最近 3 步 | `packages/agent-driver/src/highlight.ts` | 人可追溯 |
+| D1 | P3 | 兜底策略表（读/写/删） | `src/agent/driver.ts` | 漏标 confirm 不再裸奔 |
 | D2 | P3 | `page_eval` 默认关 | `mcp/ui-sdk-page.mjs` | 收掉绕过 act 的逃生口 |
 | D3 | P3 | 审计留痕 | 桥 + MCP | 可复盘「谁批了什么」 |
 | E1 | P4 | WebMCP 补 `page_task` | `src/main.ts` | 浏览器 agent 也有任务域 |

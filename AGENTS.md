@@ -16,7 +16,14 @@ Before using ui-sdk, follow the `ui-sdk` skill if it is installed, and read `app
 
 To build a new component, also search `apps/web/node_modules/@ui-sdk/vue/docs/core.md` by heading, and read `rendering.md` next to it.
 
-The agent bridge is wired in `src/agent.ts` and `src/main.ts`: `createDriver()` from `@ui-sdk-agent/driver` wraps core's `createAgent` with policy / confirm / presence / task scope, DEV builds put `driver.agent` on `window.agent` and `driver.task` on `window.agentTask`, and `src/lib/webmcp.ts` publishes `snapshot` / `query` / `act` over WebMCP. `attachBridge(driver, …)` connects the same driver to the local bridge.
+The agent wiring lives in `src/agent/` — the only place in `apps/web` that imports `@ui-sdk-agent/driver`: `driver.ts` (`createDriver()` wrapping core's `createAgent` with policy / confirm / presence / task scope, plus both visual layers), `highlight.ts`, `confirm.ts`, `webmcp.ts`, `bridge.ts`, and an `index.ts` barrel. `src/main.ts` only calls `connectPageBridge(driver)` / `registerWebMcpTools(agent)` and exposes `window.agent` / `window.agentTask` in DEV. Page components and the router use the barrel (`@/agent`), never the package directly.
+
+## The driver seam: `src/agent/`
+
+- `index.ts` is the barrel that page code imports (`@/agent`); nothing outside this directory imports `@ui-sdk-agent/driver`.
+- `driver.ts` owns the singleton, the policy, and both visual layers (`createAffordances().follow(driver)` + `highlight.follow(driver.agent)`); `createAppDriver(overrides)` exists so tests get the same policy without sharing the confirm queue.
+- `highlight.ts` is the only `elementOf` adapter; `confirm.ts` bridges confirm requests to `AgentConfirmHost.vue`; `webmcp.ts` registers the three tools; `bridge.ts` reads `VITE_AGENT_BRIDGE_URL` / `VITE_AGENT_BRIDGE_TOKEN`.
+- A new entry point (another transport, a command runner, a test harness) extends this directory and exports through the barrel — never call `agent.act` from a component with its own policy.
 
 ## Pages the agent can see
 
@@ -38,7 +45,7 @@ Users and roles live in one in-memory singleton (`users`, `roles` refs). There i
 
 ## Permissions: `data-agent-confirm`
 
-`createAppDriver()` in `src/agent.ts` is the only place policy is decided — the console, WebMCP, the MCP server and the WebSocket bridge all go through the one driver, so no entry point can bypass it.
+`createAppDriver()` in `src/agent/driver.ts` is the only place policy is decided — the console, WebMCP, the MCP server and the WebSocket bridge all go through the one driver, so no entry point can bypass it.
 
 - The `policy` option maps `step.confirm` to `"confirm"`; `presence()` returns `canAskPerson() && document.visibilityState !== "hidden"`, so an unattended page fails fast with `needs-person` instead of waiting five minutes.
 - The `confirm` option renders the in-page prompt (`AgentConfirmHost.vue`) through `askPerson`. `withPersonPresent(...)` bypasses the prompt for commands the person typed themselves (the DEV panel uses it) by flipping the module-level counter the policy reads.
@@ -54,7 +61,7 @@ Users and roles live in one in-memory singleton (`users`, `roles` refs). There i
 
 `@ui-sdk-agent/driver/highlight` paints the component an agent is about to touch, so a person can follow along. It is framework-agnostic: the package draws, the host only answers "which element is this ref?".
 
-- `src/lib/agent-highlight.ts` is now an **8-line adapter**: `createHighlight({ resolve: target => elementOf(target.ref) })`. `elementOf` lives in `@ui-sdk/vue/observe`, so putting the lookup itself in the package would make the driver depend on Vue. Everything else — outline, chip, painting order, fade, watchdog — is in the package.
+- `src/agent/highlight.ts` is now an **8-line adapter**: `createHighlight({ resolve: target => elementOf(target.ref) })`. `elementOf` lives in `@ui-sdk/vue/observe`, so putting the lookup itself in the package would make the driver depend on Vue. Everything else — outline, chip, painting order, fade, watchdog — is in the package.
 - The hook is `pointAt(step)` inside the driver's `allow` option: the driver awaits it before every step, so highlighting there covers the console, the DEV panel, WebMCP and the WebSocket bridge at once. `mark()` waits a paint frame + 180 ms, so the ring is visible *before* the value changes.
 - It only sets `data-uis-agent-target="current"` (plus a `position: fixed` `.uis-agent-chip` with the sentence `agent 设置「角色筛选」`) and clears it to `"settled"`, which the package's injected CSS fades out. Outline and box-shadow only — never layout, so nothing jumps.
 - The chip is `popover="manual"` and listens for `toggle` in the capture phase for the same reason the glow does: a dialog's scrim arrives after the click handler returns, and anything not in the top layer gets dimmed under it. Do not move it back to a plain `z-index`.
@@ -64,7 +71,7 @@ Users and roles live in one in-memory singleton (`users`, `roles` refs). There i
 
 ## 「agent 正在操作这个页面」
 
-`@ui-sdk-agent/driver/affordances` draws one whole-viewport glow plus a badge while the driver is busy. `src/agent.ts` only does `createAffordances().follow(driver)`; the app's `src/style.css` keeps the two colours (`--agent-highlight` / `--agent-wait`) and nothing else.
+`@ui-sdk-agent/driver/affordances` draws one whole-viewport glow plus a badge while the driver is busy. `src/agent/driver.ts` only does `createAffordances().follow(driver)`; the app's `src/style.css` keeps the two colours (`--agent-highlight` / `--agent-wait`) and nothing else.
 
 - It is **not** a border: `.uis-agent-glow` paints inset shadows inside a fixed `inset: 0` layer, so the edge fades into the page.
 - **It lives in the top layer.** ui-sdk's dialogs, menus and toasts are `popover="manual"` + `showPopover()`, so no `z-index` can reach above them; the layer uses the same trick and re-enters on every state change. (`hidePopover()` + `showPopover()` throws if the state is off, hence the guard.)

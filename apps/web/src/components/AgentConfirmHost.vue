@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { raiseFrame } from "@/agent"
-import { answerPerson, asking, setConfirmHost } from "@/lib/confirm-person"
+import { answerPerson, asking, setConfirmHost } from "@/agent"
 
 /**
  * agent 的确认框。

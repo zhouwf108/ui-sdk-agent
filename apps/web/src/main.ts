@@ -1,8 +1,12 @@
-import { attachBridge } from "@ui-sdk-agent/driver/bridge"
 import { createApp } from "vue"
-import { agent, driver } from "./agent"
-import { clearHighlights } from "./lib/agent-highlight"
-import { registerWebMcpTools } from "./lib/webmcp"
+import {
+  agent,
+  announcePage,
+  clearHighlights,
+  connectPageBridge,
+  driver,
+  registerWebMcpTools,
+} from "./agent"
 import App from "./App.vue"
 import { router } from "./router"
 import "./style.css"
@@ -32,33 +36,8 @@ if (import.meta.env.DEV) {
 /** 浏览器内置 agent（WebMCP）里的 snapshot / query / act。不支持的浏览器是空操作。 */
 registerWebMcpTools(agent)
 
-/**
- * 页面桥：连本机的 ui-sdk 桥服务（默认 ws://127.0.0.1:5174/__agent），
- * 让 MCP server、脚本、其他本机工具能间接操作这个页面。
- *
- * 不按 dev / 生产区分——要不要开是一条部署决定，用 VITE_AGENT_BRIDGE_URL 控制：
- * 不设就连默认地址，设成 "off" 就完全关闭。服务端才是安全边界（只绑回环、
- * 校验 Origin、可选 token），页面这侧只负责连。
- */
-const configured = import.meta.env.VITE_AGENT_BRIDGE_URL as string | undefined
-const bridgeUrl = configured && configured.trim() ? configured : "ws://127.0.0.1:5174/__agent"
-
-/** 换路由后把新地址报给桥；连上之前是空操作。 */
-let announce = () => {}
-
-export function announcePage(): void {
-  announce()
-}
-
-if (bridgeUrl !== "off") {
-  const token = (import.meta.env.VITE_AGENT_BRIDGE_TOKEN as string | undefined)?.trim()
-  const client = attachBridge(driver, {
-    url: bridgeUrl,
-    ...(token ? { token } : {}),
-    announce: () => ({ url: location.href, title: document.title }),
-  })
-  announce = () => client.announce()
-}
+/** WebSocket 页面桥；VITE_AGENT_BRIDGE_URL=off 可整体关闭。 */
+connectPageBridge(driver)
 
 /**
  * 换路由后把新地址报给桥。注册在 router.ts 的 afterEach 之后，

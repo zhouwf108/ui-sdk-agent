@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/vue"
 import { createAgent } from "@ui-sdk/vue/agent"
 import { beforeEach, expect, test } from "vitest"
 import AgentConfirmHost from "./AgentConfirmHost.vue"
-import { askPerson, asking, resetPerson } from "@/lib/confirm-person"
+import { askPerson, asking, resetPerson } from "@/agent"
 
 const pending = {
   sentence: "将新增一名用户并写入列表",

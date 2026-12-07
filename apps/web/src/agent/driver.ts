@@ -1,7 +1,7 @@
 import { createDriver, type DriverOptions, type LocalDriver } from "@ui-sdk-agent/driver"
 import { createAffordances } from "@ui-sdk-agent/driver/affordances"
-import { highlight, pointAt } from "./lib/agent-highlight"
-import { askPerson, canAskPerson } from "./lib/confirm-person"
+import { highlight, pointAt } from "./highlight"
+import { askPerson, canAskPerson } from "./confirm"
 
 /**
  * 「有个人在旁边」的记账器。
