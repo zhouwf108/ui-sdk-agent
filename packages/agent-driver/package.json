@@ -1,8 +1,20 @@
 {
   "name": "@ui-sdk-agent/driver",
   "version": "0.1.0-alpha.0",
-  "private": true,
   "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zhouwf108/ui-sdk-agent.git",
+    "directory": "packages/agent-driver"
+  },
+  "homepage": "https://github.com/zhouwf108/ui-sdk-agent/tree/develop/packages/agent-driver#readme",
+  "bugs": {
+    "url": "https://github.com/zhouwf108/ui-sdk-agent/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
   "description": "Framework-agnostic driver layer for the @ui-sdk/core page agent: policy, confirm, task scope, wait, visuals, bridge client and the MCP protocol layer. Transport servers live with the host.",
   "keywords": [
     "ui-sdk",
@@ -11,13 +23,24 @@
     "driver",
     "accessibility"
   ],
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "files": [
+    "src/**/*.ts",
+    "!src/**/*.test.ts",
+    "dist",
+    "docs/protocol.md",
+    "README.md",
+    "README.en.md"
+  ],
   "exports": {
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     },
     "./contract": {
-      "types": "./src/types.ts"
+      "types": "./src/types.ts",
+      "default": "./src/types.ts"
     },
     "./affordances": {
       "types": "./src/affordances.ts",
@@ -56,7 +79,12 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "build": "pnpm build:node",
+    "prepack": "pnpm build",
     "build:node": "esbuild src/mcp.ts --bundle --platform=node --format=esm --packages=external --outdir=dist/node --out-extension:.js=.mjs"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   },
   "peerDependencies": {
     "@ui-sdk/core": ">=0.1.0-beta.24 <0.2"

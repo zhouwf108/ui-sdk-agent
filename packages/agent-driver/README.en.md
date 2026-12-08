@@ -1,6 +1,6 @@
 # @ui-sdk-agent/driver
 
-[简体中文](./README.md) · English
+[简体中文](https://github.com/zhouwf108/ui-sdk-agent/blob/v0.1.0-alpha.0/packages/agent-driver/README.md) · English
 
 > A framework-agnostic driver layer for the `@ui-sdk/core` page agent: policy and confirmation, task scope, `wait`, visible feedback, and the **protocol** side of the bridge and MCP.
 >
@@ -22,11 +22,11 @@ Both clips are Zhima driving a real page through MCP with this package: `page_ta
 
 **Create a role, then bind a new user to it** (two pages, two confirmations):
 
-![Zhima creating a role and binding a user to it through MCP](./docs/demo-add-role-user.webp)
+![Zhima creating a role and binding a user to it through MCP](https://cdn.jsdelivr.net/gh/zhouwf108/ui-sdk-agent@v0.1.0-alpha.0/snapshots/demo-add-role-user.webp)
 
 **Filter by role ten times, two seconds apart** (real time, about 24 seconds):
 
-![Zhima running ten role filters through MCP](./docs/demo-filter-roles.webp)
+![Zhima running ten role filters through MCP](https://cdn.jsdelivr.net/gh/zhouwf108/ui-sdk-agent@v0.1.0-alpha.0/snapshots/demo-filter-roles.webp)
 
 ## Install
 
@@ -44,7 +44,7 @@ Page-side entries (`.`, `./affordances`, `./highlight`, `./confirm`, `./webmcp`,
 pnpm --filter @ui-sdk-agent/driver build   # esbuild → dist/node/mcp.mjs
 ```
 
-**No server ships in this package.** `docs/protocol.md` is the wire spec for the bridge and MCP; this repo's [`scripts/server.mjs`](https://github.com/zhouwf108/ui-sdk-agent/blob/develop/scripts/server.mjs) (bridge, plus optional HTTP MCP) and [`scripts/mcp-stdio.mjs`](https://github.com/zhouwf108/ui-sdk-agent/blob/develop/scripts/mcp-stdio.mjs) (stdio) are one reference implementation. A non-Node backend implements the same frames from the spec.
+**No server ships in this package.** `docs/protocol.md` is the wire spec for the bridge and MCP; this repo's [`scripts/server.mjs`](https://github.com/zhouwf108/ui-sdk-agent/blob/v0.1.0-alpha.0/scripts/server.mjs) (bridge, plus optional HTTP MCP) and [`scripts/mcp-stdio.mjs`](https://github.com/zhouwf108/ui-sdk-agent/blob/v0.1.0-alpha.0/scripts/mcp-stdio.mjs) (stdio) are one reference implementation. A non-Node backend implements the same frames from the spec.
 
 ## Minimal usage
 
@@ -247,7 +247,7 @@ const dispose = registerWebMcpTools(driver.agent, {
 
 ## Bridge and MCP
 
-Both are just **protocols**: the page-side client and the tool surface live here; listening, authentication and process lifetime belong to the host backend. Frames, page selection and error codes are in [`docs/protocol.md`](./docs/protocol.md).
+Both are just **protocols**: the page-side client and the tool surface live here; listening, authentication and process lifetime belong to the host backend. Frames, page selection and error codes are in [`docs/protocol.md`](https://github.com/zhouwf108/ui-sdk-agent/blob/v0.1.0-alpha.0/packages/agent-driver/docs/protocol.md).
 
 ### Bridge: external processes ↔ page
 
@@ -296,7 +296,7 @@ Transport belongs to the backend: stdio is one JSON-RPC message per line; HTTP i
 
 Six default tools: `page_snapshot`, `page_query`, `page_act`, `page_observe`, `page_task`, `page_wait`. The first item in the `instructions` returned by `initialize` is when to call `page_task` first — the one place a model reads a whole paragraph.
 
-Reference implementations live in the repo: [`scripts/server.mjs`](https://github.com/zhouwf108/ui-sdk-agent/blob/develop/scripts/server.mjs) (the bridge; with `--mcp` it also serves `POST /mcp` on the same port) and [`scripts/mcp-stdio.mjs`](https://github.com/zhouwf108/ui-sdk-agent/blob/develop/scripts/mcp-stdio.mjs) (stdio, for a bridge started without `--mcp`). Once running, connect by address:
+Reference implementations live in the repo: [`scripts/server.mjs`](https://github.com/zhouwf108/ui-sdk-agent/blob/v0.1.0-alpha.0/scripts/server.mjs) (the bridge; with `--mcp` it also serves `POST /mcp` on the same port) and [`scripts/mcp-stdio.mjs`](https://github.com/zhouwf108/ui-sdk-agent/blob/v0.1.0-alpha.0/scripts/mcp-stdio.mjs) (stdio, for a bridge started without `--mcp`). Once running, connect by address:
 
 | Address | Purpose |
 | --- | --- |

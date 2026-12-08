@@ -1,6 +1,6 @@
 # @ui-sdk-agent/driver
 
-[English](./README.en.md) · 简体中文
+[English](https://github.com/zhouwf108/ui-sdk-agent/blob/v0.1.0-alpha.0/packages/agent-driver/README.en.md) · 简体中文
 
 > 给 `@ui-sdk/core` 的页面 agent 加一层与 UI 框架无关的驱动：策略与确认、任务作用域、`wait`、可见反馈，以及桥与 MCP 的**协议**实现。
 >
@@ -22,11 +22,11 @@
 
 **新增一个角色，再把新用户绑到这个角色上**（跨两个页面、两次确认）：
 
-![芝麻通过 MCP 新增角色并把用户绑定到该角色上](./docs/demo-add-role-user.webp)
+![芝麻通过 MCP 新增角色并把用户绑定到该角色上](https://cdn.jsdelivr.net/gh/zhouwf108/ui-sdk-agent@v0.1.0-alpha.0/snapshots/demo-add-role-user.webp)
 
 **连续 10 次角色筛选，每次间隔 2 秒**（原速播放，约 24 秒）：
 
-![芝麻通过 MCP 连续执行 10 次角色筛选](./docs/demo-filter-roles.webp)
+![芝麻通过 MCP 连续执行 10 次角色筛选](https://cdn.jsdelivr.net/gh/zhouwf108/ui-sdk-agent@v0.1.0-alpha.0/snapshots/demo-filter-roles.webp)
 
 ## 安装
 
@@ -44,7 +44,7 @@ pnpm add @ui-sdk-agent/driver @ui-sdk/core
 pnpm --filter @ui-sdk-agent/driver build   # esbuild → dist/node/mcp.mjs
 ```
 
-**服务端不在包内。** `docs/protocol.md` 是桥与 MCP 的线协议规格；本工程的 [`scripts/server.mjs`](https://github.com/zhouwf108/ui-sdk-agent/blob/develop/scripts/server.mjs)（桥 + 可选 HTTP MCP）与 [`scripts/mcp-stdio.mjs`](https://github.com/zhouwf108/ui-sdk-agent/blob/develop/scripts/mcp-stdio.mjs)（stdio）是一份参考实现，Node 以外的后端照规格实现同一套帧即可。
+**服务端不在包内。** `docs/protocol.md` 是桥与 MCP 的线协议规格；本工程的 [`scripts/server.mjs`](https://github.com/zhouwf108/ui-sdk-agent/blob/v0.1.0-alpha.0/scripts/server.mjs)（桥 + 可选 HTTP MCP）与 [`scripts/mcp-stdio.mjs`](https://github.com/zhouwf108/ui-sdk-agent/blob/v0.1.0-alpha.0/scripts/mcp-stdio.mjs)（stdio）是一份参考实现，Node 以外的后端照规格实现同一套帧即可。
 
 ## 最小用法
 
@@ -248,7 +248,7 @@ const dispose = registerWebMcpTools(driver.agent, {
 ## 桥与 MCP
 
 两者都只是**协议**：页面侧客户端与工具面在包里，服务端的监听、鉴权、进程生命周期在调用方。
-完整帧格式、选页规则、错误码见 [`docs/protocol.md`](./docs/protocol.md)。
+完整帧格式、选页规则、错误码见 [`docs/protocol.md`](https://github.com/zhouwf108/ui-sdk-agent/blob/v0.1.0-alpha.0/packages/agent-driver/docs/protocol.md)。
 
 ### 桥：外部进程 ↔ 页面
 
@@ -297,7 +297,7 @@ const answer = await server.handle(message, { transport: "stdio", token })
 
 六个默认工具：`page_snapshot`、`page_query`、`page_act`、`page_observe`、`page_task`、`page_wait`。`initialize` 返回的 `instructions` 第 1 条就是「什么时候先 `page_task`」——这是模型唯一会完整读一段话的地方。
 
-参考实现是仓库里的 [`scripts/server.mjs`](https://github.com/zhouwf108/ui-sdk-agent/blob/develop/scripts/server.mjs)（桥；加 `--mcp` 后在同一端口再挂 `POST /mcp`）和 [`scripts/mcp-stdio.mjs`](https://github.com/zhouwf108/ui-sdk-agent/blob/develop/scripts/mcp-stdio.mjs)（stdio，配合不带 `--mcp` 的桥）。跑起来后按地址接入：
+参考实现是仓库里的 [`scripts/server.mjs`](https://github.com/zhouwf108/ui-sdk-agent/blob/v0.1.0-alpha.0/scripts/server.mjs)（桥；加 `--mcp` 后在同一端口再挂 `POST /mcp`）和 [`scripts/mcp-stdio.mjs`](https://github.com/zhouwf108/ui-sdk-agent/blob/v0.1.0-alpha.0/scripts/mcp-stdio.mjs)（stdio，配合不带 `--mcp` 的桥）。跑起来后按地址接入：
 
 | 地址 | 用途 |
 | --- | --- |
