@@ -1,6 +1,6 @@
 {
   "name": "@ui-sdk-agent/driver",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-beta.1",
   "type": "module",
   "license": "Apache-2.0",
   "repository": {
@@ -8,7 +8,7 @@
     "url": "git+https://github.com/zhouwf108/ui-sdk-agent.git",
     "directory": "packages/agent-driver"
   },
-  "homepage": "https://github.com/zhouwf108/ui-sdk-agent/tree/develop/packages/agent-driver#readme",
+  "homepage": "https://github.com/zhouwf108/ui-sdk-agent/tree/main/packages/agent-driver#readme",
   "bugs": {
     "url": "https://github.com/zhouwf108/ui-sdk-agent/issues"
   },
@@ -30,6 +30,8 @@
     "!src/**/*.test.ts",
     "dist",
     "docs/protocol.md",
+    "docs/llms.txt",
+    "docs/agents.md",
     "README.md",
     "README.en.md"
   ],

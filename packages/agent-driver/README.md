@@ -1,6 +1,6 @@
 # @ui-sdk-agent/driver
 
-[English](https://github.com/zhouwf108/ui-sdk-agent/blob/develop/packages/agent-driver/README.en.md) · 简体中文
+[English](https://github.com/zhouwf108/ui-sdk-agent/blob/main/packages/agent-driver/README.en.md) · 简体中文
 
 > 给 `@ui-sdk/core` 的页面 agent 加一层与 UI 框架无关的驱动：策略与确认、任务作用域、`wait`、可见反馈，以及桥与 MCP 的**协议**实现。
 >
@@ -16,17 +16,21 @@
 
 框架只出现在宿主侧：包只知道 DOM 和 core。
 
+面向 agent 的入口：`docs/llms.txt`（入口表、硬约束、常见错误）、`docs/agents.md`（把 agent 接进页面的做法与验收清单）。
+
 ## 动手看看
 
-两段演示都是芝麻（Zhima）通过 MCP 调用这个包操作真实页面：`page_task` 包住跨页流程，`page_act` 执行动作，每一步先高亮目标组件，整屏轮廓呼吸；需要人确认时轮廓换成等待色，由人点「允许」。
+两段演示都是芝麻客户端（Zhima）通过 MCP 调用这个包操作真实页面：`page_task` 包住跨页流程，`page_act` 执行动作，每一步先高亮目标组件，整屏轮廓呼吸；需要人确认时轮廓换成等待色，由人点「允许」。
+
+> 演示用的是芝麻客户端，但包本身与具体 agent 无关。任何能调 MCP 工具的客户端——IDE 里的编码 agent、自研的内部工具、一段脚本——面对的是同一套工具面、同一条 `policy → presence → confirm` 路径，确认框照样必须人点。
 
 **新增一个角色，再把新用户绑到这个角色上**（跨两个页面、两次确认）：
 
-![芝麻通过 MCP 新增角色并把用户绑定到该角色上](https://cdn.jsdelivr.net/gh/zhouwf108/ui-sdk-agent@cec477e/snapshots/demo-add-role-user.webp)
+![芝麻客户端通过 MCP 新增角色并把用户绑定到该角色上](https://cdn.jsdelivr.net/gh/zhouwf108/ui-sdk-agent@cec477e/snapshots/demo-add-role-user.webp)
 
 **连续 10 次角色筛选，每次间隔 2 秒**（原速播放，约 24 秒）：
 
-![芝麻通过 MCP 连续执行 10 次角色筛选](https://cdn.jsdelivr.net/gh/zhouwf108/ui-sdk-agent@cec477e/snapshots/demo-filter-roles.webp)
+![芝麻客户端通过 MCP 连续执行 10 次角色筛选](https://cdn.jsdelivr.net/gh/zhouwf108/ui-sdk-agent@cec477e/snapshots/demo-filter-roles.webp)
 
 ## 安装
 

@@ -1,0 +1,139 @@
+# @ui-sdk-agent/driver
+
+> The driver layer between an agent and a page built with @ui-sdk/core: policy, confirmation,
+> task scope, waiting, the visual layer (screen outline, per-component highlight), the page-side
+> bridge client, and the MCP protocol layer with six tools. Framework-agnostic, style-free, and
+> with no server of its own.
+
+This file is the map, not the manual. Read the entry table, then open only what you need:
+
+- `../README.md` — every entry point, with runnable snippets (Chinese; `README.en.md` in English)
+- `protocol.md` — the wire protocol a non-Node backend implements (bridge frames, HTTP face, MCP)
+- `agents.md` — wiring an agent into a page: visuals, confirmation, tasks, and what to check
+
+## What ships, and what does not
+
+Shipped: page-side TypeScript (`src/*.ts`), the prebuilt MCP layer (`dist/node/mcp.mjs`), this file,
+`protocol.md`, `agents.md`, both READMEs, LICENSE.
+
+Not shipped: any server. Listening sockets, page registry, sessions, tokens, origin checks, process
+lifecycle and the transport read loop belong to the host backend. Node is one reference
+implementation (the repo's `scripts/`), not a dependency of this package; a Java or Go backend
+implements the same frames from `protocol.md`.
+
+Only `./mcp` resolves to compiled JavaScript. Every other subpath points at `.ts` source, so it
+needs a bundler or a TypeScript loader. `import "@ui-sdk-agent/driver/bridge"` in plain Node fails
+with `ERR_UNKNOWN_FILE_EXTENSION`.
+
+Peer dependency: `@ui-sdk/core` (the component behaviours). Nothing here imports Vue, React or DOM
+frameworks; the visual layer is plain DOM plus CSS variables.
+
+## Entry points
+
+| Import | Exports | Runtime |
+| --- | --- | --- |
+| `@ui-sdk-agent/driver` | `createDriver`, `createHumanScope`, `DriverError`, `isDriverError`, all types | TS |
+| `@ui-sdk-agent/driver/contract` | types only, no implementation | TS |
+| `@ui-sdk-agent/driver/affordances` | `createAffordances` — screen outline and badge | TS |
+| `@ui-sdk-agent/driver/highlight` | `createHighlight` — highlight one component at a time | TS |
+| `@ui-sdk-agent/driver/confirm` | `createConfirmBroker` — single-flight confirmation queue | TS |
+| `@ui-sdk-agent/driver/webmcp` | `registerWebMcpTools` — browser-provided agent | TS |
+| `@ui-sdk-agent/driver/gateway` | `localGateway` — in-page driver as a `PageGateway` | TS |
+| `@ui-sdk-agent/driver/remote` | `connectRemotePage` — a `PageGateway` over the bridge's HTTP face | TS |
+| `@ui-sdk-agent/driver/bridge` | `attachBridge` — page-side WebSocket client | TS |
+| `@ui-sdk-agent/driver/mcp` | `createMcpServer`, `DEFAULT_TOOLS` — protocol layer, no transport | JS |
+
+## Page side
+
+```ts
+import { createDriver } from "@ui-sdk-agent/driver"
+
+const driver = createDriver({
+  policy: (step) => (step.confirm ? "confirm" : "allow"),
+  presence: () => !document.hidden,                      // nobody there → needs-person, fast
+  confirm: (request) => askPerson(request.sentence, request.signal),
+})
+
+driver.agent.snapshot()                                  // sync: what is on the page
+await driver.agent.query({ text: "姓名" })
+const outcome = await driver.agent.act({
+  steps: [{ ref: "角色筛选", action: "setValue", args: ["编辑"] }],
+})
+outcome.ok / outcome.decisions / outcome.runId / outcome.hint
+driver.subscribe((state) => state.phase)                 // idle | busy | waiting | disposed
+driver.dispose()
+```
+
+Without `confirm`, a step that needs a person fails with `needs-person` instead of waiting.
+
+## Host side
+
+Reach a page in another process through the bridge's HTTP face:
+
+```ts
+import { connectRemotePage } from "@ui-sdk-agent/driver/remote"
+
+const page = connectRemotePage({ url: "http://127.0.0.1:5174/agent", token, target: "page-2" })
+```
+
+Or, when the caller lives in the same process, skip HTTP entirely:
+
+```ts
+import { localGateway } from "@ui-sdk-agent/driver/gateway"
+const page = localGateway(driver)
+```
+
+`target` matches a page id exactly, then a URL or title fragment, then the most recent page.
+
+## MCP layer
+
+```ts
+import { createMcpServer } from "@ui-sdk-agent/driver/mcp"
+
+const server = createMcpServer({
+  resolvePage: (request) => pages.forSession(request.sessionId),
+  authenticate: (request) => idp.verify(request.token),    // null means unauthenticated
+  authorize: (actor, tool, args) => acl.can(actor, tool, args),
+  audit: (entry) => auditLog.append(entry),
+})
+
+const answer = await server.handle(message, { transport: "http", token })
+```
+
+Six tools: `page_snapshot`, `page_query`, `page_act`, `page_observe`, `page_task`, `page_wait`.
+`initialize` returns the `instructions` block; its first line is the task rule below. Transport is
+yours: stdio is one JSON-RPC per line, HTTP is Streamable HTTP (`Mcp-Session-Id`, SSE, status codes).
+
+## Rules the code enforces
+
+- Every step goes through the same path in-page, over the bridge, over MCP and over WebMCP:
+  `policy` → `allow` → `presence` → `confirm`. There is no bypass, including `page_act` from MCP.
+- A confirming step needs a person. `refused` means the person said no: do not retry that step.
+- Structured failures only: `timeout` / `needs-person` / `refused` / `denied` / `no-page` /
+  `invalid` / `disposed`. Over the bridge they become `{ code, message }`; over MCP `isError` is
+  true and the code is written into the text.
+- `page_task` is a marker, not a planner: `begin` lights one label for the whole user request
+  (page switch, dialog, confirmation, many acts), `end` closes it. Idle for 120 s closes it too.
+  Two acts within 30 s with no task add a `hint` to the result.
+- `page_wait` turns a timeout into an error, not `false`. Treat `timeout` as "change strategy".
+
+## Defaults worth knowing
+
+| Setting | Default |
+| --- | --- |
+| `wait` timeout / poll interval | 5000 ms / 100 ms |
+| confirmation timeout | 300000 ms (never shorter than the caller's own timeout) |
+| remote call timeout | 320000 ms |
+| task auto-close after no activity | 120000 ms |
+| affordance min on / idle off | 1500 ms / 1000 ms |
+
+## Common mistakes
+
+- Treating the package as a server: it exposes no listener. Point the host backend at
+  `protocol.md`; the repo's `scripts/server.mjs --mcp` is a sample, not a dependency.
+- Importing page-side entries from plain Node (see "What ships" above) — bundle or transpile first.
+- Asking the model to "just click": a `data-agent-confirm` step stops and waits for a human, and a
+  rejected step must not be replayed with a different ref.
+- Running a bridge on a non-loopback address without a token: the sample server refuses to start,
+  and a real backend must not expose `act` unauthenticated.
+- Polling with repeated snapshots instead of `page_wait` — slower and it hides the real condition.

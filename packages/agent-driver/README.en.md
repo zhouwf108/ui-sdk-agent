@@ -1,6 +1,6 @@
 # @ui-sdk-agent/driver
 
-[简体中文](https://github.com/zhouwf108/ui-sdk-agent/blob/develop/packages/agent-driver/README.md) · English
+[简体中文](https://github.com/zhouwf108/ui-sdk-agent/blob/main/packages/agent-driver/README.md) · English
 
 > A framework-agnostic driver layer for the `@ui-sdk/core` page agent: policy and confirmation, task scope, `wait`, visible feedback, and the **protocol** side of the bridge and MCP.
 >
@@ -16,17 +16,21 @@
 
 Frameworks only exist on the host side: the package knows the DOM and core, nothing else.
 
+Agent-facing entry points: `docs/llms.txt` (entry table, hard rules, common mistakes) and `docs/agents.md` (wiring an agent into a page, plus a checklist).
+
 ## See it run
 
-Both clips are Zhima driving a real page through MCP with this package: `page_task` wraps a cross-page flow, `page_act` performs each step, the target component is highlighted first, and the viewport edge breathes. When a step needs a person, the edge switches to a waiting color until someone presses "Allow".
+Both clips are the Zhima client driving a real page through MCP with this package: `page_task` wraps a cross-page flow, `page_act` performs each step, the target component is highlighted first, and the viewport edge breathes. When a step needs a person, the edge switches to a waiting color until someone presses "Allow".
+
+> The clips use the Zhima client, but the package is agent-agnostic: any MCP-capable client — a coding agent in an IDE, an in-house tool, a plain script — gets the same tool surface and the same `policy → presence → confirm` path, and a confirming step still needs a person.
 
 **Create a role, then bind a new user to it** (two pages, two confirmations):
 
-![Zhima creating a role and binding a user to it through MCP](https://cdn.jsdelivr.net/gh/zhouwf108/ui-sdk-agent@cec477e/snapshots/demo-add-role-user.webp)
+![The Zhima client creating a role and binding a user to it through MCP](https://cdn.jsdelivr.net/gh/zhouwf108/ui-sdk-agent@cec477e/snapshots/demo-add-role-user.webp)
 
 **Filter by role ten times, two seconds apart** (real time, about 24 seconds):
 
-![Zhima running ten role filters through MCP](https://cdn.jsdelivr.net/gh/zhouwf108/ui-sdk-agent@cec477e/snapshots/demo-filter-roles.webp)
+![The Zhima client running ten role filters through MCP](https://cdn.jsdelivr.net/gh/zhouwf108/ui-sdk-agent@cec477e/snapshots/demo-filter-roles.webp)
 
 ## Install
 
