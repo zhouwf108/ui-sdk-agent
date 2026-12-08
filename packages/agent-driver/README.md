@@ -1,6 +1,6 @@
 # @ui-sdk-agent/driver
 
-[English](https://github.com/zhouwf108/ui-sdk-agent/blob/cec477e/packages/agent-driver/README.en.md) · 简体中文
+[English](https://github.com/zhouwf108/ui-sdk-agent/blob/develop/packages/agent-driver/README.en.md) · 简体中文
 
 > 给 `@ui-sdk/core` 的页面 agent 加一层与 UI 框架无关的驱动：策略与确认、任务作用域、`wait`、可见反馈，以及桥与 MCP 的**协议**实现。
 >

@@ -1,6 +1,6 @@
 # @ui-sdk-agent/driver
 
-[简体中文](https://github.com/zhouwf108/ui-sdk-agent/blob/cec477e/packages/agent-driver/README.md) · English
+[简体中文](https://github.com/zhouwf108/ui-sdk-agent/blob/develop/packages/agent-driver/README.md) · English
 
 > A framework-agnostic driver layer for the `@ui-sdk/core` page agent: policy and confirmation, task scope, `wait`, visible feedback, and the **protocol** side of the bridge and MCP.
 >
