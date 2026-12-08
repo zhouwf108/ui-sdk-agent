@@ -2,7 +2,7 @@
   "name": "@ui-sdk-agent/driver",
   "version": "0.1.0-alpha.0",
   "type": "module",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/zhouwf108/ui-sdk-agent.git",
