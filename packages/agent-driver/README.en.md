@@ -2,9 +2,9 @@
 
 [简体中文](./README.md) · English
 
-> A framework-agnostic driver layer for the `@ui-sdk/core` page agent: policy and confirmation, task scope, `wait`, visible feedback, and bridge / MCP transports.
+> A framework-agnostic driver layer for the `@ui-sdk/core` page agent: policy and confirmation, task scope, `wait`, visible feedback, and the **protocol** side of the bridge and MCP.
 >
-> It is not a model, and not an agent framework. It renders nothing.
+> It is not a model, and not an agent framework. It renders nothing, and it serves nothing — how the bridge and MCP listen, authenticate, and where they run is the host backend's decision.
 
 `@ui-sdk/core` answers "what is on the page, and how to change it": `snapshot` / `query` / `act` from `createAgent`, the change stream, and the `data-agent-confirm` / `data-agent-hidden` / `data-agent-secret` attributes. This package handles what happens before and after a change:
 
@@ -38,17 +38,13 @@ pnpm add @ui-sdk-agent/driver @ui-sdk/core
 
 `@ui-sdk/core` is a peer dependency (`>=0.1.0-beta.24 <0.2`) and comes along with the install. The page side needs only core and the DOM — no Vue or React.
 
-`ws` is needed only for the Node-side `/bridge/server` (optional peer):
+Page-side entries (`.`, `./affordances`, `./highlight`, `./confirm`, `./webmcp`, `./gateway`, `./remote`, `./bridge`) ship as source and are compiled by the host bundler. `./mcp` is the protocol layer for a Node backend and points at prebuilt output; build once before using it:
 
 ```sh
-pnpm add ws
+pnpm --filter @ui-sdk-agent/driver build   # esbuild → dist/node/mcp.mjs
 ```
 
-Page-side entries (`.`, `./affordances`, `./highlight`, `./confirm`, `./webmcp`, `./gateway`, `./remote`, `./bridge`) ship as source and are compiled by the host bundler. Node-side entries (`./bridge/server`, `./mcp`, `./mcp/http`) point at prebuilt output; build once before running them with Node:
-
-```sh
-pnpm --filter @ui-sdk-agent/driver build   # esbuild → dist/node/*.mjs
-```
+**No server ships in this package.** `docs/protocol.md` is the wire spec for the bridge and MCP; this repo's `scripts/server.mjs` (bridge, plus optional HTTP MCP) and `scripts/mcp-stdio.mjs` (stdio) are one reference implementation. A non-Node backend implements the same frames from the spec.
 
 ## Minimal usage
 
@@ -251,9 +247,11 @@ const dispose = registerWebMcpTools(driver.agent, {
 
 ## Bridge and MCP
 
+Both are just **protocols**: the page-side client and the tool surface live here; listening, authentication and process lifetime belong to the host backend. Frames, page selection and error codes are in [`docs/protocol.md`](./docs/protocol.md).
+
 ### Bridge: external processes ↔ page
 
-Page side:
+Page side (in the package):
 
 ```ts
 import { attachBridge } from "@ui-sdk-agent/driver/bridge"
@@ -268,38 +266,20 @@ client.announce()
 client.dispose()
 ```
 
-Node side:
+Three things the host has to do:
 
-```ts
-import { createBridgeServer } from "@ui-sdk-agent/driver/bridge/server"
+1. accept the WebSocket at `/__agent`, assign each page an id, and remember `url` / `title` from the `ready` frame;
+2. resolve `target`: exact id → URL / title substring → the most recent page;
+3. pair calls and replies by `id`, with a per-call timeout longer than the confirmation limit.
 
-const server = createBridgeServer({
-  host: "127.0.0.1",
-  port: 5174,
-  origins: [],              // empty array = no check, loopback only
-  token: process.env.AGENT_TOKEN,
-})
-await server.listen()
-server.status.pages        // [{ id, url, title, connectedAt, state? }]
-await server.close()
-```
-
-- `host` / `port` / `origins` are required; the package reads no environment variables and writes no default address — that belongs to the launcher.
-- Binding a non-loopback address without `authenticate` throws at construction; `Origin` is checked on the WS handshake and on HTTP.
-- Methods: `snapshot` / `query` / `act` / `observe` / `task` / `wait` / `state`; pick a page with `target` (page id, or a URL / title fragment).
-- HTTP is `GET /agent/status` and `POST /agent`; with a token, send `Authorization: Bearer <token>`.
-
-```sh
-curl -s localhost:5174/agent/status
-curl -s -X POST localhost:5174/agent -H 'Content-Type: application/json' \
-  -d '{"method":"snapshot"}'
-```
+`GET /agent/status` and `POST /agent` are extra convenience routes from the reference implementation, not part of the wire protocol — an in-process host can call a `PageGateway` directly and skip the HTTP hop.
 
 ### MCP
 
+The package provides the protocol layer only:
+
 ```ts
-import { createMcpServer, runStdioServer } from "@ui-sdk-agent/driver/mcp"
-import { createMcpHttpHandler, runHttpMcpServer } from "@ui-sdk-agent/driver/mcp/http"
+import { createMcpServer } from "@ui-sdk-agent/driver/mcp"
 
 const server = createMcpServer({
   resolvePage: (request) => pages.forSession(request.sessionId),
@@ -307,45 +287,21 @@ const server = createMcpServer({
   authorize: (actor, tool, args) => acl.can(actor, tool, args),
   audit: (entry) => auditLog.append(entry),
 })
-await server.handle({ jsonrpc: "2.0", id: 1, method: "tools/list" })
 
-// local reference setup: stdio + loopback bridge; address and token come from the caller
-runStdioServer({ bridgeUrl: "http://127.0.0.1:5174/agent", token: process.env.AGENT_TOKEN })
-
-// same protocol over Streamable HTTP, mounted on the bridge: one port serves pages and MCP
-const bridge = createBridgeServer({
-  host: "127.0.0.1",
-  port: 5174,
-  origins: ["http://localhost:5173"],
-  routes: [
-    {
-      path: "/mcp",
-      handle: createMcpHttpHandler({
-        resolvePage: () => bridge.page(),   // in-process page, no extra HTTP hop
-        authenticate: (request) =>
-          request.token === process.env.MCP_TOKEN ? { id: "mcp-client" } : null,
-      }).handle,
-    },
-  ],
-})
-
-// or give it a port of its own: same protocol, one more process
-runHttpMcpServer({ host: "127.0.0.1", port: 5175, bridgeUrl: "http://127.0.0.1:5174/agent" })
+const answer = await server.handle(message, { transport: "stdio", token })
+// notifications return null; everything else returns one JSON-RPC response
 ```
+
+Transport belongs to the backend: stdio is one JSON-RPC message per line; HTTP is MCP's Streamable HTTP (`Mcp-Session-Id`, SSE, status codes). Either way it only has to turn a request into `McpAuthRequest` and write `handle()`'s result back.
 
 Six default tools: `page_snapshot`, `page_query`, `page_act`, `page_observe`, `page_task`, `page_wait`. The first item in the `instructions` returned by `initialize` is when to call `page_task` first — the one place a model reads a whole paragraph.
 
-How the HTTP transport behaves:
+Reference implementations (in the repo, not in the package):
 
-- Only `POST {path}`. `GET` and `DELETE` get 405 (stateless mode has no server-initiated stream); `OPTIONS` answers the CORS preflight.
-- `initialize` returns `Mcp-Session-Id`; send it on later requests. An unknown session gets 404. `resolvePage` sees the same value as `request.sessionId`, so one session can map to one page.
-- An `Accept` containing `text/event-stream` gets a single SSE response (`event: message` + `data`); otherwise JSON. Notifications (no `id`) get 202 with an empty body.
-- A body above `maxBodyBytes` (1 MB by default) gets 413, a non-JSON `Content-Type` gets 415, and batch arrays are rejected.
-- `createHttpMcpServer` refuses a non-loopback host without `authenticate`; `createMcpHttpHandler` never listens, so auth belongs to the server that mounts it. Both check `origins` and echo `access-control-allow-origin`.
-- Mounted on the bridge, `/mcp` and `/agent` share one port and one page registry: `routes` match a path exactly and the bridge steps aside afterwards; `bridge.page(target)` wraps a page as a `PageGateway`, with `target` defaulting to the most recent page.
-- One process drives one page. For several pages, start two instances with different `target`, or pick a page per `request.sessionId` inside `resolvePage`.
+- `scripts/server.mjs` — the bridge; with `--mcp` it also serves `POST /mcp` on the same port;
+- `scripts/mcp-stdio.mjs` — stdio, to be used with the bridge started without `--mcp`.
 
-The client side only needs a URL:
+The client side:
 
 ```json
 {
@@ -354,12 +310,16 @@ The client side only needs a URL:
       "type": "http",
       "url": "http://127.0.0.1:5174/mcp",
       "headers": { "Authorization": "Bearer <token>" }
+    },
+    "ui-sdk-stdio": {
+      "command": "node",
+      "args": ["<repo>/scripts/mcp-stdio.mjs"]
     }
   }
 }
 ```
 
-Reaching a page from another process also works through `connectRemotePage({ url, token, target, timeoutMs })`, which wraps the bridge as the same `PageGateway`.
+Reaching a page from another process also works through `connectRemotePage({ url, token, target, timeoutMs })`, which wraps the bridge's HTTP face as the same `PageGateway`.
 
 ## Errors and state
 
@@ -407,6 +367,4 @@ Error codes: `timeout` / `needs-person` / `refused` / `denied` / `no-page` / `in
 | `./gateway` | in-page driver → `PageGateway` (with a 200-entry change ring log) |
 | `./remote` | `PageGateway` → HTTP |
 | `./bridge` | browser-side WS client |
-| `./bridge/server` | Node-side bridge (`ws` + loopback / Origin / token / multi-page) |
-| `./mcp` | MCP mechanics + stdio entry |
-| `./mcp/http` | MCP over Streamable HTTP (`POST /mcp`, sessions, SSE, Bearer) |
+| `./mcp` | MCP protocol layer (`createMcpServer` / six tools / `handle`), no transport |

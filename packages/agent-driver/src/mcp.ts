@@ -1,7 +1,4 @@
-/// <reference types="node" />
-import { createInterface } from "node:readline"
 import { DriverError, isDriverError } from "./errors"
-import { connectRemotePage } from "./remote"
 import type {
   AuditEntry,
   DriverErrorCode,
@@ -13,16 +10,15 @@ import type {
   McpServerOptions,
   McpToolSpec,
   PageGateway,
-  StdioServerOptions,
   WaitCondition,
   WaitOptions,
 } from "./types"
 
 /**
- * MCP 适配器：把 `PageGateway` 的六个方法原样暴露成工具。
+ * MCP 协议层：JSON-RPC 分派 + 六个工具的语义 + 身份/授权/审计接缝。
  *
- * 这一层只做协议与编排，不产生页面能力，也不做身份 ——
- * `authenticate` / `authorize` 是接缝，填什么由宿主决定；不填就是「没有」。
+ * 这里没有传输：`handle()` 收一条已解析的消息、回一条响应，stdio 的读循环和
+ * HTTP 的会话/SSE 都由调用方的后端负责（本工程里见 `scripts/`）。
  */
 
 const PROTOCOLS = ["2024-11-05", "2025-03-26", "2025-06-18"]
@@ -439,92 +435,3 @@ export function createMcpServer(options: McpServerOptions): McpServer {
   }
 }
 
-/** stdio 入口的句柄：`close()` 停掉读循环，不退出进程。 */
-export interface StdioHandle {
-  readonly server: McpServer
-  close(): Promise<void>
-}
-
-/**
- * 参考档：stdio + 桥，零额外依赖。
- *
- * 地址、token、选哪个页面全部由**调用方**传入（`StdioServerOptions`），
- * 包不读环境变量、也不写默认 IP / 端口——`UI_SDK_BRIDGE_*` 那套约定属于
- * `mcp/ui-sdk-page.mjs` 这类启动脚本。stdout 只写 JSON-RPC，诊断走 stderr。
- */
-export function runStdioServer(options: StdioServerOptions): StdioHandle {
-  const bridgeUrl = options.bridgeUrl
-  const token = options.token ?? ""
-  const target = options.target ?? ""
-  const timeoutMs = options.timeoutMs ?? 320_000
-
-  let page: PageGateway | null = null
-  const open = () => {
-    page ??= connectRemotePage({
-      url: bridgeUrl,
-      ...(token ? { token } : {}),
-      ...(target ? { target } : {}),
-      timeoutMs,
-    })
-    return page
-  }
-
-  const server = createMcpServer({
-    ...options,
-    resolvePage: options.resolvePage ?? (() => open()),
-  })
-
-  const rl = createInterface({ input: process.stdin })
-  const pending = new Set<Promise<void>>()
-
-  const write = (message: unknown) => {
-    if (message === null) {
-      return
-    }
-    process.stdout.write(`${JSON.stringify(message)}\n`)
-  }
-
-  const auth: McpAuthRequest = { transport: "stdio", ...(token ? { token } : {}) }
-
-  rl.on("line", (line) => {
-    const text = line.trim()
-    if (!text) {
-      return
-    }
-    let message: unknown
-    try {
-      message = JSON.parse(text)
-    } catch {
-      return
-    }
-    const job = (async () => {
-      try {
-        write(await server.handle(message, auth))
-      } catch (error) {
-        const id = asRecord(message).id
-        if (id !== undefined) {
-          write({
-            jsonrpc: "2.0",
-            id,
-            error: { code: -32603, message: error instanceof Error ? error.message : String(error) },
-          })
-        }
-      }
-    })()
-    pending.add(job)
-    void job.finally(() => pending.delete(job))
-  })
-
-  process.stderr.write(
-    `ui-sdk-page MCP ready（桥 ${bridgeUrl}${target ? `，目标 ${target}` : ""}）\n`,
-  )
-
-  return {
-    server,
-    async close() {
-      rl.close()
-      await Promise.allSettled([...pending])
-      page?.close?.()
-    },
-  }
-}

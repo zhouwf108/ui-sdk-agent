@@ -2,19 +2,19 @@ import { spawn } from "node:child_process"
 import { createInterface } from "node:readline"
 
 /**
- * ui-sdk-page MCP server 的冒烟测试：真的起子进程、真的走 stdio JSON-RPC、
+ * stdio 版 MCP 的冒烟测试：真的起子进程、真的走 stdio JSON-RPC、
  * 真的通过本机桥操作一个浏览器页面。跑之前需要两个前提：
  *
  *   1. 页面开着：                 pnpm dev
- *   2. 本机桥在跑：               pnpm bridge
+ *   2. 本机桥在跑：               pnpm server
  *
- * 然后：node mcp/smoke-test.mjs
+ * 然后：node scripts/smoke-test.mjs
  *
  * 桥地址不同（或多页面要挑一个）就设 UI_SDK_BRIDGE_URL / UI_SDK_BRIDGE_TARGET。
  * 这一版不再走 CDP：桥是唯一后端，调试端口可以关掉。
  */
 
-const child = spawn(process.execPath, ["mcp/ui-sdk-page.mjs"], {
+const child = spawn(process.execPath, ["scripts/mcp-stdio.mjs"], {
   env: { ...process.env },
   stdio: ["pipe", "pipe", "inherit"],
 })

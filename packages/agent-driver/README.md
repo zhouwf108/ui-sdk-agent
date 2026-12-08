@@ -2,9 +2,9 @@
 
 [English](./README.en.md) · 简体中文
 
-> 给 `@ui-sdk/core` 的页面 agent 加一层与 UI 框架无关的驱动：策略与确认、任务作用域、`wait`、可见反馈，以及桥和 MCP 两种传输。
+> 给 `@ui-sdk/core` 的页面 agent 加一层与 UI 框架无关的驱动：策略与确认、任务作用域、`wait`、可见反馈，以及桥与 MCP 的**协议**实现。
 >
-> 它不是模型，也不是 agent 框架，不渲染任何组件。
+> 它不是模型，也不是 agent 框架，不渲染任何组件；也不提供服务——桥和 MCP 怎么监听、怎么鉴权、进程跑在哪，由调用方的后端决定。
 
 `@ui-sdk/core` 负责「页面上有什么、怎么改」：`createAgent` 的 `snapshot` / `query` / `act`、变更流，以及 `data-agent-confirm` / `data-agent-hidden` / `data-agent-secret` 三个安全属性。本包负责改之前和改之后的事：
 
@@ -38,17 +38,13 @@ pnpm add @ui-sdk-agent/driver @ui-sdk/core
 
 `@ui-sdk/core` 是 peer 依赖（`>=0.1.0-beta.24 <0.2`），随包一起装即可。页面侧只依赖它和 DOM，不依赖 Vue / React。
 
-只有用到 Node 侧的 `/bridge/server` 时才需要 `ws`（可选 peer）：
+页面侧子入口（`.`, `./affordances`, `./highlight`, `./confirm`, `./webmcp`, `./gateway`, `./remote`, `./bridge`）发布的是源码，由宿主 bundler 编译；`./mcp` 是给 Node 后端用的协议层，指向预构建产物，用之前先构建一次：
 
 ```sh
-pnpm add ws
+pnpm --filter @ui-sdk-agent/driver build   # esbuild → dist/node/mcp.mjs
 ```
 
-页面侧子入口（`.`, `./affordances`, `./highlight`, `./confirm`, `./webmcp`, `./gateway`, `./remote`, `./bridge`）发布的是源码，由宿主 bundler 编译；Node 侧入口（`./bridge/server`、`./mcp`、`./mcp/http`）指向预构建产物，直接用 Node 跑之前先构建一次：
-
-```sh
-pnpm --filter @ui-sdk-agent/driver build   # esbuild → dist/node/*.mjs
-```
+**服务端不在包内。** `docs/protocol.md` 是桥与 MCP 的线协议规格；本工程的 `scripts/server.mjs`（桥 + 可选 HTTP MCP）与 `scripts/mcp-stdio.mjs`（stdio）是一份参考实现，Node 以外的后端照规格实现同一套帧即可。
 
 ## 最小用法
 
@@ -251,9 +247,12 @@ const dispose = registerWebMcpTools(driver.agent, {
 
 ## 桥与 MCP
 
+两者都只是**协议**：页面侧客户端与工具面在包里，服务端的监听、鉴权、进程生命周期在调用方。
+完整帧格式、选页规则、错误码见 [`docs/protocol.md`](./docs/protocol.md)。
+
 ### 桥：外部进程 ↔ 页面
 
-页面侧：
+页面侧（包内）：
 
 ```ts
 import { attachBridge } from "@ui-sdk-agent/driver/bridge"
@@ -268,38 +267,20 @@ client.announce()
 client.dispose()
 ```
 
-Node 侧：
+宿主侧要做的三件事：
 
-```ts
-import { createBridgeServer } from "@ui-sdk-agent/driver/bridge/server"
+1. 接住 `/__agent` 的 WebSocket，给每个页面分配 id，记下 `ready` 帧里的 `url` / `title`；
+2. 按 `target` 选页：id 精确 → URL / 标题子串 → 最后连上的；
+3. 用 `id` 配对调用与回包，单次超时要长于确认框的上限。
 
-const server = createBridgeServer({
-  host: "127.0.0.1",
-  port: 5174,
-  origins: [],              // 空数组 = 不校验，只适合回环
-  token: process.env.AGENT_TOKEN,
-})
-await server.listen()
-server.status.pages        // [{ id, url, title, connectedAt, state? }]
-await server.close()
-```
-
-- `host` / `port` / `origins` 必填，包不读环境变量、不写默认地址——那是启动脚本的事。
-- 绑非回环地址却不给 `authenticate`，构造时直接抛错；`Origin` 在 WS 握手和 HTTP 两侧都校验。
-- 方法：`snapshot` / `query` / `act` / `observe` / `task` / `wait` / `state`；多页面用 `target` 选（页面 id，或 URL / 标题片段）。
-- HTTP 是 `GET /agent/status` 与 `POST /agent`，有 token 时带 `Authorization: Bearer <token>`。
-
-```sh
-curl -s localhost:5174/agent/status
-curl -s -X POST localhost:5174/agent -H 'Content-Type: application/json' \
-  -d '{"method":"snapshot"}'
-```
+`GET /agent/status` 与 `POST /agent` 是参考实现额外给的调用面，不属于线协议——同一进程里也可以直接把页面包成 `PageGateway` 调用，省掉一跳 HTTP。
 
 ### MCP
 
+包只提供协议层：
+
 ```ts
-import { createMcpServer, runStdioServer } from "@ui-sdk-agent/driver/mcp"
-import { createMcpHttpHandler, runHttpMcpServer } from "@ui-sdk-agent/driver/mcp/http"
+import { createMcpServer } from "@ui-sdk-agent/driver/mcp"
 
 const server = createMcpServer({
   resolvePage: (request) => pages.forSession(request.sessionId),
@@ -307,45 +288,21 @@ const server = createMcpServer({
   authorize: (actor, tool, args) => acl.can(actor, tool, args),
   audit: (entry) => auditLog.append(entry),
 })
-await server.handle({ jsonrpc: "2.0", id: 1, method: "tools/list" })
 
-// 本地参考档：stdio + 回环桥；地址、token 由调用方给
-runStdioServer({ bridgeUrl: "http://127.0.0.1:5174/agent", token: process.env.AGENT_TOKEN })
-
-// 同一条协议换成 Streamable HTTP：挂到桥自己的 server 上，一个端口同时服务页面和 MCP
-const bridge = createBridgeServer({
-  host: "127.0.0.1",
-  port: 5174,
-  origins: ["http://localhost:5173"],
-  routes: [
-    {
-      path: "/mcp",
-      handle: createMcpHttpHandler({
-        resolvePage: () => bridge.page(),   // 进程内取页面，省掉一跳 HTTP
-        authenticate: (request) =>
-          request.token === process.env.MCP_TOKEN ? { id: "mcp-client" } : null,
-      }).handle,
-    },
-  ],
-})
-
-// 也可以自己占一个端口：协议相同，只是多一个进程
-runHttpMcpServer({ host: "127.0.0.1", port: 5175, bridgeUrl: "http://127.0.0.1:5174/agent" })
+const answer = await server.handle(message, { transport: "stdio", token })
+// 通知返回 null；其余返回一条 JSON-RPC 响应
 ```
+
+传输归后端：stdio 是一行一条 JSON-RPC；HTTP 是 MCP 的 Streamable HTTP（`Mcp-Session-Id`、SSE、状态码）。两者都只做一件事——把请求变成 `McpAuthRequest`，把 `handle()` 的结果写回去。
 
 六个默认工具：`page_snapshot`、`page_query`、`page_act`、`page_observe`、`page_task`、`page_wait`。`initialize` 返回的 `instructions` 第 1 条就是「什么时候先 `page_task`」——这是模型唯一会完整读一段话的地方。
 
-HTTP 传输的约定：
+参考实现（仓库内，不是包的一部分）：
 
-- 只有 `POST {path}`；`GET` / `DELETE` 一律 405（无状态模式不提供服务端主动推送流），`OPTIONS` 回 CORS 预检。
-- `initialize` 在响应头发 `Mcp-Session-Id`，之后的请求带上它；带了未知 session 回 404。`resolvePage` 拿到的 `request.sessionId` 就是它，可以据此给每个会话分配页面。
-- `Accept` 含 `text/event-stream` 时回一条 SSE（`event: message` + `data`）；否则回 JSON。通知（没有 `id`）回 202，无响应体。
-- 请求体超过 `maxBodyBytes`（默认 1 MB）回 413；`Content-Type` 不是 `application/json` 回 415；批量数组直接拒绝。
-- `createHttpMcpServer` 绑非回环地址必须给 `authenticate`，否则构造时抛错；`createMcpHttpHandler` 不管监听，鉴权由挂载它的 server 负责，两者都会校验 `origins` 并回显 `access-control-allow-origin`。
-- 挂到桥上时 `/mcp` 与 `/agent` 共用同一个端口和同一个页面注册表：`routes` 按路径精确匹配，命中后桥不再插手；`bridge.page(target)` 把页面包成 `PageGateway`，`target` 缺省取最后连上的那个。
-- 一个进程只挑一个页面；要同时驱动多个页面，起两个实例各给一个 `target`，或自己按 `request.sessionId` 在 `resolvePage` 里选。
+- `scripts/server.mjs` —— 桥；加 `--mcp` 后在同一个端口上再挂 `POST /mcp`；
+- `scripts/mcp-stdio.mjs` —— stdio，配合不带 `--mcp` 的桥使用。
 
-客户端那侧填的就是一个 URL：
+客户端那侧：
 
 ```json
 {
@@ -354,12 +311,16 @@ HTTP 传输的约定：
       "type": "http",
       "url": "http://127.0.0.1:5174/mcp",
       "headers": { "Authorization": "Bearer <token>" }
+    },
+    "ui-sdk-stdio": {
+      "command": "node",
+      "args": ["<repo>/scripts/mcp-stdio.mjs"]
     }
   }
 }
 ```
 
-跨进程取页面也可以用 `connectRemotePage({ url, token, target, timeoutMs })`，它把桥包成同一个 `PageGateway`。
+跨进程取页面也可以用 `connectRemotePage({ url, token, target, timeoutMs })`，它把桥的 HTTP 面包成同一个 `PageGateway`。
 
 ## 错误与状态
 
@@ -407,6 +368,4 @@ try {
 | `./gateway` | 页面内 driver → `PageGateway`（含 200 条变更环形日志） |
 | `./remote` | `PageGateway` → HTTP |
 | `./bridge` | 浏览器侧 WS 客户端 |
-| `./bridge/server` | Node 侧桥（`ws` + 回环 / Origin / token / 多页面） |
-| `./mcp` | MCP 机制 + stdio 入口 |
-| `./mcp/http` | MCP over Streamable HTTP（`POST /mcp`、session、SSE、Bearer） |
+| `./mcp` | MCP 协议层（`createMcpServer` / 六个工具 / `handle`），不含传输 |

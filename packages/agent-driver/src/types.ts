@@ -488,12 +488,6 @@ export interface BridgeClient {
 
 /** 页面侧实现见 [`./bridge`](./bridge.ts)：`attachBridge(page, options)`。 */
 
-export interface BridgeRequestAuth {
-  origin?: string
-  token?: string
-  address?: string
-}
-
 export interface BridgePageInfo {
   id: string
   url: string
@@ -504,78 +498,10 @@ export interface BridgePageInfo {
 }
 
 /**
- * 挂在桥的 HTTP server 上的额外路由，和 `/agent` 共用同一个端口。
- *
- * 典型用法是把 MCP 的 `handle` 挂到 `/mcp`：客户端只记一个地址，进程也只起一个。
- * 请求与响应只声明桥真正用到的成员，免得把 `node:http` 的类型拖进浏览器侧的入口。
+ * 桥的线协议约定：一条 WS 连接对应一个页面，调用方发 `BridgeCall`、页面回 `BridgeReply`，
+ * 页面连上时先发一条 `PageFrame`。服务端怎么实现（Node / Java / 别的）不在本包内，
+ * 完整规格见随包的 `docs/protocol.md`。
  */
-export interface BridgeHttpRequest {
-  method?: string
-  url?: string
-  headers: Record<string, string | string[] | undefined>
-}
-
-export interface BridgeHttpResponse {
-  writeHead(status: number, headers?: Record<string, string>): unknown
-  end(chunk?: unknown): unknown
-  readonly writableEnded?: boolean
-}
-
-export interface BridgeRoute {
-  /** 精确匹配的路径，例如 `/mcp`。 */
-  path: string
-  /** 命中即整条交给它：写状态码、写响应都归它，桥不再插手。 */
-  handle(request: BridgeHttpRequest, response: BridgeHttpResponse): void | Promise<void>
-}
-
-export interface BridgeServerOptions {
-  /**
-   * 监听地址。**必填**：包不猜部署环境，由调用方（薄壳 / 宿主）传入，
-   * 想读环境变量或默认 `127.0.0.1` 都放在那一层。
-   */
-  host: string
-  /** 监听端口。**必填**；传 0 表示让系统挑一个空闲端口。 */
-  port: number
-  /** WebSocket 路径，默认 `/__agent`（包内的协议约定，不是部署地址）。 */
-  path?: string
-  /**
-   * 允许的页面来源。**必填**：空数组表示不校验（仅回环时合理），
-   * 所以「放行哪些站点」必须由调用方明确表态，不由包替你决定。
-   */
-  origins: readonly string[]
-  token?: string
-  /** 单次调用超时，必须大于确认上限。 */
-  timeoutMs?: number
-  /**
-   * 非回环地址**必须**提供，否则构造时直接抛错（fail closed）。
-   * 不要在文档里写「建议配置」然后默认放行。
-   */
-  authenticate?: (request: BridgeRequestAuth) => boolean | Promise<boolean>
-  onPage?: (event: { type: "open" | "close"; page: BridgePageInfo }) => void
-  /**
-   * 额外的 HTTP 路由，与 `/agent` 同一个 server、同一个端口。
-   * 只按精确路径匹配，命中后完全由 `handle` 负责；桥不做鉴权、不设 CORS。
-   */
-  routes?: readonly BridgeRoute[]
-}
-
-export interface BridgeServer {
-  readonly status: {
-    connected: boolean
-    pages: readonly BridgePageInfo[]
-    token: "required" | "off"
-    origins: readonly string[]
-  }
-  /**
-   * 按 id / URL 片段 / 标题取一个页面，包成 `PageGateway`；找不到返回 null。
-   * 给挂在同一个进程里的调用方用（例如 MCP 路由），省掉一跳 HTTP。
-   */
-  page(target?: string): PageGateway | null
-  listen(): Promise<{ host: string; port: number }>
-  close(): Promise<void>
-}
-
-/** 服务端实现见 [`./bridge-server`](./bridge-server.ts)：`createBridgeServer(options)`。 */
 
 /** 跨进程的页面：方法映射到 `BridgeCall`，`state` 是最后一次已知值。 */
 export interface RemotePageOptions {
@@ -687,27 +613,12 @@ export interface McpServer {
   close(): Promise<void>
 }
 
-/** 服务端实现见 [`./mcp`](./mcp.ts)：`createMcpServer(options)`。 */
-
 /**
- * 本地参考档：stdio + 回环桥 + 可选 token。
+ * 协议层实现见 [`./mcp`](./mcp.ts)：`createMcpServer(options)`。
  *
- * 它走的是同一套 hook（`authenticate` 缺省为「token 相等」），不是旁路；
- * 想接自家身份就换成 `createMcpServer`。
+ * 本包只提供 `handle(message, request)`：传输（stdio 的读循环、HTTP 的会话与 SSE）
+ * 由调用方的后端实现。线协议与工具语义见 `docs/protocol.md`。
  */
-export interface StdioServerOptions extends Partial<McpServerOptions> {
-  token?: string
-  /**
-   * 桥的调用地址。**必填**：包不写默认 IP / 端口，也不读环境变量——
-   * `UI_SDK_BRIDGE_URL` 之类的约定属于启动它的薄壳。
-   */
-  bridgeUrl: string
-  /** 多个页面时按 id / URL 片段 / 标题挑一个。 */
-  target?: string
-  timeoutMs?: number
-}
-
-/** 参考 stdio 入口见 [`./mcp`](./mcp.ts)：`runStdioServer(options)`。 */
 
 // ─────────────────────────────────────────────────────────────
 // 11. 视觉层（v0.1 包含）

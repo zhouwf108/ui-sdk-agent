@@ -2,7 +2,7 @@
 
 ## 仓库结构
 
-pnpm workspace。应用在 `apps/web/`，新包在 `packages/`；`bridge/` 与 `mcp/` 留在根目录——外部连接器按绝对路径引用它们，不要移动。
+pnpm workspace。应用在 `apps/web/`，新包在 `packages/`；本机服务示例在根目录 `scripts/`——外部连接器按绝对路径引用它们，不要移动。
 
 - 下文凡写 `src/…`、`vite.config.ts`，都指 `apps/web/` 下的同名文件。
 - 依赖装在各包自己的 `node_modules`（pnpm 不做提升），读库文档要用 `apps/web/node_modules/…`。
@@ -85,12 +85,12 @@ Users and roles live in one in-memory singleton (`users`, `roles` refs). There i
 - The layer is `pointer-events: none` and `aria-hidden` — it never blocks a click, never joins the accessibility tree, and never appears in `snapshot`.
 - `prefers-reduced-motion` keeps a steady glow instead of the pulse (amber included). The badge text is the last-resort signal for anyone who misses the glow.
 
-## WebSocket bridge
+## Local server (example)
 
-`attachBridge(driver, …)` in `src/agent/bridge.ts` (page side) + `bridge/server.mjs` (Node, no Vite dependency, a thin **project** adapter over `@ui-sdk-agent/driver/bridge/server`) connect the page to local callers. It works in dev **and** production on purpose: whether to expose it is a deployment decision, not a build flag.
+`scripts/server.mjs` is the **caller's** implementation, not part of the package: it accepts `/__agent` WebSockets, wraps a page as a `PageGateway`, resolves `target`, and exposes `GET /agent/status` + `POST /agent` on the same port. With `--mcp` it also serves `POST /mcp`. The wire spec is `packages/agent-driver/docs/protocol.md`.
 
 ```sh
-pnpm bridge                                             # 127.0.0.1:5174（会先构建驱动包）
+pnpm server       # 127.0.0.1:5174（会先构建驱动包）
 curl -s localhost:5174/agent/status
 curl -s -X POST localhost:5174/agent -H 'Content-Type: application/json' \
   -d '{"method":"snapshot"}'
@@ -98,38 +98,37 @@ curl -s -X POST localhost:5174/agent -H 'Content-Type: application/json' \
   -d '{"method":"act","args":{"steps":[{"ref":"角色筛选","action":"setValue","args":["编辑"]}]}}'
 ```
 
-- Methods: `snapshot`, `query`, `act`, `observe`, `task`, `wait`, `state`. Add `"target": "page-2"` (or a URL/title fragment) when several pages are connected.
-- `task` takes `{"op":"begin"|"end"|"status","label":"…"}` and is the outer scope for a user request that needs several `act` calls (switch page → open dialog → fill → submit → confirm). While a task is open the glow stays lit between acts; it closes at `end`, or on its own after 120 s without activity. `begin` returns the live `{ open, label, depth, ageMs }`.
+- Methods: `snapshot`, `query`, `act`, `observe`, `task`, `wait`, `state`. Add `"target": "page-2"` (or a URL/title fragment) when several pages are connected; without it the most recent page is used.
+- `task` takes `{"op":"begin"|"end"|"status","label":"…"}` and is the outer scope for a user request that needs several `act` calls (switch page → open dialog → fill → submit → confirm). While a task is open the glow stays lit between acts; it closes at `end`, or on its own after 120 s without activity.
 - Failures carry `{ code, message }` (`timeout` / `needs-person` / `refused` / `denied` / `no-page` / `invalid` / `disposed`), so a caller can tell "wait" from "no page" without parsing text.
 - Page side defaults to `ws://127.0.0.1:5174/__agent`; set `VITE_AGENT_BRIDGE_URL` to change it, or to `off` to disable. `VITE_AGENT_BRIDGE_TOKEN` is appended as `?token=`.
-- Safety: the package requires `host` / `port` / `origins` from the caller (no defaults, no env reads inside `packages/agent-driver/src`); it **refuses to start** on any non-loopback host without an `authenticate` hook, checks `Origin` on both the WS handshake and HTTP requests, sets no CORS header, and forwards `token`. The project shell owns `AGENT_BRIDGE_HOST/PORT/ORIGINS/TOKEN` and its defaults.
+- Safety: the script refuses to bind a non-loopback host without `AGENT_BRIDGE_TOKEN`, and checks `Origin` on the WS handshake and HTTP requests. The package itself has no server and no `ws` dependency any more — it only ships `attachBridge` (client) and the protocol layer.
 
-## MCP server
+## MCP
 
-`mcp/ui-sdk-page.mjs` is a thin shell over `@ui-sdk-agent/driver/mcp`: six tools (`page_snapshot`, `page_query`, `page_act`, `page_observe`, `page_task`, `page_wait`) over stdio, bridge-only (no CDP, no `page_eval`). `bridge/server.mjs` additionally mounts the same tools over Streamable HTTP at `/mcp` **on the bridge's own port**, so the project runs two processes (Vite + bridge), not three.
+`scripts/mcp-stdio.mjs` speaks stdio (one JSON-RPC message per line); `scripts/server.mjs --mcp` serves Streamable HTTP on the bridge port. Both are thin adapters around `createMcpServer().handle()`; the tool surface (six tools plus the task rule in `instructions`) stays in the package.
 
+- `pnpm server` = bridge only → point a stdio connector at `scripts/mcp-stdio.mjs`. `pnpm server:mcp` = one process, `/agent` + `/mcp`.
 - **The rule lives on the tool surface, not in docs.** `initialize` returns an `instructions` block whose first line is the task rule; `page_act`'s description repeats it where the decision is made; `page_task` takes a `label` that shows on the badge, so the agent has a reason to use it. Two acts within 30 s without a task add a `hint` to the result — the agent can't see the glow, so its state has to come back in the result.
 - `page_wait` replaces "snapshot, sleep, snapshot": `appear` / `disappear` / `value` / `text` / `action` / `change` / `quiet`, and a timeout is an error with `code: "timeout"`, not `false`.
-- `UI_SDK_BRIDGE_URL` (default `http://127.0.0.1:5174/agent`), `UI_SDK_BRIDGE_TOKEN` and `UI_SDK_BRIDGE_TARGET` are read **by the shell only**; the package's `runStdioServer` / `runHttpMcpServer` have no defaults and no env access.
-- The mount composes two package pieces instead of adding a third server: `createBridgeServer({ routes: [{ path: "/mcp", handle }] })` plus `createMcpHttpHandler({ resolvePage: () => bridge.page(target) })`. `bridge.page()` returns a `PageGateway` over the in-process page registry, so MCP does not hop through `POST /agent`.
-- MCP-side env lives in the bridge shell: `UI_SDK_MCP_OFF`, `UI_SDK_MCP_PATH` (default `/mcp`), `UI_SDK_MCP_TOKEN` (Bearer, distinct from the bridge token), `UI_SDK_MCP_ORIGINS`. Binding a non-loopback host without `UI_SDK_MCP_TOKEN` exits instead of exposing `/mcp` unauthenticated.
-- Build first: `pnpm build:driver` (both shells import prebuilt entries under `dist/node/`).
+- Env is read by the scripts only: `UI_SDK_BRIDGE_URL` / `UI_SDK_BRIDGE_TOKEN` / `UI_SDK_BRIDGE_TARGET`, plus `UI_SDK_MCP_PATH` / `UI_SDK_MCP_TOKEN` (Bearer, distinct from the bridge token) / `UI_SDK_MCP_ORIGINS`. A non-loopback host without `UI_SDK_MCP_TOKEN` exits instead of exposing `/mcp`.
+- The protocol layer is a prebuilt entry (`dist/node/mcp.mjs`) because Node cannot import the TS source: run `pnpm build:driver` after touching the package.
 
 Register it in the host's MCP config (Zhima reads `~/.zhima/mcp.json`):
 
 ```json
 { "mcpServers": { "ui-sdk-page": { "command": "node",
-  "args": ["D:\\workspace\\ui-sdk\\mcp\\ui-sdk-page.mjs"],
+  "args": ["D:\\workspace\\ui-sdk\\scripts\\mcp-stdio.mjs"],
   "env": { "UI_SDK_BRIDGE_URL": "http://127.0.0.1:5174/agent" } } } }
 ```
 
-For HTTP the client entry is a URL instead of a command: `{ "type": "http", "url": "http://127.0.0.1:5174/mcp" }`, plus `Authorization: Bearer …` when the token is set. `pnpm bridge` starts both.
+For HTTP the client entry is a URL instead of a command: `{ "type": "http", "url": "http://127.0.0.1:5174/mcp" }`, plus `Authorization: Bearer …` when the token is set.
 
-`node mcp/smoke-test.mjs` checks the protocol end to end (needs `pnpm dev` + `pnpm bridge`).
+`node scripts/smoke-test.mjs` checks stdio end to end (needs `pnpm dev` + `pnpm server`).
 
 Known gaps still recorded in `docs/agent-roadmap.md`: act timeout, observe cursor, confirm fatigue, policy table, WebMCP task tool.
 
-`packages/agent-driver/` implements the driver layer: `createDriver` + wait + task scope + affordances + highlight + bridge + MCP, all framework-agnostic. Its `README.md` is the contract; the app in `apps/web` is the reference integration.
+`packages/agent-driver/` implements the driver layer: `createDriver` + wait + task scope + affordances + highlight + the bridge client + the MCP protocol layer, all framework-agnostic and server-free. Its `README.md` and `docs/protocol.md` are the contract; the app in `apps/web` is the reference integration, and `scripts/` is the reference host.
 
 ## Component preview `/preview`
 

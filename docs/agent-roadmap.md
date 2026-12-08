@@ -19,7 +19,7 @@
 ## 现状盘点
 
 - **一个策略点**：`createAppDriver()` 的 `policy`（`apps/web/src/agent/driver.ts`）——控制台、DEV 面板、WebMCP、WebSocket 桥、MCP 全从这个 driver 过。
-- **五个入口**：`window.agent`（dev）、`AgentPanel`（命令解析）、WebMCP（`packages/agent-driver/src/webmcp.ts`，应用侧 `src/agent/webmcp.ts` 只给 `onError`）、WebSocket 桥（`src/agent/bridge.ts` + `bridge/server.mjs`）、MCP（`mcp/ui-sdk-page.mjs`，6 个工具，桥是唯一后端）。
+- **五个入口**：`window.agent`（dev）、`AgentPanel`（命令解析）、WebMCP（`packages/agent-driver/src/webmcp.ts`，应用侧 `src/agent/webmcp.ts` 只给 `onError`）、WebSocket 桥（`src/agent/bridge.ts` + `scripts/server.mjs`）、MCP（`scripts/mcp-stdio.mjs`，6 个工具，桥是唯一后端）。
 - **三层可见性**：组件光圈（`@ui-sdk-agent/driver/highlight`，宿主注入 ref 解析）→ 整屏呼吸（`/affordances`）→ 角标文字。
 - **两级作用域**：`run`（一次 act）与 `task`（一次用户请求，可跨 act）。
 
@@ -36,9 +36,9 @@
 
 | # | 级别 | 事项 | 主要触及 | 收益 |
 |---|---|---|---|---|
-| A1 | P0 | `act` 端到端超时 | `src/bridge.ts`, `mcp/ui-sdk-page.mjs` | 卡死不再拖死调用方 |
-| A2 | P0 | `observe` 环形缓冲 + 游标 | `src/bridge.ts`, `mcp/ui-sdk-page.mjs` | 长会话不吃内存、增量不丢 |
-| A3 | P0 | `page_targets` 选页 | `bridge/server.mjs`, `mcp/ui-sdk-page.mjs` | 多标签可切 |
+| A1 | P0 | `act` 端到端超时 | `src/bridge.ts`, `scripts/mcp-stdio.mjs` | 卡死不再拖死调用方 |
+| A2 | P0 | `observe` 环形缓冲 + 游标 | `src/bridge.ts`, `scripts/mcp-stdio.mjs` | 长会话不吃内存、增量不丢 |
+| A3 | P0 | `page_targets` 选页 | `scripts/server.mjs`, `scripts/mcp-stdio.mjs` | 多标签可切 |
 | B1 | P1 | `page_wait` 等待条件 | 桥 + MCP | 消灭轮询，最省 token |
 | B2 | P1 | `act` 失败带组件现状 | `src/bridge.ts` | 少一次「失败→快照→猜」 |
 | B3 | P1 | `page_query` 返回总数 | MCP | 翻页决策不靠猜 |
@@ -48,7 +48,7 @@
 | C3 | P2 | 无人值守快速失败 | 已落地：`/confirm` 默认不就绪 + driver `presence()` | 不等满 5 分钟 |
 | C4 | P2 | 角标展开最近 3 步 | `packages/agent-driver/src/highlight.ts` | 人可追溯 |
 | D1 | P3 | 兜底策略表（读/写/删） | `src/agent/driver.ts` | 漏标 confirm 不再裸奔 |
-| D2 | P3 | `page_eval` 默认关 | `mcp/ui-sdk-page.mjs` | 收掉绕过 act 的逃生口 |
+| D2 | P3 | `page_eval` 默认关 | `scripts/mcp-stdio.mjs` | 收掉绕过 act 的逃生口 |
 | D3 | P3 | 审计留痕 | 桥 + MCP | 可复盘「谁批了什么」 |
 | E1 | P4 | WebMCP 补 `page_task` | `packages/agent-driver/src/webmcp.ts` | 浏览器 agent 也有任务域 |
 | E2 | P4 | 工具列表随后端裁剪 | MCP | 少一次必错的试错 |
@@ -72,7 +72,7 @@
 
 ### A3 `page_targets` 选页
 
-- 问题：桥的 HTTP 支持 `target`，但 MCP 只有启动期常量 `UI_SDK_BRIDGE_TARGET`（`mcp/ui-sdk-page.mjs:28`），会话中无法切换标签页。
+- 问题：桥的 HTTP 支持 `target`，但 MCP 只有启动期常量 `UI_SDK_BRIDGE_TARGET`（`scripts/mcp-stdio.mjs:28`），会话中无法切换标签页。
 - 做法：新增 `page_targets`（列出 `id`/`url`/`title`/当前选中），并允许 `page_*` 带 `target`；CDP 后端同步支持「按 url 片段选 target」。
 - 验收：开两个标签，一次会话内先后对两个页面执行 snapshot。
 
@@ -137,7 +137,7 @@
 
 ### D2 `page_eval` 默认关
 
-- 问题：CDP 后端常开（`mcp/ui-sdk-page.mjs:286`），且 eval 不经过 `allow`，等于绕过确认。
+- 问题：CDP 后端常开（`scripts/mcp-stdio.mjs:286`），且 eval 不经过 `allow`，等于绕过确认。
 - 做法：默认不暴露；`UI_SDK_ALLOW_EVAL=1` 才注册。
 
 ### D3 审计留痕
