@@ -481,8 +481,21 @@ wss.on("connection", (socket) => {
 // ── 启动 ────────────────────────────────────────────────────
 
 await new Promise((resolve, reject) => {
-  server.once("error", reject)
+  server.once("error", (error) => {
+    if (error.code === "EADDRINUSE") {
+      reject(
+        new Error(
+          `端口 ${host}:${port} 已被占用：先停掉正在跑的实例，或设 AGENT_BRIDGE_PORT 换一个。`,
+        ),
+      )
+      return
+    }
+    reject(error)
+  })
   server.listen(port, host, resolve)
+}).catch((error) => {
+  log(error instanceof Error ? error.message : String(error))
+  process.exit(1)
 })
 
 const bound = server.address()
