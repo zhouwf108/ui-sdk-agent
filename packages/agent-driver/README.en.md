@@ -44,7 +44,7 @@ Page-side entries (`.`, `./affordances`, `./highlight`, `./confirm`, `./webmcp`,
 pnpm --filter @ui-sdk-agent/driver build   # esbuild → dist/node/mcp.mjs
 ```
 
-**No server ships in this package.** `docs/protocol.md` is the wire spec for the bridge and MCP; this repo's `scripts/server.mjs` (bridge, plus optional HTTP MCP) and `scripts/mcp-stdio.mjs` (stdio) are one reference implementation. A non-Node backend implements the same frames from the spec.
+**No server ships in this package.** `docs/protocol.md` is the wire spec for the bridge and MCP; this repo's [`scripts/server.mjs`](https://github.com/zhouwf108/ui-sdk-agent/blob/develop/scripts/server.mjs) (bridge, plus optional HTTP MCP) and [`scripts/mcp-stdio.mjs`](https://github.com/zhouwf108/ui-sdk-agent/blob/develop/scripts/mcp-stdio.mjs) (stdio) are one reference implementation. A non-Node backend implements the same frames from the spec.
 
 ## Minimal usage
 
@@ -296,10 +296,13 @@ Transport belongs to the backend: stdio is one JSON-RPC message per line; HTTP i
 
 Six default tools: `page_snapshot`, `page_query`, `page_act`, `page_observe`, `page_task`, `page_wait`. The first item in the `instructions` returned by `initialize` is when to call `page_task` first — the one place a model reads a whole paragraph.
 
-Reference implementations (in the repo, not in the package):
+Reference implementations live in the repo: [`scripts/server.mjs`](https://github.com/zhouwf108/ui-sdk-agent/blob/develop/scripts/server.mjs) (the bridge; with `--mcp` it also serves `POST /mcp` on the same port) and [`scripts/mcp-stdio.mjs`](https://github.com/zhouwf108/ui-sdk-agent/blob/develop/scripts/mcp-stdio.mjs) (stdio, for a bridge started without `--mcp`). Once running, connect by address:
 
-- `scripts/server.mjs` — the bridge; with `--mcp` it also serves `POST /mcp` on the same port;
-- `scripts/mcp-stdio.mjs` — stdio, to be used with the bridge started without `--mcp`.
+| Address | Purpose |
+| --- | --- |
+| `ws://127.0.0.1:5174/__agent` | a page attaches (`attachBridge`) |
+| `http://127.0.0.1:5174/agent` | `GET /agent/status`, `POST /agent` (`connectRemotePage`) |
+| `http://127.0.0.1:5174/mcp` | MCP over HTTP; point an `type: "http"` client here |
 
 The client side:
 
@@ -310,10 +313,6 @@ The client side:
       "type": "http",
       "url": "http://127.0.0.1:5174/mcp",
       "headers": { "Authorization": "Bearer <token>" }
-    },
-    "ui-sdk-stdio": {
-      "command": "node",
-      "args": ["<repo>/scripts/mcp-stdio.mjs"]
     }
   }
 }

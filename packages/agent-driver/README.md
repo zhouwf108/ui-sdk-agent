@@ -44,7 +44,7 @@ pnpm add @ui-sdk-agent/driver @ui-sdk/core
 pnpm --filter @ui-sdk-agent/driver build   # esbuild → dist/node/mcp.mjs
 ```
 
-**服务端不在包内。** `docs/protocol.md` 是桥与 MCP 的线协议规格；本工程的 `scripts/server.mjs`（桥 + 可选 HTTP MCP）与 `scripts/mcp-stdio.mjs`（stdio）是一份参考实现，Node 以外的后端照规格实现同一套帧即可。
+**服务端不在包内。** `docs/protocol.md` 是桥与 MCP 的线协议规格；本工程的 [`scripts/server.mjs`](https://github.com/zhouwf108/ui-sdk-agent/blob/develop/scripts/server.mjs)（桥 + 可选 HTTP MCP）与 [`scripts/mcp-stdio.mjs`](https://github.com/zhouwf108/ui-sdk-agent/blob/develop/scripts/mcp-stdio.mjs)（stdio）是一份参考实现，Node 以外的后端照规格实现同一套帧即可。
 
 ## 最小用法
 
@@ -297,10 +297,13 @@ const answer = await server.handle(message, { transport: "stdio", token })
 
 六个默认工具：`page_snapshot`、`page_query`、`page_act`、`page_observe`、`page_task`、`page_wait`。`initialize` 返回的 `instructions` 第 1 条就是「什么时候先 `page_task`」——这是模型唯一会完整读一段话的地方。
 
-参考实现（仓库内，不是包的一部分）：
+参考实现是仓库里的 [`scripts/server.mjs`](https://github.com/zhouwf108/ui-sdk-agent/blob/develop/scripts/server.mjs)（桥；加 `--mcp` 后在同一端口再挂 `POST /mcp`）和 [`scripts/mcp-stdio.mjs`](https://github.com/zhouwf108/ui-sdk-agent/blob/develop/scripts/mcp-stdio.mjs)（stdio，配合不带 `--mcp` 的桥）。跑起来后按地址接入：
 
-- `scripts/server.mjs` —— 桥；加 `--mcp` 后在同一个端口上再挂 `POST /mcp`；
-- `scripts/mcp-stdio.mjs` —— stdio，配合不带 `--mcp` 的桥使用。
+| 地址 | 用途 |
+| --- | --- |
+| `ws://127.0.0.1:5174/__agent` | 页面接入（`attachBridge`） |
+| `http://127.0.0.1:5174/agent` | `GET /agent/status`、`POST /agent`（`connectRemotePage`） |
+| `http://127.0.0.1:5174/mcp` | MCP over HTTP，`type: "http"` 的客户端直接填这个 |
 
 客户端那侧：
 
@@ -311,10 +314,6 @@ const answer = await server.handle(message, { transport: "stdio", token })
       "type": "http",
       "url": "http://127.0.0.1:5174/mcp",
       "headers": { "Authorization": "Bearer <token>" }
-    },
-    "ui-sdk-stdio": {
-      "command": "node",
-      "args": ["<repo>/scripts/mcp-stdio.mjs"]
     }
   }
 }

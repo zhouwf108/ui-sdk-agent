@@ -8,8 +8,6 @@ packages/agent-driver   @ui-sdk-agent/driver：driver 层 + 桥客户端 + MCP �
 scripts/                本机服务示例（桥 + 可选 HTTP MCP、stdio MCP），不属于包
 ```
 
-分支约定：`master` 保留改造前的单包结构，新功能都在 `develop` 上做。
-
 ## 技术栈
 
 | 依赖 | 用途 |
