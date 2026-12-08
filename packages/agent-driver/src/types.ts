@@ -503,6 +503,31 @@ export interface BridgePageInfo {
   state?: DriverState
 }
 
+/**
+ * 挂在桥的 HTTP server 上的额外路由，和 `/agent` 共用同一个端口。
+ *
+ * 典型用法是把 MCP 的 `handle` 挂到 `/mcp`：客户端只记一个地址，进程也只起一个。
+ * 请求与响应只声明桥真正用到的成员，免得把 `node:http` 的类型拖进浏览器侧的入口。
+ */
+export interface BridgeHttpRequest {
+  method?: string
+  url?: string
+  headers: Record<string, string | string[] | undefined>
+}
+
+export interface BridgeHttpResponse {
+  writeHead(status: number, headers?: Record<string, string>): unknown
+  end(chunk?: unknown): unknown
+  readonly writableEnded?: boolean
+}
+
+export interface BridgeRoute {
+  /** 精确匹配的路径，例如 `/mcp`。 */
+  path: string
+  /** 命中即整条交给它：写状态码、写响应都归它，桥不再插手。 */
+  handle(request: BridgeHttpRequest, response: BridgeHttpResponse): void | Promise<void>
+}
+
 export interface BridgeServerOptions {
   /**
    * 监听地址。**必填**：包不猜部署环境，由调用方（薄壳 / 宿主）传入，
@@ -527,6 +552,11 @@ export interface BridgeServerOptions {
    */
   authenticate?: (request: BridgeRequestAuth) => boolean | Promise<boolean>
   onPage?: (event: { type: "open" | "close"; page: BridgePageInfo }) => void
+  /**
+   * 额外的 HTTP 路由，与 `/agent` 同一个 server、同一个端口。
+   * 只按精确路径匹配，命中后完全由 `handle` 负责；桥不做鉴权、不设 CORS。
+   */
+  routes?: readonly BridgeRoute[]
 }
 
 export interface BridgeServer {
@@ -536,6 +566,11 @@ export interface BridgeServer {
     token: "required" | "off"
     origins: readonly string[]
   }
+  /**
+   * 按 id / URL 片段 / 标题取一个页面，包成 `PageGateway`；找不到返回 null。
+   * 给挂在同一个进程里的调用方用（例如 MCP 路由），省掉一跳 HTTP。
+   */
+  page(target?: string): PageGateway | null
   listen(): Promise<{ host: string; port: number }>
   close(): Promise<void>
 }

@@ -1,5 +1,7 @@
+import { createServer } from "node:http"
+import type { AddressInfo } from "node:net"
 import { afterEach, describe, expect, it } from "vitest"
-import { createHttpMcpServer } from "./mcp-http"
+import { createHttpMcpServer, createMcpHttpHandler } from "./mcp-http"
 import type { HttpMcpHandle } from "./mcp-http"
 import type { DriverState, PageGateway } from "./types"
 
@@ -172,5 +174,29 @@ describe("MCP over HTTP", () => {
     expect(() =>
       createHttpMcpServer({ host: "0.0.0.0", port: 0, resolvePage: () => fakePage() }),
     ).toThrow(/authenticate/)
+  })
+
+  it("mounts on an http server it does not own", async () => {
+    const handler = createMcpHttpHandler({ path: "/mcp", resolvePage: () => fakePage() })
+    const http = createServer((request, response) => {
+      void handler.handle(request, response)
+    })
+    await new Promise<void>((resolve) => http.listen(0, "127.0.0.1", () => resolve()))
+    const port = (http.address() as AddressInfo).port
+
+    try {
+      const response = await fetch(`http://127.0.0.1:${port}/mcp`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(rpc("tools/list")),
+      })
+      const body = (await response.json()) as { result: { tools: unknown[] } }
+      expect(response.status).toBe(200)
+      expect(body.result.tools).toHaveLength(6)
+    } finally {
+      http.closeIdleConnections()
+      await new Promise<void>((resolve) => http.close(() => resolve()))
+      await handler.close()
+    }
   })
 })

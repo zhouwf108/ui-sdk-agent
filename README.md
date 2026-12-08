@@ -5,7 +5,7 @@ Vite + Vue 3 + TypeScript + Tailwind CSS + [UI SDK](https://ui-sdk.dev) 的起�
 ```
 apps/web                示例应用（用户 / 角色管理 + 组件预览）
 packages/agent-driver   @ui-sdk-agent/driver：driver 层 + 桥 + MCP + 视觉层
-bridge/                 页面桥服务（Node，薄壳）
+bridge/                 页面桥服务（Node，薄壳；同一端口顺带提供 /mcp）
 mcp/                    页面 MCP server（stdio，薄壳）
 ```
 
@@ -32,7 +32,7 @@ pnpm build       # 类型检查 + 生产构建
 pnpm test        # primitive 与页面测试
 pnpm typecheck   # 递归跑各包的类型检查
 pnpm preview     # 预览构建产物
-pnpm bridge      # 构建驱动包并起页面桥，127.0.0.1:5174
+pnpm bridge      # 构建驱动包并起页面桥：/agent + /__agent + /mcp，127.0.0.1:5174
 pnpm build:driver # 只构建 packages/agent-driver/dist/node（桥与 MCP 用）
 ```
 
@@ -102,7 +102,7 @@ window.agentTask.begin("添加角色并绑定用户")   // 跨多次 act 的任�
 
 页面侧可用的开关：`data-agent-confirm="..."`（必须人来按）、`data-agent-hidden`（对 agent 不可见）、`data-agent-secret`（值显示 `[redacted]`）。自定义 primitive 要在 `definePrimitive` 里加 `agent: { actions: [...] }` 才会暴露动作（见 `user-grid.ts` 的 `focusCell`）。
 
-外部调用方走桥（`pnpm bridge`）或 MCP（`node mcp/ui-sdk-page.mjs`），两条通道共用同一个 driver，不存在「换个入口就绕过确认」。细节见 [packages/agent-driver/README.md](packages/agent-driver/README.md)。
+外部调用方走桥（`pnpm bridge`）或 MCP（stdio：`node mcp/ui-sdk-page.mjs`；HTTP：桥同一端口的 `/mcp`），几条通道共用同一个 driver，不存在「换个入口就绕过确认」。细节见 [packages/agent-driver/README.md](packages/agent-driver/README.md)。
 
 
 ## 样式约定

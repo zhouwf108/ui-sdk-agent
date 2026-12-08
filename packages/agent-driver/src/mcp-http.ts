@@ -14,19 +14,32 @@ import type {
  * MCP 的 Streamable HTTP 传输：一条 `POST /mcp` 收一条 JSON-RPC，回一条。
  *
  * 协议本身在 `./mcp`，这一层只做三件事：把请求变成 `McpAuthRequest`、
- * 发 `Mcp-Session-Id`、按 `Accept` 选 JSON 还是 SSE。绑定地址、端口、
- * 允许来源仍由调用方传入——与桥同一条安全底线：绑非回环地址必须给
- * `authenticate`，否则拒绝启动。
+ * 发 `Mcp-Session-Id`、按 `Accept` 选 JSON 还是 SSE。
+ *
+ * 两种用法：`createMcpHttpHandler` 把 `handle` 挂到已有的 HTTP server 上
+ * （桥就是这么接的，一个端口同时服务页面和 MCP）；`createHttpMcpServer`
+ * 自己监听一个端口。后者绑非回环地址必须给 `authenticate`，否则拒绝启动。
  */
-export interface HttpMcpOptions extends McpServerOptions {
-  host: string
-  port: number
-  /** 默认 `/mcp`。 */
+export interface McpHttpOptions extends McpServerOptions {
+  /** 默认 `/mcp`；挂到别的 server 上时按这个完整路径匹配。 */
   path?: string
   /** 允许的浏览器来源；空数组表示不校验，只适合回环。 */
   origins?: readonly string[]
   /** 请求体上限，默认 1 MB。 */
   maxBodyBytes?: number
+}
+
+export interface McpHttpHandler {
+  readonly server: McpServer
+  readonly path: string
+  /** 交给宿主 server 的路由入口；状态码与响应体都由它写。 */
+  handle(request: IncomingMessage, response: ServerResponse): Promise<void>
+  close(): Promise<void>
+}
+
+export interface HttpMcpOptions extends McpHttpOptions {
+  host: string
+  port: number
 }
 
 export interface HttpMcpAddress {
@@ -48,17 +61,11 @@ export interface HttpMcpHandle {
  * `token` 是**桥**的 token，不是 MCP 侧的 Bearer；MCP 的身份走 `authenticate`。
  * 一个进程只连一个页面（`target` 在启动时固定）——要多页就多起一个实例。
  */
-export interface HttpServerOptions extends Partial<McpServerOptions> {
+export interface HttpServerOptions extends Partial<McpHttpOptions> {
   /** 监听地址。非回环地址必须配 `authenticate`，否则构造时抛错。 */
   host: string
   /** 监听端口；传 0 让系统挑。 */
   port: number
-  /** 默认 `/mcp`。 */
-  path?: string
-  /** 允许的浏览器来源；空数组表示不校验，只适合回环。 */
-  origins?: readonly string[]
-  /** 请求体上限，默认 1 MB。 */
-  maxBodyBytes?: number
   /** 桥的调用地址。**必填**：包不写默认 IP / 端口，也不读环境变量。 */
   bridgeUrl: string
   /** 桥要求 token 时填同一个值。 */
@@ -74,34 +81,16 @@ const DEFAULT_MAX_BODY = 1024 * 1024
 
 type Json = Record<string, unknown>
 
-export function createHttpMcpServer(options: HttpMcpOptions): HttpMcpHandle {
-  const host = options.host
+export function createMcpHttpHandler(options: McpHttpOptions): McpHttpHandler {
   const path = options.path ?? DEFAULT_PATH
   const origins = [...(options.origins ?? [])]
   const limit = options.maxBodyBytes ?? DEFAULT_MAX_BODY
 
-  if (!LOOPBACK.has(host) && !options.authenticate) {
-    throw new Error(
-      `绑定 ${host} 时必须提供 authenticate：默认不把页面暴露到回环之外。`,
-    )
-  }
-
   const server = createMcpServer(options)
   const sessions = new Set<string>()
-  const address: HttpMcpAddress = { host, port: options.port, path }
 
   const originAllowed = (origin?: string) =>
     !origin || origins.length === 0 || origins.includes(origin)
-
-  const http = createServer((request, response) => {
-    respond(request, response).catch((error: unknown) => {
-      rpcError(response, 500, -32603, error instanceof Error ? error.message : "内部错误。")
-    })
-  })
-
-  http.on("clientError", (_error, socket) => {
-    socket.end("HTTP/1.1 400 Bad Request\r\n\r\n")
-  })
 
   function send(
     response: ServerResponse,
@@ -278,10 +267,54 @@ export function createHttpMcpServer(options: HttpMcpOptions): HttpMcpHandle {
     send(response, 200, answer, headers)
   }
 
+  return {
+    server,
+    path,
+    handle: respond,
+    close: () => server.close(),
+  }
+}
+
+/**
+ * 独立监听一个端口：`createHttpMcpServer({ host, port, ... })`。
+ * 只需一个入口时用它；已经有 HTTP server（比如桥）就用 `createMcpHttpHandler`。
+ */
+export function createHttpMcpServer(options: HttpMcpOptions): HttpMcpHandle {
+  const host = options.host
+
+  if (!LOOPBACK.has(host) && !options.authenticate) {
+    throw new Error(
+      `绑定 ${host} 时必须提供 authenticate：默认不把页面暴露到回环之外。`,
+    )
+  }
+
+  const handler = createMcpHttpHandler(options)
+  const address: HttpMcpAddress = { host, port: options.port, path: handler.path }
+
+  const http = createServer((request, response) => {
+    handler.handle(request, response).catch((error: unknown) => {
+      if (response.writableEnded) {
+        return
+      }
+      response.writeHead(500, { "content-type": "application/json; charset=utf-8" })
+      response.end(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: null,
+          error: { code: -32603, message: error instanceof Error ? error.message : "内部错误。" },
+        }),
+      )
+    })
+  })
+
+  http.on("clientError", (_error, socket) => {
+    socket.end("HTTP/1.1 400 Bad Request\r\n\r\n")
+  })
+
   let listening = false
 
   return {
-    server,
+    server: handler.server,
     address,
     async listen() {
       if (listening) {
@@ -316,7 +349,7 @@ export function createHttpMcpServer(options: HttpMcpOptions): HttpMcpHandle {
         })
         listening = false
       }
-      await server.close()
+      await handler.close()
     },
   }
 }

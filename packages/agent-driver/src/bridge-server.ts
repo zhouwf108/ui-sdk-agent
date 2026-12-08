@@ -3,11 +3,23 @@ import { createServer } from "node:http"
 import { WebSocketServer, type WebSocket } from "ws"
 import { DriverError } from "./errors"
 import type {
+  ActInput,
+  ActOptions,
+  ActOutcome,
   BridgeMethod,
   BridgePageInfo,
   BridgeServer,
   BridgeServerOptions,
   DriverErrorCode,
+  DriverState,
+  ObservedChange,
+  PageGateway,
+  QueryInput,
+  QueryResult,
+  SnapshotResult,
+  WaitCondition,
+  WaitOptions,
+  WaitResult,
 } from "./types"
 
 const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"])
@@ -35,6 +47,17 @@ type Entry = {
   socket: WebSocket
   meta: BridgePageInfo
   pending: Map<number | string, Pending>
+  /** 最后一次已知状态：`PageGateway.state()` 是同步的，只能读缓存。 */
+  state: DriverState
+}
+
+const IDLE: DriverState = {
+  phase: "idle",
+  task: null,
+  depth: 0,
+  run: null,
+  waiting: null,
+  revision: 0,
 }
 
 /**
@@ -93,6 +116,54 @@ export function createBridgeServer(options: BridgeServerOptions): BridgeServer {
     })
   }
 
+  /**
+   * 页面的本地网关：与 `connectRemotePage` 同一个形状，但直接走 `forward`，
+   * 省掉一跳 HTTP——挂在同一进程里的 MCP 路由就用它拿页面。
+   */
+  function gateway(entry: Entry): PageGateway {
+    const refresh = () => {
+      void forward(entry, "state", {})
+        .then((state) => {
+          entry.state = state as DriverState
+          entry.meta.state = entry.state
+        })
+        .catch(() => {
+          /* 读状态失败不打断业务调用 */
+        })
+    }
+
+    return {
+      snapshot: () => forward(entry, "snapshot", {}) as Promise<SnapshotResult>,
+      query: (input: QueryInput) => forward(entry, "query", input) as Promise<QueryResult>,
+      async act(input: ActInput, options?: ActOptions) {
+        // 同 `connectRemotePage`：signal 不可序列化，取消交给调用方的超时。
+        const { signal, ...rest } = options ?? {}
+        void signal
+        const outcome = (await forward(entry, "act", { ...input, options: rest })) as ActOutcome
+        refresh()
+        return outcome
+      },
+      observe: (options) =>
+        forward(entry, "observe", { clear: options?.clear === true }) as Promise<ObservedChange[]>,
+      wait: (condition: WaitCondition, options?: WaitOptions) =>
+        forward(entry, "wait", {
+          condition,
+          options: { ...options, signal: undefined },
+        }) as Promise<WaitResult>,
+      async task(op, label) {
+        const status = (await forward(entry, "task", { op, ...(label ? { label } : {}) })) as {
+          open: boolean
+          label: string
+          depth: number
+          ageMs: number
+        }
+        refresh()
+        return status
+      },
+      state: () => entry.state,
+    }
+  }
+
   const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? "/", `http://${request.headers.host ?? "localhost"}`)
     const reply = (status: number, body: unknown) => {
@@ -107,6 +178,12 @@ export function createBridgeServer(options: BridgeServerOptions): BridgeServer {
         token: token ? "required" : "off",
         origins,
       })
+    }
+
+    const route = options.routes?.find((item) => item.path === url.pathname)
+    if (route) {
+      await route.handle(request, response)
+      return
     }
 
     if (request.method !== "POST" || url.pathname !== "/agent") {
@@ -199,7 +276,7 @@ export function createBridgeServer(options: BridgeServerOptions): BridgeServer {
   wss.on("connection", (socket) => {
     const id = `page-${++pageSeq}`
     const meta: BridgePageInfo = { id, url: "", title: "", connectedAt: Date.now() }
-    const entry: Entry = { socket, meta, pending: new Map() }
+    const entry: Entry = { socket, meta, pending: new Map(), state: IDLE }
     pages.set(id, entry)
     options.onPage?.({ type: "open", page: meta })
 
@@ -264,6 +341,11 @@ export function createBridgeServer(options: BridgeServerOptions): BridgeServer {
         token: token ? ("required" as const) : ("off" as const),
         origins,
       }
+    },
+
+    page(target?: string) {
+      const entry = pick(target)
+      return entry ? gateway(entry) : null
     },
 
     listen() {

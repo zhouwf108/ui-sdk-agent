@@ -125,6 +125,40 @@ describe("createBridgeServer", () => {
     )
   })
 
+  it("挂到同一端口的额外路由原样转交，桥自己的路由不受影响", async () => {
+    const hits: string[] = []
+    const { port } = await start({
+      routes: [
+        {
+          path: "/mcp",
+          handle: (request, response) => {
+            hits.push(`${request.method} ${request.url}`)
+            response.writeHead(200, { "content-type": "text/plain" })
+            response.end("ok")
+          },
+        },
+      ],
+    })
+
+    const mounted = await fetch(`http://127.0.0.1:${port}/mcp`, { method: "POST" })
+    expect(mounted.status).toBe(200)
+    expect(await mounted.text()).toBe("ok")
+    expect(hits).toEqual(["POST /mcp"])
+
+    const status = await fetch(`http://127.0.0.1:${port}/agent/status`)
+    expect(status.status).toBe(200)
+  })
+
+  it("page() 把连上的页面包成 PageGateway", async () => {
+    const { server, port } = await start()
+    await connect(port, "", (call) => ({ echo: call.method }))
+
+    const page = server.page("users")
+    expect(page).not.toBeNull()
+    await expect(page!.snapshot()).resolves.toEqual({ echo: "snapshot" })
+    expect(server.page("不存在的页面")).toBeNull()
+  })
+
   it("status 与页面事件同步", async () => {
     const events: string[] = []
     const { port } = await start({ onPage: (event) => events.push(event.type) })

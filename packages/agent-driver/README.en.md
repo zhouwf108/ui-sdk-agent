@@ -299,7 +299,7 @@ curl -s -X POST localhost:5174/agent -H 'Content-Type: application/json' \
 
 ```ts
 import { createMcpServer, runStdioServer } from "@ui-sdk-agent/driver/mcp"
-import { createHttpMcpServer, runHttpMcpServer } from "@ui-sdk-agent/driver/mcp/http"
+import { createMcpHttpHandler, runHttpMcpServer } from "@ui-sdk-agent/driver/mcp/http"
 
 const server = createMcpServer({
   resolvePage: (request) => pages.forSession(request.sessionId),
@@ -312,15 +312,25 @@ await server.handle({ jsonrpc: "2.0", id: 1, method: "tools/list" })
 // local reference setup: stdio + loopback bridge; address and token come from the caller
 runStdioServer({ bridgeUrl: "http://127.0.0.1:5174/agent", token: process.env.AGENT_TOKEN })
 
-// same protocol over Streamable HTTP: one POST carries one JSON-RPC message
-runHttpMcpServer({
+// same protocol over Streamable HTTP, mounted on the bridge: one port serves pages and MCP
+const bridge = createBridgeServer({
   host: "127.0.0.1",
-  port: 5175,
+  port: 5174,
   origins: ["http://localhost:5173"],
-  bridgeUrl: "http://127.0.0.1:5174/agent",
-  authenticate: (request) =>
-    request.token === process.env.MCP_TOKEN ? { id: "mcp-client" } : null,
+  routes: [
+    {
+      path: "/mcp",
+      handle: createMcpHttpHandler({
+        resolvePage: () => bridge.page(),   // in-process page, no extra HTTP hop
+        authenticate: (request) =>
+          request.token === process.env.MCP_TOKEN ? { id: "mcp-client" } : null,
+      }).handle,
+    },
+  ],
 })
+
+// or give it a port of its own: same protocol, one more process
+runHttpMcpServer({ host: "127.0.0.1", port: 5175, bridgeUrl: "http://127.0.0.1:5174/agent" })
 ```
 
 Six default tools: `page_snapshot`, `page_query`, `page_act`, `page_observe`, `page_task`, `page_wait`. The first item in the `instructions` returned by `initialize` is when to call `page_task` first — the one place a model reads a whole paragraph.
@@ -331,8 +341,9 @@ How the HTTP transport behaves:
 - `initialize` returns `Mcp-Session-Id`; send it on later requests. An unknown session gets 404. `resolvePage` sees the same value as `request.sessionId`, so one session can map to one page.
 - An `Accept` containing `text/event-stream` gets a single SSE response (`event: message` + `data`); otherwise JSON. Notifications (no `id`) get 202 with an empty body.
 - A body above `maxBodyBytes` (1 MB by default) gets 413, a non-JSON `Content-Type` gets 415, and batch arrays are rejected.
-- Binding a non-loopback host without `authenticate` throws at construction; when `origins` is set, `Origin` is checked and echoed back with `access-control-allow-origin`.
-- One process drives one page (`target` is fixed at startup). For several pages, start two instances with different `target`, or call `createHttpMcpServer` and pick a page per `request.sessionId`.
+- `createHttpMcpServer` refuses a non-loopback host without `authenticate`; `createMcpHttpHandler` never listens, so auth belongs to the server that mounts it. Both check `origins` and echo `access-control-allow-origin`.
+- Mounted on the bridge, `/mcp` and `/agent` share one port and one page registry: `routes` match a path exactly and the bridge steps aside afterwards; `bridge.page(target)` wraps a page as a `PageGateway`, with `target` defaulting to the most recent page.
+- One process drives one page. For several pages, start two instances with different `target`, or pick a page per `request.sessionId` inside `resolvePage`.
 
 The client side only needs a URL:
 
@@ -341,7 +352,7 @@ The client side only needs a URL:
   "mcpServers": {
     "ui-sdk": {
       "type": "http",
-      "url": "http://127.0.0.1:5175/mcp",
+      "url": "http://127.0.0.1:5174/mcp",
       "headers": { "Authorization": "Bearer <token>" }
     }
   }
