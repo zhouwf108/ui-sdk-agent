@@ -2,7 +2,7 @@
 /**
  * stdio 版 MCP：给不支持 HTTP 的客户端用，配合不带 `--mcp` 的 `scripts/server.mjs`。
  *
- *   pnpm server           # 桥：5174
+ *   pnpm serve            # 桥：5174
  *   node scripts/mcp-stdio.mjs
  *
  * 这里同样是**调用方**的代码：JSON-RPC 的读循环、桥调用、超时都归它；

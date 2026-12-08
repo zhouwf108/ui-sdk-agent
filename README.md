@@ -31,10 +31,13 @@ pnpm build       # 类型检查 + 生产构建
 pnpm test        # primitive 与页面测试
 pnpm typecheck   # 递归跑各包的类型检查
 pnpm preview     # 预览构建产物
-pnpm server      # 构建驱动包并起本机服务：/agent + /__agent，127.0.0.1:5174
-pnpm server:mcp  # 同上，并在同一端口提供 /mcp
+pnpm serve       # 构建驱动包并起本机服务：/agent + /__agent，127.0.0.1:5174
+pnpm serve:mcp   # 同上，并在同一端口提供 /mcp
 pnpm build:driver # 只构建 packages/agent-driver/dist/node（桥与 MCP 用）
 ```
+
+脚本叫 `serve` 而不是 `server`：pnpm 自带了 `pnpm server`（管理 store server），
+会把同名 script 遮掉——`pnpm server` 退出码为 0、没有任何输出，也不监听端口。
 
 ## 目录
 
@@ -102,7 +105,7 @@ window.agentTask.begin("添加角色并绑定用户")   // 跨多次 act 的任�
 
 页面侧可用的开关：`data-agent-confirm="..."`（必须人来按）、`data-agent-hidden`（对 agent 不可见）、`data-agent-secret`（值显示 `[redacted]`）。自定义 primitive 要在 `definePrimitive` 里加 `agent: { actions: [...] }` 才会暴露动作（见 `user-grid.ts` 的 `focusCell`）。
 
-外部调用方走本机服务（`pnpm server` / `pnpm server:mcp`）：HTTP、stdio 与 `/mcp` 几条通道共用同一个 driver，不存在「换个入口就绕过确认」。服务实现与线协议见 [scripts/](scripts/) 与 [packages/agent-driver/docs/protocol.md](packages/agent-driver/docs/protocol.md)。
+外部调用方走本机服务（`pnpm serve` / `pnpm serve:mcp`）：HTTP、stdio 与 `/mcp` 几条通道共用同一个 driver，不存在「换个入口就绕过确认」。服务实现与线协议见 [scripts/](scripts/) 与 [packages/agent-driver/docs/protocol.md](packages/agent-driver/docs/protocol.md)。
 
 
 ## 样式约定

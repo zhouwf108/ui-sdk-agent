@@ -90,7 +90,7 @@ Users and roles live in one in-memory singleton (`users`, `roles` refs). There i
 `scripts/server.mjs` is the **caller's** implementation, not part of the package: it accepts `/__agent` WebSockets, wraps a page as a `PageGateway`, resolves `target`, and exposes `GET /agent/status` + `POST /agent` on the same port. With `--mcp` it also serves `POST /mcp`. The wire spec is `packages/agent-driver/docs/protocol.md`.
 
 ```sh
-pnpm server       # 127.0.0.1:5174（会先构建驱动包）
+pnpm serve        # 127.0.0.1:5174（会先构建驱动包；不要写成 `pnpm server`，那是 pnpm 内置命令）
 curl -s localhost:5174/agent/status
 curl -s -X POST localhost:5174/agent -H 'Content-Type: application/json' \
   -d '{"method":"snapshot"}'
@@ -108,7 +108,7 @@ curl -s -X POST localhost:5174/agent -H 'Content-Type: application/json' \
 
 `scripts/mcp-stdio.mjs` speaks stdio (one JSON-RPC message per line); `scripts/server.mjs --mcp` serves Streamable HTTP on the bridge port. Both are thin adapters around `createMcpServer().handle()`; the tool surface (six tools plus the task rule in `instructions`) stays in the package.
 
-- `pnpm server` = bridge only → point a stdio connector at `scripts/mcp-stdio.mjs`. `pnpm server:mcp` = one process, `/agent` + `/mcp`.
+- `pnpm serve` = bridge only → point a stdio connector at `scripts/mcp-stdio.mjs`. `pnpm serve:mcp` = one process, `/agent` + `/mcp`. The script is not named `server` because pnpm's built-in `pnpm server` (store server) shadows it.
 - **The rule lives on the tool surface, not in docs.** `initialize` returns an `instructions` block whose first line is the task rule; `page_act`'s description repeats it where the decision is made; `page_task` takes a `label` that shows on the badge, so the agent has a reason to use it. Two acts within 30 s without a task add a `hint` to the result — the agent can't see the glow, so its state has to come back in the result.
 - `page_wait` replaces "snapshot, sleep, snapshot": `appear` / `disappear` / `value` / `text` / `action` / `change` / `quiet`, and a timeout is an error with `code: "timeout"`, not `false`.
 - Env is read by the scripts only: `UI_SDK_BRIDGE_URL` / `UI_SDK_BRIDGE_TOKEN` / `UI_SDK_BRIDGE_TARGET`, plus `UI_SDK_MCP_PATH` / `UI_SDK_MCP_TOKEN` (Bearer, distinct from the bridge token) / `UI_SDK_MCP_ORIGINS`. A non-loopback host without `UI_SDK_MCP_TOKEN` exits instead of exposing `/mcp`.
@@ -124,7 +124,7 @@ Register it in the host's MCP config (Zhima reads `~/.zhima/mcp.json`):
 
 For HTTP the client entry is a URL instead of a command: `{ "type": "http", "url": "http://127.0.0.1:5174/mcp" }`, plus `Authorization: Bearer …` when the token is set.
 
-`node scripts/smoke-test.mjs` checks stdio end to end (needs `pnpm dev` + `pnpm server`).
+`node scripts/smoke-test.mjs` checks stdio end to end (needs `pnpm dev` + `pnpm serve`).
 
 Known gaps still recorded in `docs/agent-roadmap.md`: act timeout, observe cursor, confirm fatigue, policy table, WebMCP task tool.
 

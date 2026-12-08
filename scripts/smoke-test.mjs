@@ -6,7 +6,7 @@ import { createInterface } from "node:readline"
  * 真的通过本机桥操作一个浏览器页面。跑之前需要两个前提：
  *
  *   1. 页面开着：                 pnpm dev
- *   2. 本机桥在跑：               pnpm server
+ *   2. 本机桥在跑：               pnpm serve
  *
  * 然后：node scripts/smoke-test.mjs
  *

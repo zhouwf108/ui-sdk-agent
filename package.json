@@ -11,8 +11,8 @@
     "test": "pnpm --filter @ui-sdk-example/web test",
     "typecheck": "pnpm -r --if-present typecheck",
     "build:driver": "pnpm -C packages/agent-driver build",
-    "server": "pnpm build:driver && node scripts/server.mjs",
-    "server:mcp": "pnpm build:driver && node scripts/server.mjs --mcp",
+    "serve": "pnpm build:driver && node scripts/server.mjs",
+    "serve:mcp": "pnpm build:driver && node scripts/server.mjs --mcp",
     "smoke": "node scripts/smoke-test.mjs"
   },
   "dependencies": {
