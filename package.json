@@ -11,7 +11,8 @@
     "test": "pnpm --filter @ui-sdk-example/web test",
     "typecheck": "pnpm -r --if-present typecheck",
     "build:driver": "pnpm -C packages/agent-driver build",
-    "bridge": "pnpm build:driver && node bridge/server.mjs"
+    "bridge": "pnpm build:driver && node bridge/server.mjs",
+    "mcp:http": "pnpm build:driver && node mcp/ui-sdk-page-http.mjs"
   },
   "dependencies": {
     "ws": "^8.23.1"

@@ -44,7 +44,7 @@ pnpm add @ui-sdk-agent/driver @ui-sdk/core
 pnpm add ws
 ```
 
-Page-side entries (`.`, `./affordances`, `./highlight`, `./confirm`, `./webmcp`, `./gateway`, `./remote`, `./bridge`) ship as source and are compiled by the host bundler. Node-side entries (`./bridge/server`, `./mcp`) point at prebuilt output; build once before running them with Node:
+Page-side entries (`.`, `./affordances`, `./highlight`, `./confirm`, `./webmcp`, `./gateway`, `./remote`, `./bridge`) ship as source and are compiled by the host bundler. Node-side entries (`./bridge/server`, `./mcp`, `./mcp/http`) point at prebuilt output; build once before running them with Node:
 
 ```sh
 pnpm --filter @ui-sdk-agent/driver build   # esbuild → dist/node/*.mjs
@@ -299,6 +299,7 @@ curl -s -X POST localhost:5174/agent -H 'Content-Type: application/json' \
 
 ```ts
 import { createMcpServer, runStdioServer } from "@ui-sdk-agent/driver/mcp"
+import { createHttpMcpServer, runHttpMcpServer } from "@ui-sdk-agent/driver/mcp/http"
 
 const server = createMcpServer({
   resolvePage: (request) => pages.forSession(request.sessionId),
@@ -310,9 +311,42 @@ await server.handle({ jsonrpc: "2.0", id: 1, method: "tools/list" })
 
 // local reference setup: stdio + loopback bridge; address and token come from the caller
 runStdioServer({ bridgeUrl: "http://127.0.0.1:5174/agent", token: process.env.AGENT_TOKEN })
+
+// same protocol over Streamable HTTP: one POST carries one JSON-RPC message
+runHttpMcpServer({
+  host: "127.0.0.1",
+  port: 5175,
+  origins: ["http://localhost:5173"],
+  bridgeUrl: "http://127.0.0.1:5174/agent",
+  authenticate: (request) =>
+    request.token === process.env.MCP_TOKEN ? { id: "mcp-client" } : null,
+})
 ```
 
 Six default tools: `page_snapshot`, `page_query`, `page_act`, `page_observe`, `page_task`, `page_wait`. The first item in the `instructions` returned by `initialize` is when to call `page_task` first — the one place a model reads a whole paragraph.
+
+How the HTTP transport behaves:
+
+- Only `POST {path}`. `GET` and `DELETE` get 405 (stateless mode has no server-initiated stream); `OPTIONS` answers the CORS preflight.
+- `initialize` returns `Mcp-Session-Id`; send it on later requests. An unknown session gets 404. `resolvePage` sees the same value as `request.sessionId`, so one session can map to one page.
+- An `Accept` containing `text/event-stream` gets a single SSE response (`event: message` + `data`); otherwise JSON. Notifications (no `id`) get 202 with an empty body.
+- A body above `maxBodyBytes` (1 MB by default) gets 413, a non-JSON `Content-Type` gets 415, and batch arrays are rejected.
+- Binding a non-loopback host without `authenticate` throws at construction; when `origins` is set, `Origin` is checked and echoed back with `access-control-allow-origin`.
+- One process drives one page (`target` is fixed at startup). For several pages, start two instances with different `target`, or call `createHttpMcpServer` and pick a page per `request.sessionId`.
+
+The client side only needs a URL:
+
+```json
+{
+  "mcpServers": {
+    "ui-sdk": {
+      "type": "http",
+      "url": "http://127.0.0.1:5175/mcp",
+      "headers": { "Authorization": "Bearer <token>" }
+    }
+  }
+}
+```
 
 Reaching a page from another process also works through `connectRemotePage({ url, token, target, timeoutMs })`, which wraps the bridge as the same `PageGateway`.
 
@@ -364,3 +398,4 @@ Error codes: `timeout` / `needs-person` / `refused` / `denied` / `no-page` / `in
 | `./bridge` | browser-side WS client |
 | `./bridge/server` | Node-side bridge (`ws` + loopback / Origin / token / multi-page) |
 | `./mcp` | MCP mechanics + stdio entry |
+| `./mcp/http` | MCP over Streamable HTTP (`POST /mcp`, sessions, SSE, Bearer) |

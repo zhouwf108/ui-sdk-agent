@@ -47,6 +47,10 @@
       "types": "./src/mcp.ts",
       "default": "./dist/node/mcp.mjs"
     },
+    "./mcp/http": {
+      "types": "./src/mcp-http.ts",
+      "default": "./dist/node/mcp-http.mjs"
+    },
     "./remote": {
       "types": "./src/remote.ts",
       "default": "./src/remote.ts"
@@ -60,7 +64,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "build": "pnpm build:node",
-    "build:node": "esbuild src/bridge-server.ts src/mcp.ts --bundle --platform=node --format=esm --packages=external --outdir=dist/node --out-extension:.js=.mjs"
+    "build:node": "esbuild src/bridge-server.ts src/mcp.ts src/mcp-http.ts --bundle --platform=node --format=esm --packages=external --outdir=dist/node --out-extension:.js=.mjs"
   },
   "peerDependencies": {
     "@ui-sdk/core": ">=0.1.0-beta.24 <0.2",

@@ -106,12 +106,13 @@ curl -s -X POST localhost:5174/agent -H 'Content-Type: application/json' \
 
 ## MCP server
 
-`mcp/ui-sdk-page.mjs` is a thin shell over `@ui-sdk-agent/driver/mcp`: six tools (`page_snapshot`, `page_query`, `page_act`, `page_observe`, `page_task`, `page_wait`) over stdio, bridge-only (no CDP, no `page_eval`).
+`mcp/ui-sdk-page.mjs` is a thin shell over `@ui-sdk-agent/driver/mcp`: six tools (`page_snapshot`, `page_query`, `page_act`, `page_observe`, `page_task`, `page_wait`) over stdio, bridge-only (no CDP, no `page_eval`). `mcp/ui-sdk-page-http.mjs` is the same server over Streamable HTTP (`POST /mcp`) via `@ui-sdk-agent/driver/mcp/http`; the protocol, sessions (`Mcp-Session-Id`) and SSE live in the package, the shell only supplies address, origins and Bearer auth.
 
 - **The rule lives on the tool surface, not in docs.** `initialize` returns an `instructions` block whose first line is the task rule; `page_act`'s description repeats it where the decision is made; `page_task` takes a `label` that shows on the badge, so the agent has a reason to use it. Two acts within 30 s without a task add a `hint` to the result — the agent can't see the glow, so its state has to come back in the result.
 - `page_wait` replaces "snapshot, sleep, snapshot": `appear` / `disappear` / `value` / `text` / `action` / `change` / `quiet`, and a timeout is an error with `code: "timeout"`, not `false`.
-- `UI_SDK_BRIDGE_URL` (default `http://127.0.0.1:5174/agent`), `UI_SDK_BRIDGE_TOKEN` and `UI_SDK_BRIDGE_TARGET` are read **by the shell only**; the package's `runStdioServer({ bridgeUrl, token, target })` has no defaults and no env access.
-- Build first: `pnpm build:driver` (the shell imports `@ui-sdk-agent/driver/mcp`, whose export points at `dist/node/mcp.mjs`).
+- `UI_SDK_BRIDGE_URL` (default `http://127.0.0.1:5174/agent`), `UI_SDK_BRIDGE_TOKEN` and `UI_SDK_BRIDGE_TARGET` are read **by the shell only**; the package's `runStdioServer({ bridgeUrl, token, target })` / `runHttpMcpServer({ ... })` have no defaults and no env access.
+- The HTTP shell adds `UI_SDK_MCP_{HOST,PORT,PATH,TOKEN,ORIGINS}` (port default 5175). Without `UI_SDK_MCP_TOKEN` it only binds `127.0.0.1` — a non-loopback host throws at construction rather than starting unprotected.
+- Build first: `pnpm build:driver` (both shells import prebuilt entries under `dist/node/`).
 
 Register it in the host's MCP config (Zhima reads `~/.zhima/mcp.json`):
 
@@ -120,6 +121,8 @@ Register it in the host's MCP config (Zhima reads `~/.zhima/mcp.json`):
   "args": ["D:\\workspace\\ui-sdk\\mcp\\ui-sdk-page.mjs"],
   "env": { "UI_SDK_BRIDGE_URL": "http://127.0.0.1:5174/agent" } } } }
 ```
+
+For HTTP the client entry is a URL instead of a command: `{ "type": "http", "url": "http://127.0.0.1:5175/mcp" }`, plus `Authorization: Bearer …` when the token is set. Run it with `pnpm mcp:http`.
 
 `node mcp/smoke-test.mjs` checks the protocol end to end (needs `pnpm dev` + `pnpm bridge`).
 

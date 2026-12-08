@@ -44,7 +44,7 @@ pnpm add @ui-sdk-agent/driver @ui-sdk/core
 pnpm add ws
 ```
 
-页面侧子入口（`.`, `./affordances`, `./highlight`, `./confirm`, `./webmcp`, `./gateway`, `./remote`, `./bridge`）发布的是源码，由宿主 bundler 编译；Node 侧入口（`./bridge/server`、`./mcp`）指向预构建产物，直接用 Node 跑之前先构建一次：
+页面侧子入口（`.`, `./affordances`, `./highlight`, `./confirm`, `./webmcp`, `./gateway`, `./remote`, `./bridge`）发布的是源码，由宿主 bundler 编译；Node 侧入口（`./bridge/server`、`./mcp`、`./mcp/http`）指向预构建产物，直接用 Node 跑之前先构建一次：
 
 ```sh
 pnpm --filter @ui-sdk-agent/driver build   # esbuild → dist/node/*.mjs
@@ -299,6 +299,7 @@ curl -s -X POST localhost:5174/agent -H 'Content-Type: application/json' \
 
 ```ts
 import { createMcpServer, runStdioServer } from "@ui-sdk-agent/driver/mcp"
+import { createHttpMcpServer, runHttpMcpServer } from "@ui-sdk-agent/driver/mcp/http"
 
 const server = createMcpServer({
   resolvePage: (request) => pages.forSession(request.sessionId),
@@ -310,9 +311,42 @@ await server.handle({ jsonrpc: "2.0", id: 1, method: "tools/list" })
 
 // 本地参考档：stdio + 回环桥；地址、token 由调用方给
 runStdioServer({ bridgeUrl: "http://127.0.0.1:5174/agent", token: process.env.AGENT_TOKEN })
+
+// 同一条协议换成 Streamable HTTP：一个 POST 收一条 JSON-RPC
+runHttpMcpServer({
+  host: "127.0.0.1",
+  port: 5175,
+  origins: ["http://localhost:5173"],
+  bridgeUrl: "http://127.0.0.1:5174/agent",
+  authenticate: (request) =>
+    request.token === process.env.MCP_TOKEN ? { id: "mcp-client" } : null,
+})
 ```
 
 六个默认工具：`page_snapshot`、`page_query`、`page_act`、`page_observe`、`page_task`、`page_wait`。`initialize` 返回的 `instructions` 第 1 条就是「什么时候先 `page_task`」——这是模型唯一会完整读一段话的地方。
+
+HTTP 传输的约定：
+
+- 只有 `POST {path}`；`GET` / `DELETE` 一律 405（无状态模式不提供服务端主动推送流），`OPTIONS` 回 CORS 预检。
+- `initialize` 在响应头发 `Mcp-Session-Id`，之后的请求带上它；带了未知 session 回 404。`resolvePage` 拿到的 `request.sessionId` 就是它，可以据此给每个会话分配页面。
+- `Accept` 含 `text/event-stream` 时回一条 SSE（`event: message` + `data`）；否则回 JSON。通知（没有 `id`）回 202，无响应体。
+- 请求体超过 `maxBodyBytes`（默认 1 MB）回 413；`Content-Type` 不是 `application/json` 回 415；批量数组直接拒绝。
+- 绑非回环地址必须给 `authenticate`，否则构造时抛错；给了 `origins` 就校验 `Origin`，非空来源回显 `access-control-allow-origin`。
+- 一个进程连一个页面（`target` 在启动时固定）；要同时驱动多个页面，起两个实例各配一个 `target`，或用 `createHttpMcpServer` 自己按 `request.sessionId` 选页。
+
+客户端那侧填的就是一个 URL：
+
+```json
+{
+  "mcpServers": {
+    "ui-sdk": {
+      "type": "http",
+      "url": "http://127.0.0.1:5175/mcp",
+      "headers": { "Authorization": "Bearer <token>" }
+    }
+  }
+}
+```
 
 跨进程取页面也可以用 `connectRemotePage({ url, token, target, timeoutMs })`，它把桥包成同一个 `PageGateway`。
 
@@ -364,3 +398,4 @@ try {
 | `./bridge` | 浏览器侧 WS 客户端 |
 | `./bridge/server` | Node 侧桥（`ws` + 回环 / Origin / token / 多页面） |
 | `./mcp` | MCP 机制 + stdio 入口 |
+| `./mcp/http` | MCP over Streamable HTTP（`POST /mcp`、session、SSE、Bearer） |
