@@ -9,11 +9,19 @@
     "build": "pnpm --filter @ui-sdk-example/web build",
     "preview": "pnpm --filter @ui-sdk-example/web preview",
     "test": "pnpm --filter @ui-sdk-example/web test",
+    "dev:a2ui-demo": "pnpm --filter @ui-sdk-example/a2ui-vue-demo dev",
+    "build:a2ui-demo": "pnpm --filter @ui-sdk-example/a2ui-vue-demo build",
+    "test:a2ui-demo": "pnpm --filter @ui-sdk-example/a2ui-vue-demo test",
     "typecheck": "pnpm -r --if-present typecheck",
     "build:driver": "pnpm -C packages/agent-driver build",
     "serve": "pnpm build:driver && node scripts/server.mjs",
     "serve:mcp": "pnpm build:driver && node scripts/server.mjs --mcp",
-    "smoke": "node scripts/smoke-test.mjs"
+    "smoke": "node scripts/smoke-test.mjs",
+    "build:a2ui": "pnpm -r --filter \"@ui-sdk-a2ui/*\" build",
+    "check:deps": "node scripts/check-deps.mjs",
+    "check:publish": "node scripts/check-publish.mjs",
+    "check:consumer": "node scripts/check-consumer.mjs",
+    "check": "pnpm check:deps && pnpm check:publish && pnpm check:consumer"
   },
   "dependencies": {
     "ws": "^8.23.1"
