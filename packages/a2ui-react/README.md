@@ -1,0 +1,297 @@
+# @ui-sdk-a2ui/react
+
+> 社区包，非 `@ui-sdk`（vercel-labs/ui）官方发布。
+
+**简体中文** · [English](./README.en.md)
+
+把 agent 生成的 **A2UI 1.0** 声明式 JSON 渲染成 [`@ui-sdk/react`](https://ui-sdk.dev) 的部件。
+姊妹包：[`@ui-sdk-a2ui/vue`](https://github.com/zhouwf108/ui-sdk-agent/tree/main/packages/a2ui-vue#readme)（同一个协议层，Vue 实现）。
+
+只做渲染：生成交给 `@a2ui/agent`，组件交给 `@ui-sdk/react`，传输交给宿主。
+
+这样做的直接收益是：**可交互的控件都落在 ui-sdk 部件上，会出现在 `createAgent().snapshot()` 里，
+agent 可以直接 `act` 它们**；同一个界面，既能被 agent 生成，也能被 agent 操作。
+
+边界要说清楚：ui-sdk 的 agent bridge 是按**原语实例**注册的，不是扫描 DOM。
+所以只有落在 ui-sdk 部件上的组件进快照：
+
+| 进 `snapshot()` | 不进 `snapshot()` |
+| --- | --- |
+| `Button`（`button`）、`TextField`（`input` / `textarea` / `number-input` / `password-input`）、`CheckBox`、`ChoicePicker`、`Slider`、`DateTimeInput`、`Tabs`、打开的 `Modal`（`dialog`） | `Text` `Image` `Icon` `Video` `AudioPlayer` `Divider`，以及 `Row` `Column` `List` `Card` 这些布局容器 |
+
+纯展示组件没有可操作的动作，缺的只是"agent 只读快照时读不到这段文字"；
+浏览器无障碍树里它们照样在，而且嵌在部件里的文字会作为 `label` / `text` 出现
+（按钮里的 `Text` 就是按钮名，弹窗里的 `Text` 就是 dialog 的 `text`）。
+
+## 安装
+
+```bash
+pnpm add @ui-sdk-a2ui/react @ui-sdk/react @ui-sdk/core react react-dom
+```
+
+`@ui-sdk/react` / `@ui-sdk/core` / `react` / `react-dom` 是 peer 依赖，需要宿主自己装（React ≥ 19）。
+
+给 LLM / agent 的精简接入说明（API 表、RPC 规则、边界）见 [`docs/llms.txt`](./docs/llms.txt)，
+随包发布。
+
+## 用法
+
+```tsx
+import { createRoot } from "react-dom/client"
+import { A2uiSurface, createA2ui, toWireMessage } from "@ui-sdk-a2ui/react"
+
+const a2ui = createA2ui({
+  // 用户点了带 action 的控件，或本地函数把动作派发回 agent
+  onAction: (action) => sendToAgent(action),
+  onError: (issue) => console.warn(issue.code, issue.message),
+  // 渲染器要发给 agent 的协议消息（action / callAgentFunction / rendererFunctionResponse / error）
+  onOutbound: (message) => socket.send(JSON.stringify(toWireMessage(message))),
+})
+
+createRoot(document.getElementById("root")!).render(
+  <a2ui.Provider>
+    <A2uiSurface surfaceId="main" onAction={sendToAgent} />
+  </a2ui.Provider>,
+)
+
+// 传输层拿到什么就投什么：一条、一批、SSE 分行解析后的对象都行
+socket.onmessage = (event) => a2ui.process(JSON.parse(event.data))
+```
+
+React 没有 `app.use`：`a2ui.Provider` 就是渲染器的注入点，
+`A2uiSurface` 可以放到任意深度（路由、弹层、微前端子树都行）。
+
+一个页面可以有多个 surface；`deleteSurface` 之后 DOM 与内部状态一起清空。
+不在 React 树里时，`a2ui.mount("main", el)` 会用 `createRoot` 挂一个独立 surface 并返回卸载函数。
+
+SSR 可用：首帧的属性和数据模型是同步读的（`useState` 惰性初值），
+`renderToString` 出来的 HTML 就已经带着内容，不会先渲染空壳。
+
+## 双向 RPC
+
+A2UI 1.0 的函数有两个执行侧。渲染器本地实现的照旧在本地跑；**本地没有实现的函数，调用会发给 agent**。
+这条路要打通，宿主补两件事：一个出站通道，和一份带签名的 catalog。
+
+### 1. 声明「由 agent 执行」的函数
+
+```ts
+import { createUiSdkCatalog } from "@ui-sdk-a2ui/react"
+
+const catalog = createUiSdkCatalog({
+  agentFunctions: [
+    {
+      name: "lookupCustomer",
+      schema: {
+        type: "object",
+        properties: {
+          id: {
+            oneOf: [
+              { type: "string" },
+              // 允许 {"@path": "/customerId"}：只写 string 的话绑定会在静态校验就被拒
+              { type: "object", properties: { "@path": { type: "string" } }, required: ["@path"] },
+            ],
+          },
+        },
+        required: ["id"],
+      },
+      returnType: "object",
+    },
+  ],
+})
+
+const a2ui = createA2ui({ catalogs: [catalog], onOutbound: ... })
+```
+
+strict 校验认的是**签名**：不声明这个函数，引用它的 `action.functionCall` 会让整条
+`updateComponents` 被拒绝（`Unrecognized function`）。声明之后渲染器把它当"远程函数"。
+
+### 2. 出站四类消息
+
+`onOutbound` 收到的是归一后的对象（`A2uiOutboundMessage`），`toWireMessage()` 转成 1.0 信封：
+
+| `type` | 什么时候发 | wire 信封 |
+| --- | --- | --- |
+| `action` | 控件派发了 event action | `{ version: "1.0", action }` |
+| `callAgentFunction` | 本地没实现的函数被调用 | `{ version: "1.0", callAgentFunction: { surfaceId, functionCallId, callFunction } }` |
+| `rendererFunctionResponse` | agent 用 `callRendererFunction` 让渲染器跑本地函数后的回执 | `{ version: "1.0", rendererFunctionResponse }` |
+| `error` | 校验失败、未知组件等要回报给 agent 的协议错误 | `{ version: "1.0", error }` |
+
+同一个 action 也会进 `onAction`（语义钩子），`onOutbound` 那份是协议原样信封 ——
+发送时选一个通道即可，别两头都发。
+
+### 3. 把回执投回来
+
+```ts
+socket.onmessage = (event) => {
+  const message = JSON.parse(event.data)
+  a2ui.process(message) // agentFunctionResponse 也走 process()
+}
+```
+
+agent 回 `{ version: "1.0", agentFunctionResponse: { functionCallId, value } }` 结掉挂起的调用：
+按钮在等待期间是 pending，回执到了才结束。注意 A2UI 的 action **不返回业务值**，
+结果要由 agent 用 `updateDataModel` 写进界面（这也是协议推荐的形态）。
+
+### 4. 反向：agent 让渲染器执行
+
+`callRendererFunction` 用的是渲染器本地函数，函数必须声明 `allowedCallers: "rendererOrAgent"`
+（basic catalog 的 14 个函数默认是 `rendererOnly`，只有渲染器自己能调）。回执照样从
+`onOutbound` 出去；要等它执行完用 `processAsync()`：
+
+```ts
+await a2ui.processAsync([{ version: "1.0", callRendererFunction: { ... } }])
+// 需要在用户手势里才允许执行（requiresUserActivation）时：
+await a2ui.processAsync(messages, { userActivated: true })
+```
+
+同步 `process()` 也能处理 `callRendererFunction`（后台执行），只是不等它结束。
+
+### 5. 失败怎么暴露
+
+- 没有传 `onOutbound` 也没订阅时，远程函数调用**立刻失败**并回报
+  `NO_OUTBOUND`，不会让按钮空转 30 秒。
+- 超时由 `agentCallTimeoutMs` 控制（默认 30000）。
+- 所有 RPC 失败（超时、被取消、传输抛错）都进 `onError`，`deleteSurface` /
+  `a2ui.store.cancelSurfaceCalls(id)` 会取消在途调用。
+
+## 当前实现范围
+
+| 状态 | 组件 |
+| --- | --- |
+| ✅ 已实现（18） | `Text` `Image` `Icon` `Video` `AudioPlayer` `Row` `Column` `List` `Card` `Tabs` `Modal` `Divider` `Button` `TextField` `CheckBox` `ChoicePicker` `Slider` `DateTimeInput` |
+
+catalog 声明的 18 个组件现在全部有实现；`src/index.test.ts` 里有一条 parity 断言，
+注册表与 catalog 组件名必须一一对应。自定义 catalog 的组件若尚未注册，
+渲染时按占位跳过，不会让兄弟节点一起失败。
+
+协议侧当前覆盖：1.0 的消息渲染（`createSurface` / `updateComponents` / `updateDataModel` /
+`deleteSurface`）、`@path` / `@call` 求值、`@checks` / `@accessibility`，以及双向 RPC
+（`callAgentFunction` / `agentFunctionResponse` / `callRendererFunction` / `error` 回传）。
+**未接**的是能力协商（`getRendererCapabilities` / `getRendererDataModel`）、inline catalogs
+与 v0.9 / v0.9.1 历史协议 —— 需要对接只认 0.9.1 的 agent 时要另开入口。
+
+几处与官方 basic catalog 对齐时的具体取舍：
+
+| 组件 | 落到的 ui-sdk 部件 | 说明 |
+| --- | --- | --- |
+| `Icon` | 内联 `<svg>` | 协议里是 **59** 个枚举名（不是文档常写的 64），枚举 → `path` 表在 `packages/a2ui-core/src/icons.ts`；`{ svgPath }` 直传走填充式渲染 |
+| `Video` / `AudioPlayer` | 原生 `<video>` / `<audio>` | `url`、`posterUrl` 都要过 scheme 白名单，非法值不生成属性 |
+| `Tabs` | `Tabs` + `TabsList/TabsTab/TabsPanel` | `tabs[] = { title, child }`；**选中项是本地视图状态**——协议没有 selected 字段，默认第一个，不写回 dataModel |
+| `Modal` | `Dialog` + `DialogBackdrop/DialogContent/DialogClose` | 打开状态同样是本地视图状态；点 `trigger` 子树任意位置即打开，`content` 渲染进弹窗，`@accessibility.label` 落到 `role="dialog"` 上 |
+| `TextField` | `Field` + `Input` / `Textarea` / `NumberInput` / `PasswordInput` | `variant` 决定部件；`obscured` 额外打 `data-agent-secret` |
+| `CheckBox` | `Field` + `Checkbox` + `CheckboxIndicator` | `value` 是 `DynamicBoolean`，写回布尔而不是字符串 |
+| `ChoicePicker` | `RadioGroup` + `Radio` / `CheckboxGroup` + `Checkbox` | `value` 是 `DynamicStringList`，单选也写回单元素数组；`filterable` 用本地过滤框，不进 dataModel |
+| `Slider` | `Slider` + `SliderControl/Track/Indicator/Thumb/Value` | **`steps` 是离散份数**，`step = (max - min) / (steps - 1)` |
+| `DateTimeInput` | `DateInput` / `TimeInput` | 三种形态共用一个 ISO 8601 值；`enableDate && enableTime` 用 `DateInput granularity="minute"`，没有走日历弹层 |
+
+`@checks` 一律不翻译成 `required` / `pattern`：web_core 的 binder 在 JS 里求值，
+结果以 `isValid` / `validationErrors` 注入，`A2ui*` 表单组件再把它接到 `Field` 的
+`invalid` 与 `FieldError` 上。图标名写错这类 **schema 级** 错误过不了校验，
+整条 `createSurface` 会被拒绝（`strict` 与 `relaxed` 都一样），这是协议行为，不是渲染兜底能救的。
+
+## 状态同步的三条纪律
+
+1. **所有可编辑值从 dataModel 读**，经 `set(path, value)` 写回。组件不留本地副本，
+   于是 agent 的 `updateDataModel` 会直接反映到界面。
+2. **字面量属性拿不到 setter**。`useA2uiNode(node).set()` 返回 `false`，
+   不会"看起来可写、实际静默丢弃"。
+3. **`@checks` 不翻译成 `required` / `pattern`**。web_core 的 binder 在 JS 里求值
+   （`regex` 是受限方言），结果以 `isValid` / `validationErrors` 注入组件属性。
+
+## catalog：给渲染器，也给 agent
+
+`catalogId` 沿用 A2UI 官方 basic catalog 的 id，agent 侧按官方 schema 生成的 JSON 可以直接投递。
+
+```ts
+import { uiSdkCatalog, uiSdkCatalogJson, UI_SDK_CATALOG_ID } from "@ui-sdk-a2ui/core/catalog"
+
+uiSdkCatalogJson() // 可直接写盘 / 放进 prompt 的 catalog 文档
+UI_SDK_CATALOG_ID  // "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"
+```
+
+catalog 的 schema、id 与落盘文档都由 core 维护（三个适配器共用同一份）；
+`@ui-sdk-a2ui/react/catalog` 是转发到 core 的兼容入口。
+
+## 自定义组件
+
+```tsx
+import { defineA2uiComponent, useA2uiNode } from "@ui-sdk-a2ui/react"
+import type { A2uiNodeProps } from "@ui-sdk-a2ui/react"
+import { Select } from "@ui-sdk/react/select"
+
+function A2uiSelect({ node }: A2uiNodeProps) {
+  const { values, attrs, set } = useA2uiNode(node)
+  return <Select {...attrs} value={String(values.value ?? "")} onValueChange={(next) => set("value", next)} />
+}
+
+const a2ui = createA2ui({
+  components: [defineA2uiComponent({ name: "Select", component: A2uiSelect })],
+})
+```
+
+组件实现收到一个 `node` prop，用 `useA2uiNode(node)` 取到：
+
+- `values` 是已解包的属性（绑定已求值）
+- `attrs` 是 `aria-*` 与 `data-a2ui-component` 等可直接透传的属性
+- `dataAttrs` / `ariaAttrs` 是它的两个子集：表单组件的 `data-a2ui-*` 留在外层容器上做测试与选样式，
+  `aria-*` 要挂到真正的控件上，否则可访问名落在一个没有 role 的 `div` 上会失效
+- `set("value", next)` 写回 dataModel，返回 `false` 表示该属性是字面量
+
+注意：自定义组件还需要在 catalog 里声明，否则 `createSurface` 会因组件名不在白名单而被拒绝。
+
+## 样式
+
+本包**不注入任何 CSS**，也不绑定 Tailwind。布局用最小内联 flex 样式保证结构正确，
+其余视觉由宿主针对 `[data-a2ui-component="..."]` / `data-a2ui-surface` 自己写。
+A2UI 1.0 已移除 `theme`，这本来就是渲染方的职责。
+
+两条例外，都是「不这样写就完全不可用」的最小几何，不含任何设计 token：
+
+- `Divider`：`Separator` 官方就是 unstyled，不给线就什么都看不见
+- `Slider`：headless 的 track 没有高度时整条滑轨是 0 像素，指针无处可落
+
+这两处用内联样式，因此接入 `@ui-sdk/core/web.css` 的宿主如果想完全接管，
+需要在自己的 CSS 里用同等或更高优先级覆盖（含 `!important`）；其余组件不含内联视觉，
+`data-slot` / `data-*` 钩子全部留给 web.css 或宿主 CSS。
+
+只有一处与颜色有关，也是唯一的内联视觉：`Button` 把标签包在
+`<span data-a2ui-part="label" style="display: contents; color: inherit">` 里，
+按钮的前景色由部件决定，标签必须跟着走。`display: contents` 保证这层包装不参与布局。
+
+## 安全边界
+
+- 媒体 URL 走 scheme 白名单：`http:` / `https:` / `data:image|video|audio` 与相对路径，
+  其余（含 `javascript:`、`data:text/html`）不渲染。
+- 组件名必须在 catalog 与注册表里都声明；catalog 白名单外的 payload 直接回 `error`。
+- `@accessibility.label` 同时满足 A2UI 可访问性与 agent bridge 的"每个控件必须有名字"。
+
+## 与 Vue 版的关系
+
+两个包共用 `@ui-sdk-a2ui/core`：协议处理、catalog、18 个组件在协议上的语义都在 core 里，
+适配器只负责「signals → 框架响应式」和「部件调用方式」。
+值转换（`inputs.ts`）、flex 布局（`layout.ts`）和 Tabs 展开（`tabs.ts`）目前在两个适配器里
+各有一份同源副本，下个功能版本再统一提到 core —— 这样 core / vue 不必为了删重复单独发版。
+
+| | Vue | React |
+| --- | --- | --- |
+| 注入 | `app.use(a2ui)` | `<a2ui.Provider>` |
+| surface | `<A2uiSurface surface-id>` | `<A2uiSurface surfaceId>` |
+| 组件内视图 | `useA2uiNode(() => props.node)` | `useA2uiNode(node)` |
+| 挂载 | `a2ui.mount(id, el)` | `a2ui.mount(id, el)`（`createRoot`） |
+| 节点属性变更 | `shallowRef` + `effect` | `useState` + `effect` |
+
+## 开发
+
+```bash
+pnpm --filter @ui-sdk-a2ui/react test
+pnpm --filter @ui-sdk-a2ui/react typecheck
+pnpm --filter @ui-sdk-a2ui/react build       # dist: ESM + .d.ts
+```
+
+仓库里的 `apps/a2ui-react-demo` 是完整 playground（四块 surface、表单回写、双向 RPC、
+agent bridge），`pnpm dev:a2ui-react-demo` 直接起；它的消费者测试和本包单测跑的是不同入口
+（前者用 `dist` 公开入口，后者用 `src`）。
+
+本包发 `dist`（`main` / `types` / `exports` 指向产物），源码不随包发布；
+`prepack` 会先跑一次 `build`，`pnpm pack` 拿到的永远是当前产物。
+测试跑的是源码（vitest 用 alias 把 core 指回 `src`）。

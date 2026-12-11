@@ -1,0 +1,84 @@
+{
+  "name": "@ui-sdk-a2ui/react",
+  "version": "0.1.0-beta.1",
+  "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zhouwf108/ui-sdk-agent.git",
+    "directory": "packages/a2ui-react"
+  },
+  "homepage": "https://github.com/zhouwf108/ui-sdk-agent/tree/main/packages/a2ui-react#readme",
+  "bugs": {
+    "url": "https://github.com/zhouwf108/ui-sdk-agent/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "description": "A2UI 1.0 renderer for React, built on @ui-sdk/react. Agents describe a surface as declarative JSON; the app draws it with its own ui-sdk parts, so the result stays operable by the page agent.",
+  "keywords": [
+    "ui-sdk",
+    "a2ui",
+    "react",
+    "agent",
+    "generative-ui",
+    "accessibility"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./catalog": {
+      "types": "./dist/catalog.d.ts",
+      "default": "./dist/catalog.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "docs",
+    "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "prebuild": "node ../../scripts/clean-dist.mjs",
+    "build": "node scripts/build.mjs && tsc -p tsconfig.build.json",
+    "prepack": "pnpm build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "peerDependencies": {
+    "@ui-sdk/core": ">=0.1.0-beta.24 <0.2",
+    "@ui-sdk/react": ">=0.1.0-beta.24 <0.2",
+    "react": ">=19",
+    "react-dom": ">=19"
+  },
+  "dependencies": {
+    "@ui-sdk-a2ui/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.0",
+    "@testing-library/react": "^16.3.0",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.2.10",
+    "@types/react-dom": "^19.2.4",
+    "@ui-sdk/core": "0.1.0-beta.24",
+    "@ui-sdk/react": "0.1.0-beta.24",
+    "esbuild": "^0.28.2",
+    "jsdom": "^28.1.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
