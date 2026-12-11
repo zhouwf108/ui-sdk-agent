@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- 修复 `obscured` 变体的 `autoComplete` 没传到上游 `PasswordInput`：模板里写成 `autocomplete` 只会落到根节点属性，
+  必须用 `auto-complete` 才能匹配到 prop（`0.1.0-beta.1` 不含此修复，随下一个版本发出）
+
 ## 0.1.0-beta.1
 
 首个 beta。包名 `@ui-sdk-a2ui/vue`，协议层是 `@ui-sdk-a2ui/core`。

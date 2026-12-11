@@ -58,7 +58,7 @@ const onNumber = writeBack(set, "value", (next) => (next == null ? "" : String(n
     <PasswordInput
       v-else-if="variant === 'obscured'"
       :value="text"
-      autocomplete="off"
+      auto-complete="off"
       @value-change="onText"
     >
       <!-- 密码框本身就是 agent bridge 的 secret；显式标记让自定义部件也守同一条规则。 -->
