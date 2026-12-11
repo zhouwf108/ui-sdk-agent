@@ -1,0 +1,37 @@
+{
+  "name": "@ui-sdk-example/a2ui-react-demo",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "本地开发与渲染验证：用 @ui-sdk-a2ui/react 渲染 A2UI 1.0 的 JSON。",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "preview": "vite preview",
+    "predev": "pnpm -w build:a2ui",
+    "prebuild": "pnpm -w build:a2ui",
+    "pretest": "pnpm -w build:a2ui"
+  },
+  "dependencies": {
+    "@ui-sdk-a2ui/core": "workspace:*",
+    "@ui-sdk-a2ui/react": "workspace:*",
+    "@ui-sdk/core": "0.1.0-beta.24",
+    "@ui-sdk/react": "0.1.0-beta.24",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.0",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.2.10",
+    "@types/react-dom": "^19.2.4",
+    "@vitejs/plugin-react": "^6.3.1",
+    "jsdom": "^28.1.0",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}

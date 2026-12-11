@@ -1,0 +1,499 @@
+@import "@ui-sdk/core/layer.css";
+@import "@ui-sdk/core/web.css" layer(components);
+
+:root {
+  color-scheme: light;
+  --ui-radius: 0.6rem;
+  --demo-bg: #f5f6fa;
+  --demo-surface: #ffffff;
+  --demo-border: #e3e6ee;
+  --demo-text: #101828;
+  --demo-muted: #667085;
+  --demo-accent: #4f46e5;
+  --demo-accent-soft: #eef0ff;
+  font-family:
+    "Inter", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(1200px 500px at 15% -10%, #e6e9ff 0%, transparent 60%),
+    radial-gradient(900px 420px at 95% 0%, #e0f4ff 0%, transparent 55%),
+    var(--demo-bg);
+  color: var(--demo-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+p {
+  margin: 0;
+}
+
+code {
+  font-family: "JetBrains Mono", "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.82em;
+}
+
+/* ── 壳层 ─────────────────────────────────────────────────────────────── */
+
+.app {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 28px 24px 64px;
+}
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 20px 24px;
+  border: 1px solid var(--demo-border);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 18px 45px -30px rgba(16, 24, 40, 0.55);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.brand-mark {
+  border-radius: 10px;
+  flex: none;
+}
+
+.brand h1 {
+  font-size: 1.15rem;
+}
+
+.brand h1 code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--demo-accent-soft);
+  color: var(--demo-accent);
+  font-size: 0.85em;
+}
+
+.brand p {
+  color: var(--demo-muted);
+  font-size: 0.86rem;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.badges li {
+  padding: 4px 10px;
+  border: 1px solid var(--demo-border);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--demo-muted);
+  font-size: 0.76rem;
+  font-weight: 550;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 356px;
+  align-items: start;
+  gap: 24px;
+  margin-top: 24px;
+}
+
+.surfaces {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.panel {
+  padding: 22px 24px 26px;
+  border: 1px solid var(--demo-border);
+  border-radius: 18px;
+  background: var(--demo-surface);
+  box-shadow: 0 20px 50px -42px rgba(16, 24, 40, 0.5);
+}
+
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.panel-head h2 {
+  font-size: 1.02rem;
+}
+
+.panel-head h2 code {
+  margin-left: 6px;
+  color: var(--demo-muted);
+  font-weight: 500;
+}
+
+.panel-head p {
+  margin-top: 3px;
+  color: var(--demo-muted);
+  font-size: 0.82rem;
+}
+
+.covers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-width: 52%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.covers li {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #f2f4f8;
+  color: #475467;
+  font-size: 0.68rem;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+}
+
+/* ── 侧栏 ─────────────────────────────────────────────────────────────── */
+
+.aside {
+  position: sticky;
+  top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.card {
+  padding: 16px 18px;
+  border: 1px solid var(--demo-border);
+  border-radius: 14px;
+  background: var(--demo-surface);
+  box-shadow: 0 16px 40px -36px rgba(16, 24, 40, 0.45);
+}
+
+.card h3 {
+  font-size: 0.86rem;
+  font-weight: 650;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.card-error {
+  border-color: #fecaca;
+  background: #fff7f7;
+}
+
+.checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  color: #475467;
+  font-size: 0.8rem;
+}
+
+.checklist li {
+  position: relative;
+  padding-left: 16px;
+}
+
+.checklist li::before {
+  content: "";
+  position: absolute;
+  top: 0.55em;
+  left: 2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--demo-accent);
+}
+
+.tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.tool {
+  padding: 8px 10px;
+  border: 1px solid var(--demo-border);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 550;
+  cursor: pointer;
+  transition:
+    border-color 120ms ease,
+    background 120ms ease,
+    transform 120ms ease;
+}
+
+.tool:hover {
+  border-color: #c7cdfb;
+  background: #fafaff;
+}
+
+.tool:active {
+  transform: translateY(1px);
+}
+
+.tool.primary {
+  grid-column: 1 / -1;
+  border-color: transparent;
+  background: linear-gradient(135deg, #5b52f0, #4338ca);
+  color: #fff;
+}
+
+.tool.primary:hover {
+  background: linear-gradient(135deg, #4f46e5, #3730a3);
+}
+
+.tool:focus-visible,
+.ghost:focus-visible {
+  outline: 2px solid var(--demo-accent);
+  outline-offset: 2px;
+}
+
+.ghost {
+  padding: 2px 8px;
+  border: 1px solid var(--demo-border);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--demo-muted);
+  font: inherit;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.muted {
+  margin-top: 10px;
+  color: var(--demo-muted);
+  font-size: 0.78rem;
+}
+
+.count {
+  display: inline-block;
+  min-width: 20px;
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #f2f4f8;
+  color: #475467;
+  font-size: 0.7rem;
+  text-align: center;
+}
+
+.output {
+  max-height: 280px;
+  margin: 10px 0 0;
+  padding: 12px;
+  overflow: auto;
+  border-radius: 10px;
+  background: #0f172a;
+  color: #d7e3ff;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.log {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 240px;
+  margin: 10px 0 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.log li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 8px;
+  padding: 8px 10px;
+  border: 1px solid #eef0f5;
+  border-radius: 9px;
+  background: #fbfcfe;
+}
+
+.log-name {
+  color: var(--demo-accent);
+  font-size: 0.76rem;
+  font-weight: 650;
+}
+
+.log-meta {
+  color: var(--demo-muted);
+  font-size: 0.7rem;
+  text-align: right;
+}
+
+.log-ctx {
+  grid-column: 1 / -1;
+  color: #475467;
+  font-size: 0.68rem;
+  word-break: break-word;
+}
+
+/* ── A2UI 渲染结果的最小样式 ──────────────────────────────────────────
+ * 渲染器不发 CSS，所以下面这些都是「宿主自己的样式」。
+ * 只针对 data 钩子，不碰 @ui-sdk/react 的内部结构。                     */
+
+[data-a2ui-surface] {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+[data-a2ui-component="Column"] {
+  gap: 12px;
+}
+
+[data-a2ui-component="Row"] {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+[data-a2ui-component="List"] {
+  gap: 4px;
+  padding-right: 4px;
+}
+
+[data-a2ui-component="Card"] {
+  padding: 18px;
+  border: 1px solid var(--demo-border);
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fff, #fbfcff);
+}
+
+[data-a2ui-component="Text"][data-variant="caption"] {
+  color: var(--demo-muted);
+  font-size: 0.8rem;
+}
+
+[data-a2ui-component="Divider"] {
+  color: var(--demo-border);
+  opacity: 1;
+}
+
+[data-a2ui-component="Divider"][aria-orientation="vertical"] {
+  min-height: 1.4em;
+}
+
+[data-a2ui-component="Icon"] {
+  color: var(--demo-accent);
+}
+
+[data-a2ui-component="Icon"] svg {
+  vertical-align: middle;
+}
+
+/* 按钮里的图标跟随按钮前景色。文字不用管：渲染器把标签包在 `data-a2ui-part="label"`
+ * 里并继承了前景色（见 A2uiButton.tsx），宿主不必为「按钮里的文字」再写选择器。
+ * caption 仍要弱化，但改用 opacity，这样在深色按钮上也读得出来。 */
+[data-a2ui-component="Button"] [data-a2ui-component="Icon"] {
+  color: inherit;
+}
+
+[data-a2ui-component="Button"] [data-a2ui-component="Text"][data-variant="caption"] {
+  color: inherit;
+  opacity: 0.75;
+}
+
+img[data-a2ui-variant="largeFeature"],
+img[data-a2ui-variant="header"] {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  border-radius: 12px;
+}
+
+[data-a2ui-component="Modal"] {
+  display: inline-flex;
+}
+
+[data-a2ui-component="Slider"] {
+  color: var(--demo-accent);
+}
+
+[data-a2ui-component="AudioPlayer"] {
+  width: 100%;
+}
+
+/* ui-sdk 的 Field 在卡片里默认贴满，给一点呼吸。 */
+[data-a2ui-component="TextField"] > *,
+[data-a2ui-component="ChoicePicker"] > * {
+  width: 100%;
+}
+
+@media (max-width: 1080px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .aside {
+    position: static;
+  }
+}
+
+@media (max-width: 720px) {
+  .app {
+    padding: 16px 12px 40px;
+  }
+
+  .panel {
+    padding: 18px 16px 20px;
+  }
+
+  .covers {
+    max-width: 100%;
+  }
+
+  .tools {
+    grid-template-columns: 1fr;
+  }
+}
