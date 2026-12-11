@@ -47,6 +47,7 @@
   ],
   "sideEffects": false,
   "scripts": {
+    "prebuild": "node ../../scripts/clean-dist.mjs",
     "build": "vue-tsc -p tsconfig.build.json --emitDeclarationOnly && vite build",
     "prepack": "pnpm build",
     "typecheck": "vue-tsc --noEmit",

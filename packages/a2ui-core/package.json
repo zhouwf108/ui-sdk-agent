@@ -47,6 +47,7 @@
   ],
   "sideEffects": false,
   "scripts": {
+    "prebuild": "node ../../scripts/clean-dist.mjs",
     "build": "node scripts/build.mjs && tsc -p tsconfig.build.json",
     "prepack": "pnpm build",
     "catalog:build": "node scripts/build-catalog.mjs",

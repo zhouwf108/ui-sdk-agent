@@ -48,7 +48,8 @@ try {
     }
     const tgz = join(outDir, tarball)
 
-    run("tar", ["-xzf", tgz, "-C", outDir, "package/package.json"], outDir)
+    // 整个包解出来：除了 manifest，还要读入口 js 判断 chunk 有没有被引用。
+    run("tar", ["-xzf", tgz, "-C", outDir], outDir)
     const manifest = JSON.parse(readFileSync(join(outDir, "package/package.json"), "utf8"))
     const files = run("tar", ["-tzf", tgz], outDir)
       .split(/\r?\n/)
@@ -77,6 +78,20 @@ try {
     check(files.includes("package/docs/llms.txt"), "tarball 里没有 docs/llms.txt（与 driver / 上游 ui-sdk 的约定一致）")
     check(!files.includes("package/llms.txt"), "llms.txt 放在包根了；应放在 docs/ 下")
     check(!files.some((file) => file.startsWith("package/src/")), "tarball 里混进了 src/")
+
+    // esbuild / vite 只写不删：上一次构建残留的 chunk 会一起进包，而入口并不引用它。
+    const chunkNames = files
+      .filter((file) => /^package\/dist\/(?:.+\/)?chunk-[\w-]+\.js$/.test(file))
+      .map((file) => file.slice(file.lastIndexOf("/") + 1))
+    const entryText = files
+      .filter((file) => /^package\/dist\/(?:.+\/)?[^/]+\.js$/.test(file) && !file.includes("chunk-"))
+      .map((file) => readFileSync(join(outDir, file), "utf8"))
+      .join("\n")
+    const staleChunks = chunkNames.filter((name) => !entryText.includes(name))
+    check(
+      staleChunks.length === 0,
+      `tarball 里有入口未引用的 chunk：${staleChunks.join(", ")}（dist 没清空，旧构建残留）`,
+    )
 
     summary.push({
       package: pkg.name,
