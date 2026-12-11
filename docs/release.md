@@ -49,7 +49,7 @@ pnpm check
 | 命令 | 检查内容 |
 | --- | --- |
 | `check:deps` | 工程内依赖必须全是 `workspace:`；`overrides` 不允许 `link:` 自家包 |
-| `check:publish` | 真实打包后的清单：`main`/`types`/`exports` 指向 `dist`、依赖里没有 `workspace:`、vue 对 core 的依赖 == core 实际版本、有 `dist` 无 `src/` |
+| `check:publish` | 真实打包后的清单：`main`/`types`/`exports` 指向 `dist`、依赖里没有 `workspace:`、vue 对 core 的依赖 == core 实际版本、有 `dist` 无 `src/`、`dist` 里没有入口到不了的产物（陈旧 chunk / 孤儿 `.js.map`） |
 | `check:consumer` | 仓库外干净项目装 tarball：SSR 渲染 + `vue-tsc --noEmit` |
 
 任一失败就停，不要带着红灯发版。
@@ -90,8 +90,15 @@ Pop-Location
 npm view @ui-sdk-a2ui/vue@0.1.0-beta.1 dependencies
 ```
 
-必须在**包目录里**执行。`pnpm -C packages/a2ui-core publish` 在 pnpm 10.28.2 上会把 `-C` 的参数拼进 npm 的 argv
-（`npm publish ... packages/a2ui-core publish --tag latest`），npm 直接以 `EUSAGE` 失败。
+必须在**包目录里**执行。`pnpm -C packages/a2ui-core publish` 在 pnpm 10.28.2 上会失败，npm 报 `EUSAGE`。
+实测 pnpm 拼给 npm 的 argv 是：
+
+```
+npm publish --ignore-scripts <tarball>.tgz packages/a2ui-core publish --tag latest
+```
+
+目录路径和多出来的一遍 `publish` 都成了多余的位置参数，npm 把它们当用法错误直接退出（tarball 已经打好了，
+但一条都没发出去）。`Push-Location` 进去执行就没有这个问题。
 
 最后一条是**唯一的权威确认点**，必须看到：
 
@@ -109,8 +116,12 @@ npm view @ui-sdk-a2ui/vue@0.1.0-beta.1 dependencies
 这段时间 `npm view` 查不到该版本，不要重复发布。
 
 首次发布一个新包时，registry 会先出现一个 `0.0.0-stage` 占位版本（描述是 "Temporary package placeholder
-for staged publishing"），真实版本校验通过后才替换上来、`latest` 才指过去。这是发布管线的正常过程，
-**不是** `npm stage publish` 的残留，不要尝试清理。
+for staged publishing"），真实版本校验通过后 `latest` 才指过去。这是发布管线的正常过程，**不是**
+`npm stage publish` 的残留，不要尝试清理。
+
+注意这个占位版本**会一直留在 `versions` 列表里**（`npm view <包> versions` 会同时列出 `0.0.0-stage`
+和真实版本），它不会因为真实版本发布而消失 —— 判断发版有没有成功看的是 `dist-tags.latest` 和具体版本号，
+不是 `versions` 里有没有这个条目。
 
 ## 5. registry 侧验收
 
