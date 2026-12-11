@@ -72,11 +72,15 @@ git rev-list --count develop..main                                # 0 表示 mai
 ```powershell
 git switch main
 git merge --ff-only develop
-git tag "@ui-sdk-a2ui/core@0.1.0-beta.1"
-git tag "@ui-sdk-a2ui/vue@0.1.0-beta.1"
-git tag "@ui-sdk-a2ui/react@0.1.0-beta.1"
+# 只给这一轮真正要发的包打 tag：已发布过的包 tag 已存在，不要重复打、也不要移动
+git tag -a "@ui-sdk-a2ui/react@0.1.0-beta.1" -m "@ui-sdk-a2ui/react 0.1.0-beta.1"
 git push origin main --tags
 ```
+
+补发单个适配器时（例如 core / vue 已经是 beta.1、只新增 react），只给 react 打 tag 并发布，
+core / vue 保持不动 —— 它们的 tag 指向的是 registry 上那批产物对应的提交。硬要给三个包都打 tag
+会直接报 `already exists`；移动已推送的 tag 更糟，会让 tag 和 registry 上的代码对不上。
+tag 一律用 annotated（`-a -m "<包名> <版本>"`），与已有 tag 保持一致。
 
 tag 命名沿用仓库约定 `<包名>@<版本>`（与 `@ui-sdk-agent/driver@0.1.0-beta.1` 一致）。
 先 tag 再发布：发布失败时 tag 仍指向"本来要发的那个提交"。
