@@ -1,0 +1,37 @@
+{
+  "name": "@ui-sdk-example/a2ui-vue-demo",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "本地开发与渲染验证：用 @ui-sdk-a2ui/vue 渲染 A2UI 1.0 的 JSON。",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc -b && vite build",
+    "typecheck": "vue-tsc -b",
+    "test": "vitest run",
+    "preview": "vite preview",
+    "predev": "pnpm -w build:a2ui",
+    "prebuild": "pnpm -w build:a2ui",
+    "pretypecheck": "pnpm -w build:a2ui",
+    "pretest": "pnpm -w build:a2ui"
+  },
+  "dependencies": {
+    "@ui-sdk-a2ui/core": "workspace:*",
+    "@ui-sdk-a2ui/vue": "workspace:*",
+    "@ui-sdk/core": "0.1.0-beta.24",
+    "@ui-sdk/vue": "0.1.0-beta.24",
+    "vue": "^3.5.46"
+  },
+  "devDependencies": {
+    "@testing-library/vue": "^8.1.0",
+    "@types/node": "^26.6.6",
+    "@vitejs/plugin-vue": "^6.0.11",
+    "@vue/tsconfig": "^0.9.1",
+    "jsdom": "^28.1.0",
+    "typescript": "~6.0.3",
+    "validate-color": "^2.2.4",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.3.14"
+  }
+}
