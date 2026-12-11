@@ -1,0 +1,230 @@
+import { cleanup, fireEvent, render } from "@testing-library/vue"
+import { afterEach, describe, expect, it } from "vitest"
+import { nextTick } from "vue"
+import { UI_SDK_CATALOG_ID } from "@ui-sdk-a2ui/core"
+import { ComponentRegistry } from "@ui-sdk-a2ui/core"
+import type { A2uiAction } from "@ui-sdk-a2ui/core"
+import A2uiSurface from "./A2uiSurface.vue"
+import { builtinComponents } from "./components/index"
+import { createA2ui } from "./install"
+
+afterEach(cleanup)
+
+function surfaceMessages(components: unknown[], dataModel: Record<string, unknown> = {}) {
+  return [
+    {
+      version: "1.0",
+      createSurface: { surfaceId: "main", catalogId: UI_SDK_CATALOG_ID, dataModel, components },
+    },
+  ]
+}
+
+function mountSurface(messages: unknown[]) {
+  const actions: A2uiAction[] = []
+  const errors: { code: string; message: string }[] = []
+  const a2ui = createA2ui({
+    onAction: (action) => {
+      actions.push(action)
+    },
+    onError: (issue) => {
+      errors.push(issue)
+    },
+  })
+  const view = render(A2uiSurface, {
+    props: { surfaceId: "main" },
+    global: { plugins: [a2ui] },
+  })
+  a2ui.process(messages)
+  return { a2ui, view, actions, errors }
+}
+
+describe("A2uiSurface 渲染", () => {
+  it("Text / Column / Button 各自落到正确的 DOM", async () => {
+    const { a2ui, view } = mountSurface(
+      surfaceMessages([
+        { id: "root", component: "Column", children: ["title", "action"], justify: "center", align: "stretch" },
+        { id: "title", component: "Text", text: "Hello A2UI", variant: "body" },
+        {
+          id: "action",
+          component: "Button",
+          child: "label",
+          variant: "primary",
+          action: { event: { name: "submit" } },
+        },
+        { id: "label", component: "Text", text: "Submit" },
+      ]),
+    )
+    await nextTick()
+
+    const column = view.container.querySelector('[data-a2ui-component="Column"]') as HTMLElement
+    expect(column).toBeTruthy()
+    expect(column.style.display).toBe("flex")
+    expect(column.style.flexDirection).toBe("column")
+    expect(column.style.justifyContent).toBe("center")
+    expect(column.style.alignItems).toBe("stretch")
+
+    expect(view.getByText("Hello A2UI")).toBeTruthy()
+
+    const button = view.getByRole("button")
+    expect(button.textContent?.trim()).toBe("Submit")
+    expect(button.getAttribute("data-a2ui-component")).toBe("Button")
+    expect(button.getAttribute("data-a2ui-variant")).toBe("primary")
+
+    // 标签包在 data-a2ui-part="label" 里并继承前景色：深底按钮上的文字不该由宿主兜底。
+    const label = button.querySelector('[data-a2ui-part="label"]') as HTMLElement
+    expect(label).toBeTruthy()
+    expect(label.textContent?.trim()).toBe("Submit")
+    expect(label.style.color).toBe("inherit")
+    expect(label.style.display).toBe("contents")
+    a2ui.store.dispose()
+  })
+
+  it("点击 Button 派发 action，payload 与 A2UI 1.0 对齐", async () => {
+    const { a2ui, view, actions } = mountSurface(
+      surfaceMessages(
+        [
+          { id: "root", component: "Column", children: ["action"] },
+          {
+            id: "action",
+            component: "Button",
+            child: "label",
+            action: { event: { name: "submit", context: { who: { "@path": "/name" } } } },
+          },
+          { id: "label", component: "Text", text: "Go" },
+        ],
+        { name: "Ada" },
+      ),
+    )
+    await nextTick()
+
+    await fireEvent.click(view.getByRole("button"))
+    await nextTick()
+
+    expect(actions).toHaveLength(1)
+    expect(actions[0]).toMatchObject({
+      name: "submit",
+      surfaceId: "main",
+      sourceComponentId: "action",
+      context: { who: "Ada" },
+    })
+    a2ui.store.dispose()
+  })
+
+  it("updateDataModel 驱动界面，deleteSurface 清空 DOM", async () => {
+    const { a2ui, view } = mountSurface(
+      surfaceMessages(
+        [
+          { id: "root", component: "Column", children: ["title"] },
+          { id: "title", component: "Text", text: { "@path": "/name" } },
+        ],
+        { name: "Ada" },
+      ),
+    )
+    await nextTick()
+    expect(view.getByText("Ada")).toBeTruthy()
+
+    a2ui.process([{ version: "1.0", updateDataModel: { surfaceId: "main", path: "/name", value: "Grace" } }])
+    await nextTick()
+    expect(view.getByText("Grace")).toBeTruthy()
+    expect(view.queryByText("Ada")).toBeNull()
+
+    a2ui.process([{ version: "1.0", deleteSurface: { surfaceId: "main" } }])
+    await nextTick()
+    expect(view.queryByText("Grace")).toBeNull()
+    expect(view.container.querySelector('[data-a2ui-component="Column"]')).toBeNull()
+    a2ui.store.dispose()
+  })
+
+  it("@accessibility 落到 ARIA 属性", async () => {
+    const { a2ui, view } = mountSurface(
+      surfaceMessages([
+        { id: "root", component: "Column", children: ["action"] },
+        {
+          id: "action",
+          component: "Button",
+          child: "label",
+          "@accessibility": { label: "Submit the form", description: "Sends it to the agent" },
+          action: { event: { name: "submit" } },
+        },
+        { id: "label", component: "Text", text: "OK" },
+      ]),
+    )
+    await nextTick()
+
+    const button = view.getByRole("button", { name: "Submit the form" })
+    expect(button.getAttribute("aria-description")).toBe("Sends it to the agent")
+    a2ui.store.dispose()
+  })
+
+  it("catalog 已声明但注册表里没有的组件渲染为占位，不打断兄弟", async () => {
+    const registry = new ComponentRegistry(builtinComponents.filter((definition) => definition.name !== "Tabs"))
+    const a2ui = createA2ui({ registry })
+    const view = render(A2uiSurface, { props: { surfaceId: "main" }, global: { plugins: [a2ui] } })
+    a2ui.process(
+      surfaceMessages([
+        { id: "root", component: "Column", children: ["tabs", "after"] },
+        { id: "tabs", component: "Tabs", tabs: [{ title: "A", child: "after" }] },
+        { id: "after", component: "Text", text: "after tabs" },
+      ]),
+    )
+    await nextTick()
+
+    expect(a2ui.registry.has("Tabs")).toBe(false)
+    expect(view.getByText("after tabs")).toBeTruthy()
+    expect(view.container.querySelector('[data-a2ui-component="Tabs"]')).toBeNull()
+    a2ui.store.dispose()
+  })
+  it("List 的模板 child 按相对路径展开每一项", async () => {
+    const { a2ui, view } = mountSurface(
+      surfaceMessages(
+        [
+          { id: "root", component: "List", children: { componentId: "item", path: "/items" }, direction: "vertical" },
+          { id: "item", component: "Text", text: { "@path": "label" } },
+        ],
+        { items: [{ label: "One" }, { label: "Two" }] },
+      ),
+    )
+    await nextTick()
+
+    expect(view.getByText("One")).toBeTruthy()
+    expect(view.getByText("Two")).toBeTruthy()
+    const list = view.container.querySelector('[data-a2ui-component="List"]') as HTMLElement
+    expect(list.style.overflowY).toBe("auto")
+    a2ui.store.dispose()
+  })
+
+  it("Card 只渲染一个 child，Divider 落到 ui-sdk Separator", async () => {
+    const { a2ui, view } = mountSurface(
+      surfaceMessages([
+        { id: "root", component: "Column", children: ["card", "divider"] },
+        { id: "card", component: "Card", child: "inside" },
+        { id: "inside", component: "Text", text: "card body" },
+        { id: "divider", component: "Divider", axis: "horizontal" },
+      ]),
+    )
+    await nextTick()
+
+    expect(view.getByText("card body")).toBeTruthy()
+    const separator = view.getByRole("separator")
+    expect(separator.getAttribute("data-a2ui-component")).toBe("Divider")
+    expect(separator.getAttribute("aria-orientation")).toBe("horizontal")
+    a2ui.store.dispose()
+  })
+
+  it("Image 落到 alt，并拒绝不在白名单里的 URL", async () => {
+    const { a2ui, view } = mountSurface(
+      surfaceMessages([
+        { id: "root", component: "Column", children: ["ok", "bad"] },
+        { id: "ok", component: "Image", url: "https://example.com/a.png", description: "A photo" },
+        { id: "bad", component: "Image", url: "javascript:alert(1)", description: "nope" },
+      ]),
+    )
+    await nextTick()
+
+    const image = view.getByAltText("A photo") as HTMLImageElement
+    expect(image.getAttribute("src")).toBe("https://example.com/a.png")
+    expect(view.container.querySelectorAll("img")).toHaveLength(1)
+    expect(view.container.querySelector("[data-a2ui-invalid-media]")).toBeTruthy()
+    a2ui.store.dispose()
+  })
+})
