@@ -1,0 +1,111 @@
+# @ui-sdk-a2ui/core
+
+> Framework-agnostic A2UI 1.0 protocol core: message processing, surface + dataModel state, binding
+> evaluation, `@checks`, action dispatch, catalog and bidirectional RPC. No framework, no DOM, no CSS.
+> Adapters (`@ui-sdk-a2ui/vue`, later react / svelte) only write templates on top of it.
+
+- Protocol: A2UI 1.0 (`@`-prefixed binding keys, `catalogId` = basic catalog)
+- Dependency: @a2ui/web_core ^0.17.0 (package version 0.17, not the protocol version 1.0)
+- Hard rule: `src/**` may not import `vue` or reference `.vue` (guarded by a source-scanning test)
+
+## Entries
+
+| Import | Contents |
+| --- | --- |
+| `@ui-sdk-a2ui/core` | store, registry, binding/validation/children helpers, outbound, errors |
+| `@ui-sdk-a2ui/core/catalog` | `createUiSdkCatalog`, `uiSdkCatalog`, `uiSdkCatalogJson`, `UI_SDK_CATALOG_ID` |
+| `@ui-sdk-a2ui/core/catalog.json` | basic catalog as JSON, for the agent side |
+
+## Minimal use
+
+```ts
+import { A2uiSurfaceStore, toWireMessage } from "@ui-sdk-a2ui/core"
+
+const store = new A2uiSurfaceStore({
+  catalogs: [uiSdkCatalog],
+  onAction: (action) => send(action),                                  // semantic action
+  onOutbound: (m) => socket.send(JSON.stringify(toWireMessage(m))),    // protocol envelope
+  onError: (issue) => console.warn(issue.code, issue.message),
+})
+
+store.process(messagesFromAgent)          // sync; renderer functions run in the background
+await store.processAsync(messages, { userActivated: true })  // wait for callRendererFunction
+```
+
+## A2uiSurfaceStore
+
+Options: `catalogs`, `onAction`, `onError`, `onOutbound`, `agentCallTimeoutMs` (default 30000),
+`strict` (default true; false = structure-only validation).
+
+| Member | Purpose |
+| --- | --- |
+| `process(messages, { userActivated? })` | Feed one message or a batch; sync |
+| `processAsync(...)` | Same, but awaits `callRendererFunction` |
+| `getRoot(surfaceId)` / `hasSurface(id)` / `surfaceIds` | Read the rendered tree |
+| `subscribeSurface(id, fn)` | Tree replaced / changed |
+| `subscribeActions(fn)` | Every action, regardless of surface |
+| `subscribeErrors(fn)` / `subscribeOutbound(fn)` | Diagnostics and outbound messages |
+| `readData(surfaceId, path)` | Read the dataModel |
+| `cancelSurfaceCalls(surfaceId)` | Cancel in-flight agent calls |
+| `deleteSurface(id)` / `dispose()` | Teardown |
+
+An adapter renders `getRoot(surfaceId)` and re-renders on `subscribeSurface`. Component props are read
+with `readNodeProps(node.props)` → `{ values, setters }`; only top-level dynamic props get setters.
+Never keep a local copy of a bound value: write through `setters[key](value)`.
+
+## Binding, validation, children
+
+| Export | Purpose |
+| --- | --- |
+| `readNodeProps` / `unwrapValue` | Resolve `{"@path"}` / `{"@call"}` / literals into values (+ setters) |
+| `stringProp` / `numberProp` / `enumProp` / `hasSetter` | Typed prop readers |
+| `accessibilityOf` / `ariaAttributesOf` / `validationOf` | `@accessibility` and `@checks` readers |
+| `childNodeOf` / `childNodesOf` / `childRefsOf` / `collectChildNodes` | `child` / `children` / `ChildList` |
+| `MAX_RENDER_DEPTH` | Recursion guard for adapters |
+| `ICON_NAMES` / `ICON_PATHS` / `iconPathOf` / `isIconName` | Built-in icon table |
+| `isSafeMediaUrl` / `safeMediaUrl` | `http` / `https` / `data:image|video|audio` / relative only |
+
+## Catalog
+
+`uiSdkCatalog` is the basic catalog (18 components, 14 functions) with functions implemented in the
+renderer. `createUiSdkCatalog({ functions, agentFunctions })` derives one:
+`functions` override local implementations; `agentFunctions` declare `{ name, schema?, returnType?,
+description?, requiresUserActivation? }` with no local body, so calls route to the agent.
+
+Agent-function schemas must accept both a literal and a binding, e.g.
+`oneOf: [{ type: "string" }, { type: "object", properties: { "@path": { type: "string" } } }]`.
+A plain `{ type: "string" }` rejects `{"@path": ...}` during static validation.
+
+## Bidirectional RPC
+
+Outbound (`A2uiOutboundMessage`, discriminated by `type`, converted with `toWireMessage()`):
+
+| `type` | Wire envelope | When |
+| --- | --- | --- |
+| `action` | `action` | user gesture / local dispatch |
+| `callAgentFunction` | `callAgentFunction` | function declared for the agent |
+| `rendererFunctionResponse` | `rendererFunctionResponse` | result of `callRendererFunction` |
+| `error` | `error` | validation / processing / agent-call failure |
+
+Rules that are easy to get wrong:
+
+1. Outbound is one channel. With `onOutbound` set, do not also register an `actionHandler` — the action
+   would be dispatched twice (`GenericBinder.bindAction` drops the return value; results come back as
+   `updateDataModel`).
+2. No sink → `callAgentFunction` throws `NO_OUTBOUND` immediately instead of waiting out the timeout.
+3. `agentFunctionResponse` is fed back through `process()` and only settles the pending call; it does
+   not update the UI. The agent must send `updateDataModel` for that.
+4. `callRendererFunction` only runs functions declared `allowedCallers: "rendererOrAgent"`; basic
+   catalog functions default to `rendererOnly`.
+5. Agent-call timeouts, cancellations and transport errors reach `onError` through the per-surface
+   subscription — a store-level `errorHandler` would not see them.
+
+## Boundaries
+
+- Not included: UI generation / Express DSL (`@a2ui/agent`), transport (SSE / websocket / A2A), theming.
+- A2UI 0.9 / 0.9.1 are not supported; this package targets 1.0 only.
+- `createA2ui()` and the component templates live in an adapter package, not here.
+
+## Version
+
+`0.1.0-beta.1` targets A2UI **1.0**.

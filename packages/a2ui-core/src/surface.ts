@@ -1,0 +1,386 @@
+import {
+  MessageProcessor,
+  NodeResolver,
+  RELAXED_VALIDATION,
+  STRICT_VALIDATION,
+  effect,
+  getValue,
+  peekValue,
+} from "./adapter"
+import type { A2uiErrorPayload, Catalog, ComponentNode, ProcessableMessagePayload, SurfaceModel } from "./adapter"
+import { uiSdkCatalog } from "./catalog/catalog"
+import { A2uiRenderError, fromErrorPayload, toA2uiIssue, type A2uiIssue } from "./errors"
+import type { A2uiOutboundMessage } from "./outbound"
+import type { A2uiAction, Unsubscribe } from "./types"
+
+export interface A2uiSurfaceStoreOptions {
+  /** 处理器可用的 catalog。默认只有 `uiSdkCatalog`；多 catalog 时按 id 解析。 */
+  catalogs?: readonly Catalog<any, any>[]
+  /** 任意 surface 的 action 都会到这里，宿主通常在这里发回 agent。 */
+  onAction?: (action: A2uiAction) => void | Promise<void>
+  /** 协议校验失败、处理异常、渲染异常、agent 调用失败都会到这里。 */
+  onError?: (issue: A2uiIssue) => void
+  /**
+   * 出站消息通道：action / callAgentFunction / rendererFunctionResponse / error。
+   *
+   * 传了它就等于接上了 agent 传输（`toWireMessage()` 转成 wire 信封后发出去）；
+   * 不传也不订阅时，本地没实现的函数调用会立刻失败，而不是等 30 秒超时。
+   */
+  onOutbound?: (message: A2uiOutboundMessage) => void | Promise<void>
+  /**
+   * `callAgentFunction` 的超时毫秒数，默认 30000。
+   * 超过就按 `TIMEOUT` 失败，并把错误报到 `onError`。
+   */
+  agentCallTimeoutMs?: number
+  /**
+   * 是否按 strict 规则校验 payload。默认 `true`。
+   * 关闭后只做结构校验，适合接入还在调试期的 agent。
+   */
+  strict?: boolean
+}
+
+/** 单次投递的执行上下文。 */
+export interface A2uiProcessOptions {
+  /**
+   * 本次消息是否发生在用户手势里。
+   *
+   * `requiresUserActivation` 的函数（如 `openUrl`）只在为 `true` 时执行；
+   * 由 `process()` 投递的普通消息默认是 `false`。
+   */
+  userActivated?: boolean
+}
+
+interface SurfaceEntry {
+  surface: SurfaceModel
+  resolver: NodeResolver
+  stopRootEffect: () => void
+  stopErrorSubscription: Unsubscribe
+}
+
+/**
+ * surface 的生命周期容器。
+ *
+ * 它只做三件事：把消息交给 `MessageProcessor`、为每个 surface 建一棵
+ * `NodeResolver` 树、在树被替换时通知订阅者。框架无关：
+ * 变更通过 `subscribeSurface` 回调发出，Vue 层自己转成 `shallowRef`。
+ *
+ * 协议的双向 RPC 也在这里接线：出站消息统一走 `onOutbound`，
+ * 入站的 `agentFunctionResponse` 由 `process()` 原样投递。
+ */
+export class A2uiSurfaceStore {
+  readonly processor: MessageProcessor
+
+  private readonly options: A2uiSurfaceStoreOptions
+  private readonly entries = new Map<string, SurfaceEntry>()
+  private readonly surfaceListeners = new Map<string, Set<() => void>>()
+  private readonly actionListeners = new Set<(action: A2uiAction) => void>()
+  private readonly errorListeners = new Set<(issue: A2uiIssue) => void>()
+  private readonly outboundListeners = new Set<(message: A2uiOutboundMessage) => void | Promise<void>>()
+  private readonly stopGroupErrorSubscription: Unsubscribe
+  private disposed = false
+
+  constructor(options: A2uiSurfaceStoreOptions = {}) {
+    this.options = options
+    const catalogs = [...(options.catalogs ?? [uiSdkCatalog])]
+
+    this.processor = new MessageProcessor(
+      catalogs,
+      // action 不走 actionHandler：开启 unifiedOutbound 后 action 会作为信封从
+      // 出站通道出来，语义和 wire 形态都由同一处派生，不会重复派发。
+      undefined,
+      {
+        version: "1.0",
+        // 错误交回宿主，不让一条坏消息炸掉整棵界面。
+        reportErrorsOnly: true,
+        outboundListener: (message) => this.handleOutbound(message as unknown as Record<string, unknown>),
+        // 让 action / error 也走同一条出站通道，宿主拿到的是协议原样信封。
+        unifiedOutbound: true,
+        ...(options.agentCallTimeoutMs === undefined ? {} : { defaultTimeoutMs: options.agentCallTimeoutMs }),
+        validationConfig: options.strict === false ? RELAXED_VALIDATION : STRICT_VALIDATION,
+      },
+    )
+
+    this.processor.onSurfaceCreated((surface) => this.attach(surface))
+    this.processor.onSurfaceDeleted((id) => this.detach(id))
+    // 无 surface 归属的处理器错误（例如建 surface 时就失败了）只能从组级通道拿到。
+    const groupErrors = this.processor.model.onError.subscribe((payload) => {
+      this.emitError(fromErrorPayload(payload))
+    })
+    this.stopGroupErrorSubscription = () => groupErrors.unsubscribe()
+  }
+
+  /**
+   * 投递一条或一批 A2UI 消息（`createSurface` / `updateComponents` / `updateDataModel` /
+   * `deleteSurface` / `agentFunctionResponse`）。
+   *
+   * 同步返回。批次里如果有 `callRendererFunction`，本地函数会在后台执行，
+   * 回执照样从 `onOutbound` 出来 —— 需要等它跑完（例如测试、卸载前的收尾）用 `processAsync()`。
+   */
+  process(messages: unknown, options?: A2uiProcessOptions): void {
+    if (this.disposed) {
+      this.emitError({ code: "DISPOSED", message: "A2uiSurfaceStore has been disposed" })
+      return
+    }
+    try {
+      this.processor.processMessages(messages as ProcessableMessagePayload, this.executionContext(options))
+    } catch (error) {
+      this.emitError(toA2uiIssue(error))
+    }
+  }
+
+  /**
+   * 异步投递：等批次里的 `callRendererFunction` 全部执行完再 resolve。
+   *
+   * `rendererFunctionResponse` 仍然从 `onOutbound` 出来（协议只有一条出站通道），
+   * 这里只负责等它完成，不重复交付一遍。
+   */
+  async processAsync(messages: unknown, options?: A2uiProcessOptions): Promise<void> {
+    if (this.disposed) {
+      this.emitError({ code: "DISPOSED", message: "A2uiSurfaceStore has been disposed" })
+      return
+    }
+    try {
+      await this.processor.processMessagesAsync(messages as ProcessableMessagePayload, this.executionContext(options))
+    } catch (error) {
+      this.emitError(toA2uiIssue(error))
+    }
+  }
+
+  /** 当前根节点；surface 未创建或已删除时为 `undefined`。 */
+  getRoot(surfaceId: string): ComponentNode | undefined {
+    return this.entries.get(surfaceId)?.resolver.rootNode
+      ? peekValue(this.entries.get(surfaceId)!.resolver.rootNode)
+      : undefined
+  }
+
+  hasSurface(surfaceId: string): boolean {
+    return this.entries.has(surfaceId)
+  }
+
+  get surfaceIds(): string[] {
+    return [...this.entries.keys()]
+  }
+
+  /** 订阅某个 surface 的树变更（根节点被替换）。返回取消订阅函数。 */
+  subscribeSurface(surfaceId: string, listener: () => void): Unsubscribe {
+    let listeners = this.surfaceListeners.get(surfaceId)
+    if (!listeners) {
+      listeners = new Set()
+      this.surfaceListeners.set(surfaceId, listeners)
+    }
+    listeners.add(listener)
+    return () => {
+      listeners.delete(listener)
+      if (listeners.size === 0) this.surfaceListeners.delete(surfaceId)
+    }
+  }
+
+  /** 订阅所有 action，例如给一个 `<A2uiSurface>` 之外的日志面板用。 */
+  subscribeActions(listener: (action: A2uiAction) => void): Unsubscribe {
+    this.actionListeners.add(listener)
+    return () => {
+      this.actionListeners.delete(listener)
+    }
+  }
+
+  subscribeErrors(listener: (issue: A2uiIssue) => void): Unsubscribe {
+    this.errorListeners.add(listener)
+    return () => {
+      this.errorListeners.delete(listener)
+    }
+  }
+
+  /**
+   * 追加一个出站观察者（调试面板、日志），不能替代 `onOutbound`。
+   *
+   * 传输只有一条：宿主在构造时传 `onOutbound` 并在那里发消息。
+   */
+  subscribeOutbound(listener: (message: A2uiOutboundMessage) => void | Promise<void>): Unsubscribe {
+    this.outboundListeners.add(listener)
+    return () => {
+      this.outboundListeners.delete(listener)
+    }
+  }
+
+  /** 数据模型读取，供宿主做"提交前看一下表单"这类只读检查。 */
+  readData(surfaceId: string, path: string): unknown {
+    return this.entries.get(surfaceId)?.surface.dataModel.get(path)
+  }
+
+  /**
+   * 取消某个 surface 上所有挂起的 agent 调用（每个都以 `CANCELLED` 失败）。
+   *
+   * `deleteSurface` 已经会自动取消；手动保留 surface 但想作废在途请求时用这个。
+   */
+  cancelSurfaceCalls(surfaceId: string): void {
+    this.processor.rpc.cancelSurfaceCalls(surfaceId)
+  }
+
+  deleteSurface(surfaceId: string): void {
+    if (!this.hasSurface(surfaceId)) return
+    this.processor.model.deleteSurface(surfaceId)
+  }
+
+  dispose(): void {
+    if (this.disposed) return
+    this.disposed = true
+    this.stopGroupErrorSubscription()
+    for (const [id, entry] of this.entries) {
+      entry.stopRootEffect()
+      entry.stopErrorSubscription()
+      entry.resolver.dispose()
+      this.surfaceListeners.delete(id)
+    }
+    this.entries.clear()
+    this.actionListeners.clear()
+    this.errorListeners.clear()
+    this.outboundListeners.clear()
+    this.processor.dispose()
+  }
+
+  private attach(surface: SurfaceModel): void {
+    const resolver = new NodeResolver(surface)
+    const stopRootEffect = effect(() => {
+      // getValue 建立订阅；peekValue 读取不重复订阅。
+      getValue(resolver.rootNode)
+      this.notifySurface(surface.id)
+    })
+    // 求值期 / action 期的错误（含 agent 调用超时、被取消）只走 surface 自己的通道。
+    const surfaceErrors = surface.onError.subscribe((payload: A2uiErrorPayload) => {
+      this.emitError(fromErrorPayload(payload))
+    })
+    const stopErrorSubscription = () => surfaceErrors.unsubscribe()
+    this.entries.set(surface.id, { surface, resolver, stopRootEffect, stopErrorSubscription })
+    this.notifySurface(surface.id)
+  }
+
+  private detach(surfaceId: string): void {
+    const entry = this.entries.get(surfaceId)
+    if (!entry) return
+    entry.stopRootEffect()
+    entry.stopErrorSubscription()
+    entry.resolver.dispose()
+    this.entries.delete(surfaceId)
+    this.notifySurface(surfaceId)
+  }
+
+  private notifySurface(surfaceId: string): void {
+    const listeners = this.surfaceListeners.get(surfaceId)
+    if (!listeners) return
+    for (const listener of [...listeners]) listener()
+  }
+
+  private emitAction(action: A2uiAction): void {
+    this.options.onAction?.(action)
+    for (const listener of [...this.actionListeners]) listener(action)
+  }
+
+  private emitError(issue: A2uiIssue): void {
+    this.options.onError?.(issue)
+    for (const listener of [...this.errorListeners]) listener(issue)
+  }
+
+  private executionContext(options?: A2uiProcessOptions): { isUserActivated?: boolean } {
+    return { isUserActivated: options?.userActivated }
+  }
+
+  /**
+   * web_core 的出站信封 → `A2uiOutboundMessage`。
+   *
+   * 返回值交给 `MessageProcessor`：`callAgentFunction` 会把监听器的 Promise 接在
+   * 挂起调用上，传输抛错能立刻让调用失败，而不是干等超时。
+   */
+  private handleOutbound(message: Record<string, unknown>): void | Promise<void> {
+    if (this.disposed) return
+
+    const action = message.action
+    if (isRecord(action)) {
+      const payload = action as A2uiAction
+      // 语义钩子（onAction）与传输通道（onOutbound）各取所需：
+      // 同一个 action 两边都会到，但只有 onOutbound 那一份是协议原样信封。
+      this.emitAction(payload)
+      return this.deliver({ type: "action", action: payload })
+    }
+
+    const call = message.callAgentFunction
+    if (isRecord(call)) {
+      const callFunction = isRecord(call.callFunction) ? call.callFunction : {}
+      const name = callFunction["@call"] ?? callFunction.call
+      const surfaceId = String(call.surfaceId ?? "")
+      const outbound: A2uiOutboundMessage = {
+        type: "callAgentFunction",
+        surfaceId,
+        functionCallId: String(call.functionCallId ?? ""),
+        call: {
+          name: typeof name === "string" ? name : "",
+          catalogId: typeof callFunction.catalogId === "string" ? callFunction.catalogId : undefined,
+          args: isRecord(callFunction.args) ? { ...callFunction.args } : {},
+        },
+      }
+      if (!this.hasOutboundSink) {
+        // 协议要求这个调用必须有人接；没有传输就立刻失败，别让按钮转 30 秒。
+        throw new A2uiRenderError(
+          "NO_OUTBOUND",
+          `Function '${outbound.call.name}' is not implemented locally and no agent transport is attached. ` +
+            "Pass onOutbound to createA2ui() and forward the message to your agent.",
+          { surfaceId },
+        )
+      }
+      return this.deliver(outbound)
+    }
+
+    const response = message.rendererFunctionResponse
+    if (isRecord(response)) {
+      return this.deliver({
+        type: "rendererFunctionResponse",
+        functionCallId: String(response.functionCallId ?? ""),
+        value: response.value,
+        error: isRecord(response.error)
+          ? { code: String(response.error.code ?? ""), message: String(response.error.message ?? "") }
+          : undefined,
+      })
+    }
+
+    const error = message.error
+    if (isRecord(error)) {
+      return this.deliver({
+        type: "error",
+        code: String(error.code ?? ""),
+        message: String(error.message ?? ""),
+        surfaceId: typeof error.surfaceId === "string" ? error.surfaceId : undefined,
+        functionCallId: typeof error.functionCallId === "string" ? error.functionCallId : undefined,
+        path: typeof error.path === "string" ? error.path : undefined,
+      })
+    }
+  }
+
+  private get hasOutboundSink(): boolean {
+    return Boolean(this.options.onOutbound) || this.outboundListeners.size > 0
+  }
+
+  /**
+   * 发出站消息。监听器抛错会往上冒：`callAgentFunction` 靠它把传输故障立刻变成调用失败。
+   */
+  private deliver(message: A2uiOutboundMessage): void | Promise<void> {
+    const pending: Promise<void>[] = []
+    const direct = this.options.onOutbound
+    if (direct) {
+      const result = direct(message)
+      if (isThenable(result)) pending.push(result)
+    }
+    for (const listener of [...this.outboundListeners]) {
+      const result = listener(message)
+      if (isThenable(result)) pending.push(result)
+    }
+    if (pending.length === 0) return
+    return pending.length === 1 ? pending[0] : Promise.all(pending).then(() => undefined)
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null
+}
+
+function isThenable(value: unknown): value is Promise<void> {
+  return typeof (value as { then?: unknown } | null)?.then === "function"
+}

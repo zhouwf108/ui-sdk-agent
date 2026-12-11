@@ -1,0 +1,69 @@
+{
+  "name": "@ui-sdk-a2ui/core",
+  "version": "0.1.0-beta.1",
+  "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zhouwf108/ui-sdk-agent.git",
+    "directory": "packages/a2ui-core"
+  },
+  "homepage": "https://github.com/zhouwf108/ui-sdk-agent/tree/main/packages/a2ui-core#readme",
+  "bugs": {
+    "url": "https://github.com/zhouwf108/ui-sdk-agent/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "description": "Framework-agnostic core for A2UI 1.0 renderers: message processing, data binding, catalog and surface store. Shared by the Vue, React and Svelte adapters.",
+  "keywords": [
+    "ui-sdk",
+    "a2ui",
+    "agent",
+    "generative-ui",
+    "renderer"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./catalog": {
+      "types": "./dist/catalog/catalog.d.ts",
+      "default": "./dist/catalog/catalog.js"
+    },
+    "./catalog.json": "./dist/catalog/ui-sdk.v1.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "docs",
+    "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "node scripts/build.mjs && tsc -p tsconfig.build.json",
+    "prepack": "pnpm build",
+    "catalog:build": "node scripts/build-catalog.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "dependencies": {
+    "@a2ui/web_core": "^0.17.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "esbuild": "^0.28.2",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
