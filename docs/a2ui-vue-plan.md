@@ -349,6 +349,16 @@ packages/a2ui-vue/             # 只做 Vue 适配
 
 ## 11. 多框架演进：`a2ui-react` / `a2ui-svelte` 怎么接
 
+> 状态（2026-12-11）：`packages/a2ui-react` 与 `apps/a2ui-react-demo` 已落地（`0.1.0-beta.1`，
+> 20 个包内测试 + 7 个消费者测试）。**值转换 / 布局 / Tabs 展开暂时在 react 包里保留一份副本**，
+> 等下一个功能版本再连同 Svelte 一起提到 core —— 这样 core / vue 不必为了删重复单独发一次版本。
+>
+> 上游版本（2026-12-11 决定）：三个包与两个 demo 都先钉 `@ui-sdk/*` **0.1.0-beta.24**。
+> beta.25 改过 `--ui-ring` 和 number-input 的规则，升级会同时改变两个 demo 的观感；
+> 等 `a2ui-svelte` 等其它框架适配包各自发过一个版本，再在**同一个版本**里集中做三件事：
+> 把 `inputs` / `layout` / `tabs` 提到 core、依赖升到 beta.25、跟着补适配扩展。
+> 版本一致性由 `pnpm check:deps` 守：A2UI 三包 + 两个 demo 的上游 `@ui-sdk/*` 必须同版本。
+
 ### 11.1 先看事实
 
 | 包 | 版本 | exports 入口 | peer |

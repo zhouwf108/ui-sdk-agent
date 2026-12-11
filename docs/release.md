@@ -1,10 +1,13 @@
-# 发布流程：`@ui-sdk-a2ui/core` / `@ui-sdk-a2ui/vue`
+# 发布流程：`@ui-sdk-a2ui/core` / `vue` / `react`
 
-两个包**同号发布**（lockstep），顺序固定为 core → vue。
+三个包**同号发布**（lockstep），顺序固定为 core → 各框架适配器（vue / react 之间顺序无关）。
 
 - `develop`：开发分支，工程内依赖一律 `workspace:*`
 - `main`：已发布状态，tag 打在这里
 - 版本号只在**发布提交**里 bump；依赖写法任何分支都不改
+
+> 新增适配器时只改本文件的包清单：`check:publish` / `check:consumer` 的 `packages` 数组已经覆盖
+> core + vue + react，Svelte 包落地后记得同步进这两个脚本。
 
 ---
 
@@ -28,19 +31,22 @@ pnpm install --frozen-lockfile
 npm whoami --registry https://registry.npmjs.org/    # 期望 zhouwf
 npm view @ui-sdk-a2ui/core versions --json
 npm view @ui-sdk-a2ui/vue versions --json
+npm view @ui-sdk-a2ui/react versions --json
 ```
 
-最后两条用来确认目标版本号没被占用。版本一旦发布就不可覆盖，被占用只能 bump 到下一个号。
+最后三条用来确认目标版本号没被占用。版本一旦发布就不可覆盖，被占用只能 bump 到下一个号。
 
 ## 2. 版本一致 + 门禁
 
 ```powershell
-node -e "const a=require('./packages/a2ui-core/package.json'),b=require('./packages/a2ui-vue/package.json'); if(a.version!==b.version) throw new Error('版本不一致: '+a.version+' / '+b.version); console.log('version:', a.version)"
+node -e "const names=['core','vue','react'].map(n=>['@ui-sdk-a2ui/'+n,require('./packages/a2ui-'+n+'/package.json').version]); const bad=names.filter(([,v])=>v!==names[0][1]); if(bad.length) throw new Error('版本不一致: '+JSON.stringify(names)); console.log('version:', names[0][1])"
 
-pnpm -r --if-present typecheck
+pnpm typecheck
 pnpm --filter @ui-sdk-a2ui/core test
 pnpm --filter @ui-sdk-a2ui/vue test
+pnpm --filter @ui-sdk-a2ui/react test
 pnpm test:a2ui-demo
+pnpm test:a2ui-react-demo
 pnpm check
 ```
 
@@ -48,9 +54,9 @@ pnpm check
 
 | 命令 | 检查内容 |
 | --- | --- |
-| `check:deps` | 工程内依赖必须全是 `workspace:`；`overrides` 不允许 `link:` 自家包 |
-| `check:publish` | 真实打包后的清单：`main`/`types`/`exports` 指向 `dist`、依赖里没有 `workspace:`、vue 对 core 的依赖 == core 实际版本、有 `dist` 无 `src/`、`dist` 里没有入口到不了的产物（陈旧 chunk / 孤儿 `.js.map`） |
-| `check:consumer` | 仓库外干净项目装 tarball：SSR 渲染 + `vue-tsc --noEmit` |
+| `check:deps` | 工程内依赖必须全是 `workspace:`；`overrides` 不允许 `link:` 自家包；两个适配器与两个 demo 引用的上游 `@ui-sdk/*` 必须是同一个版本（否则页面里会装进两份 primitives 和两份 CSS） |
+| `check:publish` | 真实打包后的清单：`main`/`types`/`exports` 指向 `dist`、依赖里没有 `workspace:`、每个适配器对 core 的依赖 == core 实际版本、有 `dist` 无 `src/`、`dist` 里没有入口到不了的产物（陈旧 chunk / 孤儿 `.js.map`） |
+| `check:consumer` | 仓库外干净项目装三个 tarball：Vue 与 React 各自 SSR 渲染同一条 surface + `vue-tsc` / `tsc --noEmit` |
 
 任一失败就停，不要带着红灯发版。
 
@@ -68,13 +74,14 @@ git switch main
 git merge --ff-only develop
 git tag "@ui-sdk-a2ui/core@0.1.0-beta.1"
 git tag "@ui-sdk-a2ui/vue@0.1.0-beta.1"
+git tag "@ui-sdk-a2ui/react@0.1.0-beta.1"
 git push origin main --tags
 ```
 
 tag 命名沿用仓库约定 `<包名>@<版本>`（与 `@ui-sdk-agent/driver@0.1.0-beta.1` 一致）。
 先 tag 再发布：发布失败时 tag 仍指向"本来要发的那个提交"。
 
-## 4. 发布（core → vue）
+## 4. 发布（core → vue / react）
 
 ```powershell
 Push-Location packages/a2ui-core
@@ -83,11 +90,20 @@ Pop-Location
 npm view @ui-sdk-a2ui/core@0.1.0-beta.1 version
 ```
 
+core 的 `latest` 可见之后再发适配器（它们的依赖要求 core 已可解析）：
+
 ```powershell
 Push-Location packages/a2ui-vue
 pnpm publish --tag latest
 Pop-Location
 npm view @ui-sdk-a2ui/vue@0.1.0-beta.1 dependencies
+```
+
+```powershell
+Push-Location packages/a2ui-react
+pnpm publish --tag latest
+Pop-Location
+npm view @ui-sdk-a2ui/react@0.1.0-beta.1 dependencies
 ```
 
 必须在**包目录里**执行。`pnpm -C packages/a2ui-core publish` 在 pnpm 10.28.2 上会失败，npm 报 `EUSAGE`。
@@ -100,7 +116,7 @@ npm publish --ignore-scripts <tarball>.tgz packages/a2ui-core publish --tag late
 目录路径和多出来的一遍 `publish` 都成了多余的位置参数，npm 把它们当用法错误直接退出（tarball 已经打好了，
 但一条都没发出去）。`Push-Location` 进去执行就没有这个问题。
 
-最后一条是**唯一的权威确认点**，必须看到：
+最后两条是**唯一的权威确认点**，必须各看到：
 
 ```json
 { "@ui-sdk-a2ui/core": "0.1.0-beta.1" }
@@ -133,12 +149,14 @@ New-Item -ItemType Directory -Force -Path $dir | Out-Null
 Push-Location $dir
 npm init -y | Out-Null
 npm i @ui-sdk-a2ui/vue@0.1.0-beta.1 vue --no-audit --no-fund
+npm i @ui-sdk-a2ui/react@0.1.0-beta.1 react react-dom --no-audit --no-fund
 Get-Content node_modules\@ui-sdk-a2ui\vue\package.json | Select-String "@ui-sdk-a2ui/core"
+Get-Content node_modules\@ui-sdk-a2ui\react\package.json | Select-String "@ui-sdk-a2ui/core"
 Pop-Location
 ```
 
-期望：`"@ui-sdk-a2ui/core": "0.1.0-beta.1"`，并且 `node_modules\@ui-sdk-a2ui\core` 也被装下来
-（说明传递依赖在 registry 上可解析）。
+期望：两个适配器的 `"@ui-sdk-a2ui/core"` 都是 `0.1.0-beta.1`，并且 `node_modules\@ui-sdk-a2ui\core`
+只装了一份（说明传递依赖在 registry 上可解析、没有重复实例）。
 
 ```powershell
 Remove-Item -LiteralPath $dir -Recurse -Force
@@ -169,7 +187,8 @@ git status --short            # 仍为空
 
 ## 失败处理
 
-- 单个包失败（例如 core 已成功、vue 失败）：**不要重发 core**，修好 vue 后用同一个版本号重发失败的那个。
+- 单个包失败（例如 core 已成功、vue 失败）：**不要重发 core**，修好失败的包后用同一个版本号重发它。
+  适配器之间互不依赖，一个失败不影响另一个已经发出去的。
 - 版本已经不可用：`npm deprecate @ui-sdk-a2ui/vue@0.1.0-beta.1 "原因"`，然后 bump 到 `0.1.0-beta.2`
   从第 2 步重走。
 - 只删 tag 不删包：`git tag -d <tag>` + `git push origin :refs/tags/<tag>`。包已发布时删 tag 没有意义，

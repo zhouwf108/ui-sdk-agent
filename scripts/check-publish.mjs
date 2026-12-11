@@ -96,6 +96,7 @@ function main() {
   const packages = [
     { dir: "packages/a2ui-core", name: "@ui-sdk-a2ui/core" },
     { dir: "packages/a2ui-vue", name: "@ui-sdk-a2ui/vue", coreDependency: true },
+    { dir: "packages/a2ui-react", name: "@ui-sdk-a2ui/react", coreDependency: true },
   ]
 
   const problems = []
@@ -192,7 +193,7 @@ function main() {
   }
 
   console.log("\n发布自检通过：包名、入口、依赖版本、文件清单都符合预期。")
-  console.log("发布顺序：先 @ui-sdk-a2ui/core，再 @ui-sdk-a2ui/vue（用 pnpm publish，不要用 npm publish）。")
+  console.log("发布顺序：先 @ui-sdk-a2ui/core，再 @ui-sdk-a2ui/vue / @ui-sdk-a2ui/react（适配器之间顺序无关；一律 pnpm publish）。")
 }
 
 // 自测时 `import` 本文件只取 findUnreachableAssets，不该真去打包。

@@ -5,11 +5,11 @@
  * 和 demo 的分工：demo 走 workspace 链接（源码/`dist` 都可能是本地状态），这里不继承
  * 任何 workspace 配置、没有任何 `overrides`，完全等价于一个外部使用者：
  *
- *   1. `pnpm pack` 两个包（触发 prepack 构建），拿到即将发布的 tarball
- *   2. 在系统临时目录建项目，用 `file:` 装 tarball + vue + `@ui-sdk/vue`
- *   3. 断言装进来的 package.json：没有 `workspace:`、vue 对 core 的依赖 == core 版本
- *   4. SSR 渲染一条 surface，确认公开入口在 Node ESM 下真的能跑
- *   5. `vue-tsc --noEmit` 确认 `.d.ts` 对消费者可用
+ *   1. `pnpm pack` 每个包（触发 prepack 构建），拿到即将发布的 tarball
+ *   2. 在系统临时目录建项目，用 `file:` 装 tarball + 各框架及其 `@ui-sdk/*` 依赖
+ *   3. 断言装进来的 package.json：没有 `workspace:`、适配器对 core 的依赖 == core 版本
+ *   4. 用各框架自己的 SSR 入口渲染同一条 surface，确认公开入口在 Node ESM 下真的能跑
+ *   5. `vue-tsc` / `tsc --noEmit` 确认 `.d.ts` 对消费者可用
  *
  * 用法：pnpm check:consumer（约 1 分钟，首次会下载依赖）
  */
@@ -24,7 +24,8 @@ const REGISTRY = "https://registry.npmmirror.com"
 
 const packages = [
   { dir: "packages/a2ui-core", name: "@ui-sdk-a2ui/core" },
-  { dir: "packages/a2ui-vue", name: "@ui-sdk-a2ui/vue" },
+  { dir: "packages/a2ui-vue", name: "@ui-sdk-a2ui/vue", coreDependency: true },
+  { dir: "packages/a2ui-react", name: "@ui-sdk-a2ui/react", coreDependency: true },
 ]
 
 const problems = []
@@ -66,6 +67,15 @@ try {
   // 2. 干净项目：不继承 workspace，也没有任何 overrides
   const hostManifest = JSON.parse(readFileSync(resolve(root, "packages/a2ui-vue/package.json"), "utf8"))
   const pinned = (name) => hostManifest.devDependencies?.[name] ?? hostManifest.dependencies?.[name]
+  const reactHost = JSON.parse(readFileSync(resolve(root, "packages/a2ui-react/package.json"), "utf8"))
+  const reactPinned = (name) => reactHost.devDependencies?.[name] ?? reactHost.dependencies?.[name]
+
+  const tarballPath = (name) => `file:../packs/${tarballs[name].file.split(/[\\/]/).pop()}`
+
+  // 上游版本取两个适配器里较高的那个。当前两者都跟随同一条 beta.24 线，取谁都一样；
+  // 一旦某个适配器先升到更高的小版本，这里仍然按较高的装，避免宿主拿到低于适配器要求的 core。
+  const newest = (a, b) => (!a ? b : !b ? a : a.localeCompare(b, "en", { numeric: true }) < 0 ? b : a)
+  const upstreamCore = newest(pinned("@ui-sdk/core"), reactPinned("@ui-sdk/core"))
 
   writeFileSync(
     join(project, "package.json"),
@@ -75,15 +85,21 @@ try {
         private: true,
         type: "module",
         dependencies: {
-          "@ui-sdk-a2ui/core": `file:../packs/${tarballs["@ui-sdk-a2ui/core"].file.split(/[\\/]/).pop()}`,
-          "@ui-sdk-a2ui/vue": `file:../packs/${tarballs["@ui-sdk-a2ui/vue"].file.split(/[\\/]/).pop()}`,
-          "@ui-sdk/core": pinned("@ui-sdk/core"),
+          "@ui-sdk-a2ui/core": tarballPath("@ui-sdk-a2ui/core"),
+          "@ui-sdk-a2ui/vue": tarballPath("@ui-sdk-a2ui/vue"),
+          "@ui-sdk-a2ui/react": tarballPath("@ui-sdk-a2ui/react"),
+          "@ui-sdk/core": upstreamCore,
           "@ui-sdk/vue": pinned("@ui-sdk/vue"),
+          "@ui-sdk/react": reactPinned("@ui-sdk/react"),
           vue: pinned("vue"),
+          react: reactPinned("react"),
+          "react-dom": reactPinned("react-dom"),
         },
         devDependencies: {
           typescript: pinned("typescript"),
           "vue-tsc": pinned("vue-tsc"),
+          "@types/react": reactPinned("@types/react"),
+          "@types/react-dom": reactPinned("@types/react-dom"),
         },
       },
       null,
@@ -93,8 +109,10 @@ try {
 
   install()
   verifyInstalled()
-  verifyRuntime()
-  verifyTypes()
+  verifyRuntimeVue()
+  verifyRuntimeReact()
+  verifyTypesVue()
+  verifyTypesReact()
 } finally {
   rmSync(work, { recursive: true, force: true })
 }
@@ -146,15 +164,17 @@ function verifyInstalled() {
     }
   }
 
-  const vue = readInstalled("@ui-sdk-a2ui/vue")
   const core = tarballs["@ui-sdk-a2ui/core"]
-  check(
-    vue?.dependencies?.["@ui-sdk-a2ui/core"] === core.version,
-    `vue 对 core 的依赖是 ${vue?.dependencies?.["@ui-sdk-a2ui/core"] ?? "(缺失)"}，core 实际版本是 ${core.version}`,
-  )
+  for (const pkg of packages.filter((entry) => entry.coreDependency)) {
+    const adapter = readInstalled(pkg.name)
+    check(
+      adapter?.dependencies?.["@ui-sdk-a2ui/core"] === core.version,
+      `${pkg.name} 对 core 的依赖是 ${adapter?.dependencies?.["@ui-sdk-a2ui/core"] ?? "(缺失)"}，core 实际版本是 ${core.version}`,
+    )
+  }
 }
 
-function verifyRuntime() {
+function verifyRuntimeVue() {
   writeFileSync(
     join(project, "smoke.mjs"),
     `import { createSSRApp, defineComponent, h } from "vue"
@@ -196,7 +216,47 @@ console.log("SSR 渲染通过：" + html.replace(/\\s+/g, " ").trim().slice(0, 1
   }
 }
 
-function verifyTypes() {
+function verifyRuntimeReact() {
+  writeFileSync(
+    join(project, "smoke-react.mjs"),
+    `import { createElement } from "react"
+import { renderToString } from "react-dom/server"
+import { A2uiSurface, createA2ui, UI_SDK_CATALOG_ID } from "@ui-sdk-a2ui/react"
+
+const a2ui = createA2ui()
+a2ui.process({
+  version: "1.0",
+  createSurface: {
+    surfaceId: "main",
+    catalogId: UI_SDK_CATALOG_ID,
+    dataModel: {},
+    components: [
+      { id: "root", component: "Column", children: ["title"] },
+      { id: "title", component: "Text", text: "消费者验证通过" },
+    ],
+  },
+})
+
+const html = renderToString(
+  createElement(a2ui.Provider, null, createElement(A2uiSurface, { surfaceId: "main" })),
+)
+a2ui.store.dispose()
+
+if (!html.includes("data-a2ui-surface")) throw new Error("没有渲染出 surface 外壳：" + html)
+if (!html.includes("消费者验证通过")) throw new Error("没有渲染出 Text 内容：" + html)
+console.log("React SSR 渲染通过：" + html.replace(/\\s+/g, " ").trim().slice(0, 120))
+`,
+  )
+
+  try {
+    const output = run("node", ["smoke-react.mjs"], project).trim()
+    console.log(output)
+  } catch (error) {
+    problems.push(`React SSR 渲染失败：${tail(error)}`)
+  }
+}
+
+function verifyTypesVue() {
   writeFileSync(
     join(project, "consumer.ts"),
     `import { createA2ui, A2uiSurface } from "@ui-sdk-a2ui/vue"
@@ -214,7 +274,7 @@ void A2uiSurface
   )
 
   writeFileSync(
-    join(project, "tsconfig.json"),
+    join(project, "tsconfig.vue.json"),
     JSON.stringify(
       {
         compilerOptions: {
@@ -234,10 +294,64 @@ void A2uiSurface
   )
 
   try {
-    run("node", ["node_modules/vue-tsc/bin/vue-tsc.js", "--noEmit", "-p", "tsconfig.json"], project)
-    console.log("类型检查通过：公开 .d.ts 对消费者可用。")
+    run("node", ["node_modules/vue-tsc/bin/vue-tsc.js", "--noEmit", "-p", "tsconfig.vue.json"], project)
+    console.log("Vue 类型检查通过：公开 .d.ts 对消费者可用。")
   } catch (error) {
-    problems.push(`类型检查失败：${tail(error)}`)
+    problems.push(`Vue 类型检查失败：${tail(error)}`)
+  }
+}
+
+function verifyTypesReact() {
+  writeFileSync(
+    join(project, "consumer-react.tsx"),
+    `import { createElement } from "react"
+import { createA2ui, A2uiSurface } from "@ui-sdk-a2ui/react"
+import type { A2uiAction, A2uiMessage, A2uiNodeProps, CreateA2uiOptions } from "@ui-sdk-a2ui/react"
+
+const options: CreateA2uiOptions = {
+  onAction: (action: A2uiAction) => void action.name,
+}
+const renderer = createA2ui(options)
+const messages: A2uiMessage[] = []
+renderer.process(messages)
+
+// Provider + A2uiSurface 是公开入口，必须能在 JSX 里直接用
+const tree = createElement(renderer.Provider, null, createElement(A2uiSurface, { surfaceId: "main" }))
+void tree
+
+// 自定义组件的 props 类型要能落到 A2uiNodeProps
+export function probe(props: A2uiNodeProps) {
+  return props.node.id
+}
+`,
+  )
+
+  writeFileSync(
+    join(project, "tsconfig.react.json"),
+    JSON.stringify(
+      {
+        compilerOptions: {
+          target: "ES2022",
+          module: "ESNext",
+          moduleResolution: "bundler",
+          lib: ["ES2022", "DOM"],
+          jsx: "react-jsx",
+          strict: true,
+          skipLibCheck: true,
+          noEmit: true,
+        },
+        include: ["consumer-react.tsx"],
+      },
+      null,
+      2,
+    ),
+  )
+
+  try {
+    run("node", ["node_modules/typescript/bin/tsc", "--noEmit", "-p", "tsconfig.react.json"], project)
+    console.log("React 类型检查通过：公开 .d.ts 对消费者可用。")
+  } catch (error) {
+    problems.push(`React 类型检查失败：${tail(error)}`)
   }
 }
 
