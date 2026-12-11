@@ -1,0 +1,154 @@
+# 发布流程：`@ui-sdk-a2ui/core` / `@ui-sdk-a2ui/vue`
+
+两个包**同号发布**（lockstep），顺序固定为 core → vue。
+
+- `develop`：开发分支，工程内依赖一律 `workspace:*`
+- `main`：已发布状态，tag 打在这里
+- 版本号只在**发布提交**里 bump；依赖写法任何分支都不改
+
+---
+
+## 0. 前提
+
+| 事项 | 要求 |
+| --- | --- |
+| npm 凭据 | 用户级 `~/.npmrc` 的 `//registry.npmjs.org/:_authToken`，一个 granular token 覆盖 `@ui-sdk-agent` 与 `@ui-sdk-a2ui`，**必须勾 Bypass 2FA**（账号只有安全密钥，CLI 输不了 OTP） |
+| 发布命令 | `pnpm publish`。`workspace:*` 只有 pnpm 会替换成真实版本，`npm publish` 会原样发出去 |
+| 注册表 | 本机默认 registry 是 npmmirror，但两个包的 `publishConfig.registry` 指向 `https://registry.npmjs.org/`，发布自动走 npmjs |
+| 分支 | 所有开发已在 `develop` 合并完毕，工作树干净 |
+
+---
+
+## 1. 预检（develop）
+
+```powershell
+git status --short                    # 必须为空
+git rev-parse --abbrev-ref HEAD       # develop
+pnpm install --frozen-lockfile
+npm whoami --registry https://registry.npmjs.org/    # 期望 zhouwf
+npm view @ui-sdk-a2ui/core versions --json
+npm view @ui-sdk-a2ui/vue versions --json
+```
+
+最后两条用来确认目标版本号没被占用。版本一旦发布就不可覆盖，被占用只能 bump 到下一个号。
+
+## 2. 版本一致 + 门禁
+
+```powershell
+node -e "const a=require('./packages/a2ui-core/package.json'),b=require('./packages/a2ui-vue/package.json'); if(a.version!==b.version) throw new Error('版本不一致: '+a.version+' / '+b.version); console.log('version:', a.version)"
+
+pnpm -r --if-present typecheck
+pnpm --filter @ui-sdk-a2ui/core test
+pnpm --filter @ui-sdk-a2ui/vue test
+pnpm test:a2ui-demo
+pnpm check
+```
+
+`pnpm check` 依次跑：
+
+| 命令 | 检查内容 |
+| --- | --- |
+| `check:deps` | 工程内依赖必须全是 `workspace:`；`overrides` 不允许 `link:` 自家包 |
+| `check:publish` | 真实打包后的清单：`main`/`types`/`exports` 指向 `dist`、依赖里没有 `workspace:`、vue 对 core 的依赖 == core 实际版本、有 `dist` 无 `src/` |
+| `check:consumer` | 仓库外干净项目装 tarball：SSR 渲染 + `vue-tsc --noEmit` |
+
+任一失败就停，不要带着红灯发版。
+
+## 3. 合 main 并打 tag
+
+先确认 main 是 develop 的祖先（能快进）：
+
+```powershell
+git merge-base --is-ancestor main develop; "exit=$LASTEXITCODE"   # 0 才能 --ff-only
+git rev-list --count develop..main                                # 0 表示 main 没有独有提交
+```
+
+```powershell
+git switch main
+git merge --ff-only develop
+git tag "@ui-sdk-a2ui/core@0.1.0-beta.1"
+git tag "@ui-sdk-a2ui/vue@0.1.0-beta.1"
+git push origin main --tags
+```
+
+tag 命名沿用仓库约定 `<包名>@<版本>`（与 `@ui-sdk-agent/driver@0.1.0-beta.1` 一致）。
+先 tag 再发布：发布失败时 tag 仍指向"本来要发的那个提交"。
+
+## 4. 发布（core → vue）
+
+```powershell
+pnpm -C packages/a2ui-core publish --tag latest
+npm view @ui-sdk-a2ui/core@0.1.0-beta.1 version
+```
+
+```powershell
+pnpm -C packages/a2ui-vue publish --tag latest
+npm view @ui-sdk-a2ui/vue@0.1.0-beta.1 dependencies
+```
+
+最后一条是**唯一的权威确认点**，必须看到：
+
+```json
+{ "@ui-sdk-a2ui/core": "0.1.0-beta.1" }
+```
+
+### 为什么用 `latest`
+
+这个项目首发就是预发布号，希望 `npm i @ui-sdk-a2ui/vue` 直接装到，不需要用户知道 `@beta`。
+后续发 `0.1.0` 稳定版时会覆盖 `latest`，属于正常的 semver 升级（`0.1.0` > `0.1.0-beta.1`），
+不会出现"降级"。代价是 `latest` 在首发阶段指向预发布版本，对外说明里要写清楚状态。
+
+注意：返回 `PUT 202` + "being processed" 是正常的异步校验，packument 要 **2–3 分钟**才出现，
+这段时间 `npm view` 查不到该版本，不要重复发布。
+
+## 5. registry 侧验收
+
+不要只信 `npm view`，在仓库外实际装一次：
+
+```powershell
+$dir = Join-Path $env:TEMP "a2ui-registry-check"
+New-Item -ItemType Directory -Force -Path $dir | Out-Null
+Push-Location $dir
+npm init -y | Out-Null
+npm i @ui-sdk-a2ui/vue@0.1.0-beta.1 vue --no-audit --no-fund
+Get-Content node_modules\@ui-sdk-a2ui\vue\package.json | Select-String "@ui-sdk-a2ui/core"
+Pop-Location
+```
+
+期望：`"@ui-sdk-a2ui/core": "0.1.0-beta.1"`，并且 `node_modules\@ui-sdk-a2ui\core` 也被装下来
+（说明传递依赖在 registry 上可解析）。
+
+```powershell
+Remove-Item -LiteralPath $dir -Recurse -Force
+```
+
+## 6. 合回 develop
+
+```powershell
+git switch develop
+git merge --ff-only main      # 已在同一提交时会提示 Already up to date
+git status --short            # 仍为空
+```
+
+因为发布提交就是 develop 的 HEAD，这一步不产生新提交。仓库里的依赖继续保持 `workspace:*`，
+开发环境不变；demo 也不需要改，它走 workspace 链接。
+
+---
+
+## 不要做
+
+| 禁止 | 原因 |
+| --- | --- |
+| `npm publish` | 不替换 `workspace:*`，装的时候直接解析失败 |
+| 重发同一个版本号 | npm 不允许覆盖，只能 deprecate 后 bump |
+| `npm unpublish` | 72 小时窗口限制，已下载的消费者也收不回来 |
+| 在 main 上改依赖版本 | 两分支永久分叉，之后每次合并都在 `package.json` 上冲突 |
+| `npm stage publish` | 会留下 `0.0.0-stage` 占位版本，且暂存条目只能交互式 2FA 批准，本机走不通 |
+
+## 失败处理
+
+- 单个包失败（例如 core 已成功、vue 失败）：**不要重发 core**，修好 vue 后用同一个版本号重发失败的那个。
+- 版本已经不可用：`npm deprecate @ui-sdk-a2ui/vue@0.1.0-beta.1 "原因"`，然后 bump 到 `0.1.0-beta.2`
+  从第 2 步重走。
+- 只删 tag 不删包：`git tag -d <tag>` + `git push origin :refs/tags/<tag>`。包已发布时删 tag 没有意义，
+  以 registry 为准。

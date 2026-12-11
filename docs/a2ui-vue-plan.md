@@ -655,6 +655,9 @@ v0.9 / v0.9.1。
    `prepublishOnly` 不替代这些——它看不到**打包后**的清单，也看不到消费者视角。
    一条命令跑完：`pnpm check`。
 
+   完整的发版步骤（预检、合 main 与 tag 命名、per-package 发布与验收、失败处理）见
+   [`docs/release.md`](./release.md)。
+
 ### 12.8 按钮文字跟随前景色
 
 `Button` 的 `primary` 是深底浅字，但 `Text` 组件本身不该决定颜色。此前 demo 靠
