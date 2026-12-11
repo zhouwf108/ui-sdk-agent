@@ -102,26 +102,34 @@
 
 官方 basic catalog 正好 18 个组件、14 个函数。这一层是映射的主体。
 
+> **落地修订（2026-12-09）**：下表是最初的设计稿，实现时有五处改动，以 `packages/a2ui-vue` 为准。
+> 1. 全部改为 **headless + `data-*`**，不用 Tailwind class（本包不发 CSS，宿主没装 Tailwind 时 class 会静默失效）
+> 2. `Icon` 不引 `@lucide/vue`，改为内置 59 个枚举的 SVG `path` 表（schema 里就是 59 个，不是 64）
+> 3. `ChoicePicker` 的 `filterable` 用本地过滤框，不再走 `Combobox`
+> 4. `DateTimeInput` 统一用 `DateInput`（`granularity="minute"` 覆盖日期+时间）/ `TimeInput`，没有引入日历弹层
+> 5. `Tabs` / `Modal` 的选中态与打开态改为 **受控 + 本地 `ref`**（`:value` / `:open` + 事件回写本地状态），
+>    不用 `default-value` 这种非受控写法；`Modal` 不包 `DialogTrigger`，也不猜标题
+
 | A2UI | 关键 props | ui-sdk 组合 | 映射规则 / 缺口 |
 | --- | --- | --- | --- |
-| `Text` | `text`, `variant`(caption/body), `weight` | 原生 `<p>` / `<span>` + Tailwind | `variant` → `text-xs text-neutral-500` / `text-base`；`text` 支持 Markdown，需引入 `markdown-it`（ui-sdk 不管排版） |
+| `Text` | `text`, `variant`(caption/body), `weight` | 原生 `<span>` | `variant` → `data-variant`，排版归宿主；`text` 默认纯文本，Markdown 走 `renderText` 钩子 |
 | `Image` | `url`, `description`, `fit`, `variant` | 原生 `<img>` | `fit` → `object-fit`；`variant` 决定尺寸档（icon 24px / avatar 圆角 / header 全宽 200px）；**`description` 必须落到 `alt`** |
-| `Icon` | `name`（64 个枚举）或 `svgPath` | `@lucide/vue` | 枚举 → lucide 名映射表（`accountCircle`→`CircleUser`、`moreVert`→`MoreVertical`…）；`svgPath` 走 `<svg><path>` |
+| `Icon` | `name`（59 个枚举）或 `svgPath` | 内联 `<svg>` | 枚举 → 内置 `path` 表（`src/core/icons.ts`，描边 24×24）；`{ svgPath }` 直传按填充渲染；有 `@accessibility.label` 时 `role="img"`，否则 `aria-hidden` |
 | `Video` | `url`, `posterUrl` | 原生 `<video controls>` | 全宽；`posterUrl` 先出海报帧 |
 | `AudioPlayer` | `url`, `description` | 原生 `<audio controls>` | 全宽；`description` 作为可访问名 |
 | `Row` | `children`, `justify`, `align`, `weight` | `<div class="flex">` | `justify` → `justify-{start\|center\|end\|space-between\|…}`；`align` → `items-*`；`weight` → `style="flex-grow"`
 | `Column` | 同上（纵轴） | `<div class="flex flex-col">` | 同上，主轴换纵轴 |
 | `List` | `children`, `direction`, `align` | 滚动容器 `<div class="overflow-auto">` | `direction="horizontal"` → `flex-row` 且子项限宽；`children` 可用模板 `{path, componentId}` → `v-for` + `@index` |
 | `Card` | `child`（**只能一个**） | `<div class="rounded-lg border p-4">` | **ui-sdk 无 Card 部件**，用容器 div；`web.css` 默认直角，本项目已覆盖 `--ui-radius: 0.5rem` |
-| `Tabs` | `tabs[]`: `{title, child}` | `Tabs` + `TabsList` + `TabsTab` + `TabsPanel` | `title` → `TabsTab` 文本，`child` → `TabsPanel`；**A2UI 没有 selected 索引**，只能 `default-value` 取第一个（缺口见 §5.3） |
-| `Modal` | `trigger`, `content` | `Dialog` + `DialogTrigger` + `DialogContent` + `DialogTitle` | `trigger` → `DialogTrigger` 内部，`content` → `DialogContent`；标题取 content 内第一个 `Text`，否则 `@accessibility.label` |
+| `Tabs` | `tabs[]`: `{title, child}` | `Tabs` + `TabsList` + `TabsTab` + `TabsPanel` | `title` → `TabsTab` 文本，`child` → `TabsPanel`；**A2UI 没有 selected 索引**：受控 `:value` + 本地 `ref`，默认第一项（缺口见 §5.3） |
+| `Modal` | `trigger`, `content` | `Dialog` + `DialogBackdrop` + `DialogContent` + `DialogClose` | `trigger` 包一层可点击容器（点子树任意位置即打开），`content` → `DialogContent`；`@accessibility.label` → `role="dialog"` 的可访问名，不从 content 里猜标题 |
 | `Divider` | `axis` | `Separator` | `axis` → `orientation`（`vertical` 时父级需有高度） |
 | `Button` | `child`(≤1 个), `variant`(default/primary/borderless), `action` | `Button` | `child` 渲染进默认插槽；`variant` → class / `data-variant`（`web.css` 支持 `solid`、`destructive`，其余自定义）；`action` → `@click`，**返回 Promise 即进入 pending**，正好对应远程函数调用 |
 | `TextField` | `label`, `value`, `placeholder`, `variant`(longText/number/shortText/obscured) | `Field` + `FieldLabel` + `Input`（或 `Textarea` / `NumberInput` / `PasswordInput`） | `longText`→`Textarea`，`number`→`NumberInput`，`obscured`→`PasswordInput`；`value` 受控绑定 `@path` |
-| `CheckBox` | `label`, `value`(DynamicBoolean) | `Field` + `Checkbox` + `CheckboxIndicator` | `value` → `v-model:checked`；`CheckboxIndicator` 内放 `@lucide/vue` 的 `CheckIcon` |
-| `ChoicePicker` | `label`, `options[]`, `value`(string[]), `variant`, `displayStyle`, `filterable` | `RadioGroup`+`Radio`（单选）/ `Checkbox` 组（多选）/ `Combobox`（`filterable`） | `mutuallyExclusive`→`RadioGroup`；`multipleSelection`→`Checkbox` 组；`displayStyle="chips"`→`Toggle` 组；`filterable`→`Combobox` |
+| `CheckBox` | `label`, `value`(DynamicBoolean) | `Field` + `Checkbox` + `CheckboxIndicator` | `value` → `:checked` 受控；勾选写回布尔值；勾的图形由 CSS 画（`CheckboxIndicator` 是空 `span`） |
+| `ChoicePicker` | `label`, `options[]`, `value`(string[]), `variant`, `displayStyle`, `filterable` | `RadioGroup`+`Radio`（单选）/ `CheckboxGroup`+`Checkbox`（多选） | `mutuallyExclusive`→`RadioGroup`，写回单元素数组；`multipleSelection`→`CheckboxGroup`；`displayStyle="chips"` 只打 `data-a2ui-display-style`；`filterable`→本地过滤框（视图状态，不进 dataModel） |
 | `Slider` | `label`, `min`, `max`, `value`, `steps` | `Slider` + `SliderControl` + `SliderTrack` + `SliderIndicator` + `SliderValue` | **`steps` 是离散份数，不是步长**：`step = (max - min) / (steps - 1)`；`value` 受控 |
-| `DateTimeInput` | `value`, `enableDate`, `enableTime`, `min`, `max`, `label` | `DatePicker`（完整）/ `DateInput` / `TimeInput` | `enableDate && enableTime`→`DatePicker`；仅 date→`DateInput`；仅 time→`TimeInput`；值统一按 ISO 8601 字符串进出 dataModel |
+| `DateTimeInput` | `value`, `enableDate`, `enableTime`, `min`, `max`, `label` | `DateInput` / `TimeInput` | `enableDate && enableTime`→`DateInput granularity="minute"`；仅 date→`DateInput granularity="day"`；仅 time→`TimeInput`；值统一按 ISO 8601 字符串进出 dataModel；`min` / `max` 形态不合法时直接丢弃，避免整段控件不可用 |
 
 ### 14 个函数
 
@@ -179,8 +187,8 @@ ui-sdk 组件默认自管状态，传了值才受控。**A2UI 场景必须全程
 
 | 缺口 | 现象 | 建议 |
 | --- | --- | --- |
-| `Tabs` 没有选中索引 | agent 无法指定默认页 / 无法读当前页 | 本地 `shallowRef` 保存，或自定义扩展组件加 `selectedIndex` 字段并绑定 `@path` |
-| `Modal` 没有 open 状态 | agent 发的 `updateComponents` 关不掉已打开的弹窗 | 把 open 提到 surface 级本地状态；`deleteSurface` 时强制关闭 |
+| `Tabs` 没有选中索引 | agent 无法指定默认页 / 无法读当前页 | **已决策**：选中项是渲染器本地 `ref`，默认第一项（与官方 Lit 参考实现一致），不写回 dataModel；要指定默认页得先扩协议 |
+| `Modal` 没有 open 状态 | agent 发的 `updateComponents` 关不掉已打开的弹窗 | **已决策**：`open` 是本地 `ref`，不写回 dataModel，`deleteSurface` 时随树卸载。协议本身无法让 agent 主动关闭已打开的弹窗——这是协议缺口，不是实现缺口 |
 | 列表模板的相对路径 | `{"@path": "url"}` 相对当前项解析 | 递归时传递 `basePath`，解析器必须支持相对指针 |
 | 无官方 Vue renderer | 升级 A2UI 小版本需自己跟 | 锁版本 + catalog parity 测试（见 §8） |
 
