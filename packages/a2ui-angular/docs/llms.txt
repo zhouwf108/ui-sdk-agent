@@ -1,0 +1,108 @@
+# @ui-sdk-a2ui/angular
+
+> Renders A2UI 1.0 declarative JSON into @ui-sdk/angular parts, as AOT-compiled standalone
+> components. Rendering only: no generation, no transport, no CSS. Every rendered control is a
+> ui-sdk part, so it appears in createAgent().snapshot() and stays operable by the page agent.
+
+- Protocol: A2UI 1.0 (`@`-prefixed binding keys, `catalogId` = basic catalog)
+- Peer: @ui-sdk/angular >=0.1.0-beta.24, @ui-sdk/core >=0.1.0-beta.24, @angular/core >=22
+- Optional peer: @angular/platform-browser (only for mount())
+- Dependency: @ui-sdk-a2ui/core (protocol layer + catalog, shared with every sibling adapter)
+
+## Install
+
+```bash
+pnpm add @ui-sdk-a2ui/angular @ui-sdk/angular @ui-sdk/core @angular/core
+```
+
+## Minimal use
+
+```ts
+import { provideZonelessChangeDetection } from "@angular/core"
+import { bootstrapApplication } from "@angular/platform-browser"
+import { provideA2ui } from "@ui-sdk-a2ui/angular"
+import { App } from "./app"
+
+bootstrapApplication(App, {
+  providers: [
+    provideA2ui({
+      onAction: (action) => sendToAgent(action),
+      onError: (issue) => console.warn(issue.code, issue.message),
+      onOutbound: (message) => socket.send(JSON.stringify(toWireMessage(message))),
+    }),
+    provideZonelessChangeDetection(),
+  ],
+})
+```
+
+```ts
+@Component({ selector: "app-root", imports: [A2uiSurface], template: `<a2ui-surface surfaceId="main" />` })
+export class App {}
+```
+
+`socket.onmessage = (event) => a2ui.process(JSON.parse(event.data))`. Build the renderer first
+(`createA2ui(...)`) when the transport needs a handle; both forms are equivalent.
+
+## API
+
+| Export | Purpose |
+| --- | --- |
+| `provideA2ui(options \| renderer)` | `EnvironmentProviders` injecting `{ store, registry }` and the renderer |
+| `createA2ui(options)` | `{ store, registry, provide, process, processAsync, mount }` |
+| `A2uiSurface` | `<a2ui-surface [surfaceId] (action)>`; projected content is the placeholder |
+| `ComponentHost` | `<a2ui-node [node]>`; dynamic `createComponent`, real component instances |
+| `useA2uiNode(node)` / `useSurfaceRoot(id)` | Signal view: `values`, `attrs`, `dataAttrs`, `ariaAttrs`, `weightStyle`, `child`, `children`, `set`, `valid`, `errors` |
+| `uiSdkCatalog` / `uiSdkCatalogJson()` / `UI_SDK_CATALOG_ID` | Catalog for renderer and agent side |
+| `toWireMessage(message)` | Renderer-to-agent envelope for `onOutbound` payloads |
+| `ICON_NAMES` / `iconPathOf` / `isSafeMediaUrl` | Icon table and media scheme allowlist |
+
+## Bidirectional RPC
+
+A function the renderer does not implement runs on the agent; declare its signature in the catalog or
+strict validation rejects the whole `updateComponents`. `onOutbound` carries `action`,
+`callAgentFunction`, `rendererFunctionResponse` and `error`, each mapping to one 1.0 envelope.
+Answer with `a2ui.process({ version: "1.0", agentFunctionResponse: { functionCallId, value } })`.
+
+## Component coverage
+
+Implemented (18): Text, Image, Icon, Video, AudioPlayer, Row, Column, List, Card, Tabs, Modal,
+Divider, Button, TextField, CheckBox, ChoicePicker, Slider, DateTimeInput. Registry and catalog stay
+in step (asserted in `src/index.test.ts`). Unknown types render a hidden placeholder and do not break
+siblings.
+
+## Agent bridge
+
+Reachable in `createAgent().snapshot()`: Button, TextField, CheckBox, ChoicePicker, Slider,
+DateTimeInput, Tabs and an open Modal. Not reachable: Text, Image, Icon, Video, AudioPlayer, Divider
+and the layout containers — they expose no action.
+
+## Mapping notes
+
+| A2UI | Part | Note |
+| --- | --- | --- |
+| `Icon.name` | inline `<svg>` | 59 enum names; unknown name rejects the whole `createSurface` |
+| `TextField.variant` | `Input` / `Textarea` / `NumberInput` / `PasswordInput` | `value` is always a string |
+| `CheckBox.value` | `DynamicBoolean` | written back as a real boolean |
+| `ChoicePicker.value` | `DynamicStringList` | a single choice writes `["value"]` |
+| `Slider.steps` | divisions | `step = (max - min) / (steps - 1)`; `steps < 2` is continuous |
+| `DateTimeInput` | `DateInput` / `TimeInput` | one ISO 8601 string; date+time uses `granularity="minute"` |
+| `Tabs.tabs[]` | `Tabs` + parts | `{ title, child }`; no selected index in the protocol, first tab wins |
+| `Modal` | `Dialog` + `DialogContent` | open state is view state; `@accessibility.label` names it |
+
+## State rules
+
+Every editable value is read from the data model and written back with `set(path, value)`. Literal
+props have no setter: `set()` returns `false`. `@checks` is evaluated by web_core's binder and
+surfaces as `isValid` / `validationErrors` / `validationResults`.
+
+## Styling
+
+No CSS is injected and Tailwind is not required. Layout uses minimal inline flex; style through
+`[data-a2ui-component]` / `[data-a2ui-surface]`, or `@ui-sdk/core/web.css`. `Divider` and `Slider`
+carry minimal inline geometry because their upstream parts are headless.
+
+## Boundaries
+
+Not included: UI generation (`@a2ui/agent`), transport (SSE / AG-UI / A2A), theme, SSR app shell,
+v0.9 compatibility, driver integration. Open protocol gaps: Tabs default tab, closing an open Modal,
+capability negotiation, inline catalogs.

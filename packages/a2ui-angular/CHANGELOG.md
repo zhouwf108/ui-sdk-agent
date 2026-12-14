@@ -1,0 +1,25 @@
+# Changelog
+
+## 0.1.0-beta.1
+
+首个 beta。包名 `@ui-sdk-a2ui/angular`，协议层是 `@ui-sdk-a2ui/core`（与 `@ui-sdk-a2ui/react` / `vue` / `svelte` / `solid` 共用）。
+把 A2UI 1.0 的声明式 JSON 渲染成 `@ui-sdk/angular` 部件（standalone 组件 + signal + AOT 模板）。
+
+- `createA2ui({ catalogs, onAction, onOutbound, onError })` → `{ store, registry, provide, process, processAsync, mount }`
+- `provideA2ui(options | renderer)`：`EnvironmentProviders` 注入 `{ store, registry }`，`bootstrapApplication`
+  与 `TestBed` 都能用
+- `<a2ui-surface [surfaceId] (action)>`：消费 `createSurface` / `updateComponents` / `updateDataModel` /
+  `deleteSurface`；投影内容作为占位
+- `ComponentHost` 用 `ViewContainerRef.createComponent` 创建真实组件实例，递归深度经按层缓存的
+  环境注入器传递
+- 18 个 basic 组件（Text / Button / TextField / CheckBox / ChoicePicker / Slider / DateTimeInput /
+  Row / Column / List / Card / Tabs / Modal / Divider / Image / Icon / Video / AudioPlayer）
+- 三种 `Dynamic*` 绑定、`ChildList` 模板、`@checks` 校验、`@accessibility` 无障碍属性
+- 首帧同步读 dataModel（signal 初值），不闪空壳；`effect` 负责后续订阅，zoneless 与 zone.js 都可用
+- 双向 RPC：`callAgentFunction` / `rendererFunctionResponse` / `error` 走 `onOutbound`，
+  `toWireMessage()` 转 1.0 信封；`processAsync()` 等 `callRendererFunction` 跑完
+- AOT 库产物：`dist/index.js` / `index.d.ts` / `catalog.js` / `catalog.d.ts`；`@angular/*`、
+  `@ui-sdk/*`、`rxjs`、`tslib` 全部 external
+- `mount()` 按需 `import("@angular/platform-browser")`，纯声明式宿主不必加载它
+- 值转换（`inputs.ts`）、flex 布局（`layout.ts`）与 Tabs 展开（`tabs.ts`）与其他适配器同源，
+  当前在每个适配器里各留一份副本；下个功能版本再统一提到 core
