@@ -1,0 +1,100 @@
+# @ui-sdk-a2ui/solid
+
+> Renders A2UI 1.0 declarative JSON into @ui-sdk/solid parts (Solid 2). Rendering only: no
+> generation, no transport, no CSS. Every rendered control is a ui-sdk part, so it appears in
+> createAgent().snapshot() and stays operable by the page agent.
+
+- Protocol: A2UI 1.0 (`@`-prefixed binding keys, `catalogId` = basic catalog)
+- Peer: @ui-sdk/solid >=0.1.0-beta.24, @ui-sdk/core >=0.1.0-beta.24, solid-js ^2, @solidjs/web ^2
+- Dependency: @ui-sdk-a2ui/core (protocol layer + catalog, shared with every sibling adapter)
+
+## Install
+
+```bash
+pnpm add @ui-sdk-a2ui/solid @ui-sdk/solid @ui-sdk/core solid-js @solidjs/web
+```
+
+## Minimal use
+
+```tsx
+import { render } from "@solidjs/web"
+import { A2uiSurface, createA2ui, toWireMessage } from "@ui-sdk-a2ui/solid"
+
+const a2ui = createA2ui({
+  onAction: (action) => sendToAgent(action),
+  onError: (issue) => console.warn(issue.code, issue.message),
+  onOutbound: (message) => socket.send(JSON.stringify(toWireMessage(message))),
+})
+
+render(
+  () => (
+    <a2ui.Provider>
+      <A2uiSurface surfaceId="main" onAction={sendToAgent} />
+    </a2ui.Provider>
+  ),
+  document.getElementById("root")!,
+)
+
+socket.onmessage = (event) => a2ui.process(JSON.parse(event.data))
+```
+
+`a2ui.mount("main", el)` renders without a Solid tree and returns a dispose function.
+
+## API
+
+| Export | Purpose |
+| --- | --- |
+| `createA2ui(options)` | `{ store, registry, Provider, process, processAsync, mount }` |
+| `A2uiSurface` | Renders one surface by `surfaceId`; props `surfaceId`, `onAction`, `placeholder` |
+| `A2uiSurfaceStore` | MessageProcessor + one NodeResolver per surface, subscription-based changes |
+| `defineA2uiComponent({ name, component })` | Declare a custom catalog component |
+| `createA2uiNode(node)` | Component-side view accessors: `values()`, `attrs()`, `dataAttrs()`, `ariaAttrs()`, `weightStyle()`, `child()`, `children()`, `set()`, `valid()`, `errors()` |
+| `createSurfaceRoot(id)` | Root node accessor, resubscribes when the surface is replaced |
+| `uiSdkCatalog` / `uiSdkCatalogJson()` / `UI_SDK_CATALOG_ID` | Catalog for renderer and agent side |
+| `toWireMessage(message)` | Renderer-to-agent envelope for `onOutbound` payloads |
+
+## Reactivity notes
+
+Solid's components run once. The bridge subscribes `node.props` (Preact signals) with a single
+`effect`, bumps a version signal, and exposes everything as accessors, so a prop change re-runs only
+the DOM bindings that read it — the surface never becomes one big reactive object.
+
+## Bidirectional RPC
+
+A function the renderer does not implement runs on the agent; declare its signature in the catalog or
+strict validation rejects the whole `updateComponents`. `onOutbound` carries `action`,
+`callAgentFunction`, `rendererFunctionResponse` and `error`, each mapping to one 1.0 envelope.
+
+## Component coverage
+
+Implemented (18): Text, Image, Icon, Video, AudioPlayer, Row, Column, List, Card, Tabs, Modal,
+Divider, Button, TextField, CheckBox, ChoicePicker, Slider, DateTimeInput. Unknown types render a
+hidden placeholder and do not break siblings.
+
+## Agent bridge
+
+Reachable: Button, TextField, CheckBox, ChoicePicker, Slider, DateTimeInput, Tabs and an open Modal.
+Not reachable: Text, Image, Icon, Video, AudioPlayer, Divider and the layout containers.
+
+## Mapping notes
+
+`TextField.variant` → `Input` / `Textarea` / `NumberInput` / `PasswordInput` (`value` always a
+string). `CheckBox.value` writes a real boolean. `ChoicePicker.value` writes `["value"]`.
+`Slider.steps` are divisions: `step = (max - min) / (steps - 1)`. `DateTimeInput` is one ISO 8601
+string; `Tabs` selection and `Modal` open state are view state.
+
+## State rules
+
+Every editable value is read from the data model and written back with `set(path, value)`. Literal
+props have no setter (`set()` returns `false`). `@checks` is evaluated by web_core and reaches
+`Field` + `FieldError`.
+
+## Styling
+
+No CSS is injected, no Tailwind required. Minimal inline flex for layout; style through
+`[data-a2ui-component]` / `[data-a2ui-surface]`, or `@ui-sdk/core/web.css`.
+
+## Boundaries
+
+Not included: generation (`@a2ui/agent`), transport, theme, SSR app shell, v0.9 compatibility. Open
+gaps: Tabs default tab, closing an open Modal, capability negotiation, inline catalogs.
