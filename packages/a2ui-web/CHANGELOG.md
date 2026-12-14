@@ -1,0 +1,30 @@
+# Changelog
+
+## 0.1.0-beta.1
+
+首个 beta。包名 `@ui-sdk-a2ui/web`，协议层是 `@ui-sdk-a2ui/core`（与
+`@ui-sdk-a2ui/react` / `@ui-sdk-a2ui/vue` 共用）。把 A2UI 1.0 的声明式 JSON 渲染成
+`@ui-sdk/web` 的自定义元素，**没有框架运行时**（只有 DOM 与自定义元素）。
+
+- `createA2ui({ catalogs, components, registry, onAction, onOutbound, onError })` →
+  `{ store, registry, process, processAsync, mount, createSurface, defineSurfaceElement }`
+- `mount(surfaceId, el)` 返回真正卸载的函数：取消 surface / action 订阅、停止每个节点的
+  effect、逆序执行组件清理、摘掉 DOM；`createSurface(surfaceId)` 返回可自行插入文档的
+  `div[data-a2ui-surface]`（带 `destroy()`）
+- `defineSurfaceElement(tag = "a2ui-surface")`：注册真实自定义元素，供纯 HTML 页面使用；
+  读 `surface-id` 属性 / 渲染器可换；重复注册同一 tag 抛 `A2uiRenderError` 并说明冲突
+- 18 个 basic 组件（Text / Image / Icon / Video / AudioPlayer / Row / Column / List / Card /
+  Tabs / Modal / Divider / Button / TextField / CheckBox / ChoicePicker / Slider / DateTimeInput），
+  属性语义、DOM 结构与 data/aria 属性与 React 版 1:1 对齐；组件在注册表里是
+  `(ctx) => Element` 渲染函数，`defineA2uiComponent` 签名不变
+- 每个节点只订阅一次 `node.props`，变化只更新该节点自己的 DOM；`deleteSurface` 后清空
+- 表单双向：TextField / CheckBox / ChoicePicker / Slider / DateTimeInput 走上游
+  `valuechange` / `checkedchange` 写回 dataModel；`@checks` 接到 `<ui-field>` 的 `invalid`
+  与 `<ui-field-error>`；`obscured` 的密码框带 `data-agent-secret`
+- 双向 RPC：`callAgentFunction` / `rendererFunctionResponse` / `error` 走 `onOutbound`，
+  `toWireMessage()` 转 1.0 信封；`processAsync()` 等 `callRendererFunction` 跑完
+- 包入口静态 import 14 个 `@ui-sdk/web/*` 副作用入口；`sideEffects` 为
+  `["./dist/index.js"]`，构建为单文件 ESM，`@ui-sdk/core` / `@ui-sdk/web` /
+  `@ui-sdk-a2ui/core` 全部 external
+- 值转换（`inputs.ts`）、flex 布局（`layout.ts`）与 Tabs 展开（`tabs.ts`）在本包内是同源副本，
+  当前每个适配器各留一份；下个功能版本再统一提到 core

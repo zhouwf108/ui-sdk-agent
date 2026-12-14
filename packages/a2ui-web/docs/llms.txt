@@ -1,0 +1,203 @@
+# @ui-sdk-a2ui/web
+
+> Renders A2UI 1.0 declarative JSON into @ui-sdk/web custom elements. No framework runtime: no
+> Vue/React/Svelte/Solid/Angular, only the DOM and elements such as <ui-button> / <ui-input> /
+> <ui-dialog>. Rendering only: no generation, no components, no transport, no CSS. Every rendered
+> control is a ui-sdk web component, so it appears in createAgent().snapshot() and stays operable
+> by the page agent.
+
+- Protocol: A2UI 1.0 (`@`-prefixed binding keys, `catalogId` = basic catalog)
+- Peer: @ui-sdk/web >=0.1.0-beta.24, @ui-sdk/core >=0.1.0-beta.24
+- Dependency: @ui-sdk-a2ui/core (protocol layer + catalog, shared with the react/vue adapters)
+- Environment: browser / DOM only. Importing the package registers custom elements.
+
+## Install
+
+```bash
+pnpm add @ui-sdk-a2ui/web @ui-sdk/web @ui-sdk/core
+```
+
+The package entry statically imports the 14 `@ui-sdk/web/*` side-effect entries it needs, so the
+host does not import parts one by one. That is why `sideEffects` is `["./dist/index.js"]` and not
+`false`: otherwise bundlers tree-shake the registration away.
+
+## Minimal use
+
+```ts
+import { createA2ui, toWireMessage } from "@ui-sdk-a2ui/web"
+
+const a2ui = createA2ui({
+  onAction: (action) => sendToAgent(action),   // { name, context, sourceComponentId, surfaceId, timestamp }
+  onError: (issue) => console.warn(issue.code, issue.message),
+  onOutbound: (message) => socket.send(JSON.stringify(toWireMessage(message))),
+})
+
+const unmount = a2ui.mount("main", document.getElementById("surface")!)
+socket.onmessage = (event) => a2ui.process(JSON.parse(event.data))
+// unmount() cancels subscriptions, stops node effects, runs cleanups and removes the DOM
+```
+
+Plain HTML page: `a2ui.defineSurfaceElement()` then `<a2ui-surface surface-id="main"></a2ui-surface>`.
+`surface-element` tag is configurable; the same tag can be registered only once and a duplicate
+registration throws `A2uiRenderError`.
+
+## API
+
+| Export | Purpose |
+| --- | --- |
+| `createA2ui(options)` | `{ store, registry, process, processAsync, mount, createSurface, defineSurfaceElement }` |
+| `mount(surfaceId, el)` | Appends `div[data-a2ui-surface][data-surface-id]` into `el`; returns a real unmount function |
+| `createSurface(surfaceId)` | Returns the same element detached, with `destroy()` |
+| `A2uiSurface` / `A2uiSurfaceElement` / `ComponentHost` | DOM equivalents of the React components |
+| `defineA2uiComponent({ name, component })` | Declare a custom catalog component; `component` is `(ctx) => Element` |
+| `NodeRuntime` | Per-node runtime implementing `A2uiComponentContext` (one props subscription per node) |
+| `A2uiSurfaceStore` | MessageProcessor + one NodeResolver per surface, subscription-based changes |
+| `uiSdkCatalog` / `uiSdkCatalogJson()` / `UI_SDK_CATALOG_ID` | Catalog for renderer and agent side (`./catalog` subpath) |
+| `createUiSdkCatalog({ functions, agentFunctions })` | Derive a catalog with extra functions |
+| `toWireMessage(message)` | Renderer-to-agent envelope for `onOutbound` payloads |
+| `ICON_NAMES` / `ICON_PATHS` / `iconPathOf` / `isIconName` | The 59-name icon table |
+| `isSafeMediaUrl` / `safeMediaUrl` | Media scheme allowlist |
+
+`store.readData(surfaceId, path)` reads the data model; `store.subscribeSurface(id, fn)`,
+`store.subscribeErrors(fn)`, `store.subscribeOutbound(fn)` and `store.cancelSurfaceCalls(id)`
+exist for non-framework hosts.
+
+## Custom component shape
+
+```ts
+import { createA2ui, defineA2uiComponent } from "@ui-sdk-a2ui/web"
+import type { A2uiComponentContext } from "@ui-sdk-a2ui/web"
+
+const Badge = (ctx: A2uiComponentContext): Element => {
+  const el = document.createElement("span")
+  el.style.display = "inline-flex"
+  ctx.watch((view) => {
+    for (const [name, value] of Object.entries(view.attrs)) el.setAttribute(name, value)
+    el.textContent = String(view.values.text ?? "")
+    el.style.flexGrow = view.weightStyle?.flexGrow ? String(view.weightStyle.flexGrow) : ""
+  })
+  ctx.cleanup(() => { /* remove listeners / timers here */ })
+  return el
+}
+
+const a2ui = createA2ui({ components: [defineA2uiComponent({ name: "Badge", component: Badge })] })
+```
+
+`ctx` mirrors `useA2uiNode(node)` from the React adapter: `values`, `attrs`, `dataAttrs`,
+`ariaAttrs`, `weightStyle`, `children()`, `child()`, `set()`, `valid`, `errors`, `results`,
+`accessibility`, `depth`, plus `watch()`, `cleanup()`, `renderChildren()`, `renderChild()`,
+`renderNode()`. A renderer must return a **stable** element; for invalid media / icons hide the
+element and set `data-a2ui-invalid-media` / `data-a2ui-invalid-icon` rather than returning another
+node.
+
+## Bidirectional RPC
+
+A function the renderer does not implement runs on the agent. Declare it in the catalog (signature
+only) or strict validation rejects the whole `updateComponents`:
+
+```ts
+const catalog = createUiSdkCatalog({
+  agentFunctions: [{
+    name: "lookupCustomer",
+    schema: { type: "object", properties: { id: { oneOf: [{ type: "string" }, { type: "object", properties: { "@path": { type: "string" } }, required: ["@path"] }] } }, required: ["id"] },
+    returnType: "object",
+  }],
+})
+const a2ui = createA2ui({ catalogs: [catalog], onOutbound: (m) => socket.send(JSON.stringify(toWireMessage(m))) })
+```
+
+`onOutbound` carries four kinds, each mapping to one 1.0 envelope:
+
+| `type` | When | Envelope |
+| --- | --- | --- |
+| `action` | a control dispatched an event action | `{ version: "1.0", action }` |
+| `callAgentFunction` | a locally unimplemented function was called | `{ version: "1.0", callAgentFunction }` |
+| `rendererFunctionResponse` | the renderer ran a `callRendererFunction` request | `{ version: "1.0", rendererFunctionResponse }` |
+| `error` | a protocol error to report to the agent | `{ version: "1.0", error }` |
+
+Answer a call with `a2ui.process({ version: "1.0", agentFunctionResponse: { functionCallId, value } })`;
+the pending button leaves its pending state then. An A2UI action carries no business return value —
+the agent writes results back with `updateDataModel`.
+
+Reverse direction: `callRendererFunction` runs a local function, which must declare
+`allowedCallers: "rendererOrAgent"` (the 14 basic functions are `rendererOnly`). Use
+`a2ui.processAsync(messages, { userActivated })` to await it and to allow
+`requiresUserActivation` functions.
+
+Failures: without any outbound sink a remote call rejects at once (`NO_OUTBOUND`) instead of waiting;
+`agentCallTimeoutMs` defaults to 30000; timeouts, cancellations and transport errors all reach
+`onError`.
+
+## Component coverage
+
+Implemented (18): `Text` `Image` `Icon` `Video` `AudioPlayer` `Row` `Column` `List` `Card` `Tabs`
+`Modal` `Divider` `Button` `TextField` `CheckBox` `ChoicePicker` `Slider` `DateTimeInput`
+
+Every component the catalog declares is implemented; `src/index.test.ts` asserts the registry and the
+catalog list stay in step. A component that is not registered renders as a placeholder and does not
+break siblings.
+
+## Reactivity and teardown
+
+One node → one `NodeRuntime` → one `node.props` subscription. A change reruns only that node's
+update function; child lists reuse nodes by `instanceId` + type + state, so a change never rebuilds
+the whole surface. `deleteSurface` clears the DOM and internal state. `mount()`'s unmount function
+and `createSurface(id).destroy()` stop the effects and remove listeners — removing the element from
+the document alone does not.
+
+## Agent bridge
+
+`createAgent().snapshot()` is fed by ui-sdk **primitive instances**, not by scanning the DOM (the
+custom elements are the primitives here). Reachable: `Button`, `TextField`, `CheckBox`,
+`ChoicePicker`, `Slider`, `DateTimeInput`, `Tabs`, and an open `Modal` (as a `dialog`). Not
+reachable: `Text`, `Image`, `Icon`, `Video`, `AudioPlayer`, `Divider` and the layout containers
+`Row` / `Column` / `List` / `Card` — they offer no action.
+
+## Mapping notes an agent author must know
+
+| A2UI | Element | Note |
+| --- | --- | --- |
+| `Icon.name` | inline `<svg>` | 59 enum names; an unknown name is a schema error and rejects the whole `createSurface` |
+| `Icon.name = { svgPath }` | `<path fill>` | fill-style path data, 24x24 viewBox assumed |
+| `TextField.variant` | `ui-input` / `ui-textarea` / `ui-number-input` / `ui-password-input` | `value` is always a string, including `variant: "number"` |
+| `TextField.obscured` | `ui-password-input` | the inner `<input>` carries `data-agent-secret` |
+| `CheckBox.value` | `ui-checkbox` | `DynamicBoolean`, written back as a real boolean |
+| `ChoicePicker.value` | `ui-radio-group` / `ui-checkbox-group` | `DynamicStringList`; a single choice writes `["value"]`, not `"value"` |
+| `ChoicePicker.filterable` | local filter input | view state only; the data model is untouched |
+| `Slider.steps` | `ui-slider` | `step = (max - min) / (steps - 1)`; `steps < 2` means continuous |
+| `DateTimeInput` | `ui-date-input` / `ui-time-input` | one ISO 8601 string; date+time uses `granularity="minute"`; malformed `min` / `max` are dropped |
+| `Divider.axis` | `ui-separator` | `orientation` → `role` / `aria-orientation`; `vertical` needs a sized parent |
+| `Tabs.tabs[]` | `ui-tabs` + `ui-tabs-list/tab/panel` | `{ title, child }` pairs; no selected index in the protocol — the first tab is selected; selection stays view state |
+| `Modal.trigger` / `.content` | `ui-dialog` + `ui-dialog-content` | open state is view state; content portals to `document.body`; `@accessibility.label` names the dialog |
+
+## State rules
+
+1. Every editable value is read from the data model and written back with `set(path, value)`. No
+   local copies.
+2. Literal props have no setter: `set()` returns `false` and the control keeps its value.
+3. `@checks` is evaluated by web_core's binder, never translated to `required` / `pattern`;
+   results arrive as `isValid` / `validationErrors` / `validationResults` and reach
+   `<ui-field invalid>` + `<ui-field-error>`.
+4. `weight` maps to `flex-grow`; `data-a2ui-component` / `data-a2ui-state` stay on the component
+   root; `aria-*` lands on the real control.
+
+## Styling
+
+No CSS is injected and Tailwind is not required. Layout uses minimal inline flex. Everything else
+targets `[data-a2ui-component="..."]` / `[data-a2ui-surface]`, or `@ui-sdk/core/web.css` for a
+default look. `Divider` and `Slider` carry minimal inline geometry because their elements are
+headless to the point of being unusable without it; override them with equal-or-higher precedence.
+
+## Boundaries
+
+- Not included: UI generation / Express DSL (`@a2ui/agent`), transport (SSE / AG-UI / A2A), theme,
+  SSR, v0.9 / v0.9.1 compatibility, driver integration.
+- Protocol gaps still open: capability negotiation (`getRendererCapabilities` /
+  `getRendererDataModel`), inline catalogs. `callAgentFunction` / `rendererFunctionResponse` /
+  `error` are wired.
+- Media URLs: `http:` / `https:` / `data:image|video|audio` and relative paths only.
+- jsdom needs test-side patches (`attachInternals` form methods, `CSS.escape`, `CSS.supports`, Web
+  Animations); see `src/test-setup.ts`.
+- Known deferred view-state items: restoring a Tabs default page, reopening an already closed Modal.
+- `packages/a2ui-core/src/**` never imports a framework. Adapters only bridge signals to their own
+  reactivity.
