@@ -1,0 +1,2 @@
+# svelte-package 的中间目录（.ts → .js 的临时输出），每次 build 都会重建。
+.svelte-kit/

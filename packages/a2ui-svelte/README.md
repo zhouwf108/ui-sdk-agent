@@ -1,0 +1,412 @@
+# @ui-sdk-a2ui/svelte
+
+> 社区包，非 `@ui-sdk`（vercel-labs/ui）官方发布。
+
+**简体中文** · [English](./README.en.md)
+
+把 agent 生成的 **A2UI 1.0** 声明式 JSON 渲染成 [`@ui-sdk/svelte`](https://ui-sdk.dev) 的部件。
+姊妹包：[`@ui-sdk-a2ui/react`](https://github.com/zhouwf108/ui-sdk-agent/tree/main/packages/a2ui-react#readme)、
+[`@ui-sdk-a2ui/vue`](https://github.com/zhouwf108/ui-sdk-agent/tree/main/packages/a2ui-vue#readme)（同一个协议层）。
+
+只做渲染：生成交给 `@a2ui/agent`，组件交给 `@ui-sdk/svelte`，传输交给宿主。
+
+这样做的直接收益是：**可交互的控件都落在 ui-sdk 部件上，会出现在 `createAgent().snapshot()` 里，
+agent 可以直接 `act` 它们**；同一个界面，既能被 agent 生成，也能被 agent 操作。
+
+边界要说清楚：ui-sdk 的 agent bridge 是按**原语实例**注册的，不是扫描 DOM。
+所以只有落在 ui-sdk 部件上的组件进快照：
+
+| 进 `snapshot()` | 不进 `snapshot()` |
+| --- | --- |
+| `Button`（`button`）、`TextField`（`input` / `textarea` / `number-input` / `password-input`）、`CheckBox`、`ChoicePicker`、`Slider`、`DateTimeInput`、`Tabs`、打开的 `Modal`（`dialog`） | `Text` `Image` `Icon` `Video` `AudioPlayer` `Divider`，以及 `Row` `Column` `List` `Card` 这些布局容器 |
+
+纯展示组件没有可操作的动作，缺的只是"agent 只读快照时读不到这段文字"；
+浏览器无障碍树里它们照样在，而且嵌在部件里的文字会作为 `label` / `text` 出现
+（按钮里的 `Text` 就是按钮名，弹窗里的 `Text` 就是 dialog 的 `text`）。
+
+## 安装
+
+```bash
+pnpm add @ui-sdk-a2ui/svelte @ui-sdk/svelte @ui-sdk/core svelte
+```
+
+`@ui-sdk/svelte` / `@ui-sdk/core` / `svelte` 是 peer 依赖，需要宿主自己装（Svelte ≥ 5.33）。
+
+给 LLM / agent 的紧凑集成指南（API 表、RPC 规则、边界）是随包发布的
+[`docs/llms.txt`](./docs/llms.txt)。
+
+## 用法
+
+```svelte
+<script lang="ts">
+  import { A2uiProvider, A2uiSurface, createA2ui, toWireMessage } from "@ui-sdk-a2ui/svelte"
+
+  // createA2ui 不碰 DOM：可以在模块顶层（甚至服务端模块里）创建。
+  const a2ui = createA2ui({
+    // 用户点了带 action 的控件，或本地函数把动作派发回 agent
+    onAction: (action) => sendToAgent(action),
+    onError: (issue) => console.warn(issue.code, issue.message),
+    // 渲染器要发给 agent 的协议消息（action / callAgentFunction / rendererFunctionResponse / error）
+    onOutbound: (message) => socket.send(JSON.stringify(toWireMessage(message))),
+  })
+
+  // 传输层拿到什么就投什么：一条、一批、SSE 分行解析后的对象都行
+  socket.onmessage = (event) => a2ui.process(JSON.parse(event.data))
+</script>
+
+<A2uiProvider store={a2ui.store} registry={a2ui.registry}>
+  <A2uiSurface surfaceId="main" />
+</A2uiProvider>
+```
+
+Svelte 没有 `app.use`：`<A2uiProvider>` 就是渲染器的注入点（内部是
+`createContext()` + `setContext`），`A2uiSurface` 可以放到任意深度（路由、弹层、微前端子树都行）。
+一个页面可以有多个 surface；`deleteSurface` 之后 DOM 与内部状态一起清空。
+
+surface 还没拿到根节点时可以给一段占位内容：
+
+```svelte
+<A2uiSurface surfaceId="main">
+  {#snippet placeholder()}
+    <p>等待 agent 的 createSurface…</p>
+  {/snippet}
+</A2uiSurface>
+```
+
+不在 Svelte 组件树里时，`a2ui.mount("main", el)` 会用 `svelte.mount()` 挂一个独立 surface 并返回卸载函数
+（浏览器环境；见下面的 SSR 说明）。
+
+### SSR
+
+上下文注入不依赖 DOM，首帧读写也是同步的，SvelteKit 里按下面的顺序接：
+
+```ts
+// +layout.server.ts —— 在服务端把 surface 投进同一个 store
+import { a2ui } from "$lib/a2ui" // 模块顶层 createA2ui() 的那份
+a2ui.process(messages)
+```
+
+```svelte
+<!-- +layout.svelte -->
+<A2uiProvider store={a2ui.store} registry={a2ui.registry}>
+  {@render children?.()}
+</A2uiProvider>
+```
+
+- `useA2uiNode` / `useSurfaceRoot` 的首帧值用 `$state` 惰性初始化**同步**读，
+  所以 `svelte/server` 渲染出的 HTML 直接带内容，不会先出一层空壳。
+- `$effect` 只在浏览器跑；服务端不需要副作用，也不会有 `subscribeSurface` 的清理问题。
+- `a2ui.mount()` 依赖 `document` 与真实的 `mount()`，只在 `onMount` 或纯浏览器入口里调用。
+
+> 说明：上述写法按 Svelte 5 的 runes / context 语义设计，仓库内的 demo 是纯客户端 SPA，
+> 未做 SvelteKit SSR 的端到端实测。
+
+## API
+
+| 导出 | 作用 |
+| --- | --- |
+| `createA2ui(options)` | `{ store, registry, process, processAsync, mount }` |
+| `A2uiProvider` | 注入 `store` / `registry`（props：`store`、`registry`、`renderText`、`children`） |
+| `A2uiSurface` | 按 `surfaceId` 渲染一个 surface；props：`onAction`、`placeholder` |
+| `ComponentHost` | 递归分发节点；未注册类型按 `unknown-type` 占位 |
+| `A2uiSurfaceStore` | 消息处理 + 每个 surface 的节点解析 + 订阅式变更 |
+| `defineA2uiComponent({ name, component })` | 声明自定义 catalog 组件 |
+| `useA2uiNode(node \| () => node)` | 组件内视图：`values`、`attrs`、`dataAttrs`、`ariaAttrs`、`weightStyle`、`child`、`children`、`set`、`valid`、`errors` |
+| `useSurfaceRoot(id \| () => id)` | 订阅某块 surface 的根节点（`{ root }`） |
+| `getA2uiContext()` / `provideA2ui()` / `getA2uiDepth()` / `provideA2uiDepth()` | 宿主与自定义组件用的上下文原语 |
+| `uiSdkCatalog` / `uiSdkCatalogJson()` / `UI_SDK_CATALOG_ID` | 给渲染器、也给 agent 侧的 catalog |
+| `createUiSdkCatalog({ functions, agentFunctions })` | 派生带额外函数的 catalog |
+| `toWireMessage(message)` | 把 `onOutbound` 的对象转成 1.0 信封 |
+| `ICON_NAMES` / `ICON_PATHS` / `iconPathOf` / `isIconName` | 59 个图标名 → `svgPath` |
+| `isSafeMediaUrl` / `safeMediaUrl` | 媒体 scheme 白名单 |
+
+`store.readData(surfaceId, path)` 读 dataModel；`store.subscribeSurface(id, fn)`、
+`store.subscribeErrors(fn)`、`store.subscribeOutbound(fn)`、`store.cancelSurfaceCalls(id)`
+供非 Svelte 宿主使用。
+
+`renderText` 是上下文里预留的宿主钩子（与 Vue 版同形），当前 `Text` 仍输出纯文本；
+接 Markdown 之类的能力要等它真正接入渲染，再在 README 里改口径。
+
+### 与 React 版 API 的对应
+
+| React | Svelte |
+| --- | --- |
+| `<a2ui.Provider>` | `<A2uiProvider store={a2ui.store} registry={a2ui.registry}>` |
+| `<A2uiSurface surfaceId onAction placeholder>` | 同名组件；`placeholder` 是 snippet |
+| `useA2uiNode(node)` | `useA2uiNode(() => node)`（传 getter 才能在 prop 变化时重新订阅） |
+| `useSurfaceRoot("main")` | `useSurfaceRoot(() => surfaceId)` |
+| `a2ui.mount(id, el)`（`createRoot`） | `a2ui.mount(id, el)`（`svelte.mount`） |
+| `useState` + `effect` | `$state` + `$effect` |
+| `renderText` 返回 `ReactNode` | 无对应项：`renderText` 与 Vue 版一样只是已预留的上下文字段，当前 `Text` 仍输出纯文本 |
+
+## 双向 RPC
+
+A2UI 1.0 的函数有两个执行侧。渲染器本地实现的照旧在本地跑；**本地没有实现的函数，调用会发给 agent**。
+这条路要打通，宿主补两件事：一个出站通道，和一份带签名的 catalog。
+
+### 1. 声明「由 agent 执行」的函数
+
+```ts
+import { createUiSdkCatalog } from "@ui-sdk-a2ui/svelte"
+
+const catalog = createUiSdkCatalog({
+  agentFunctions: [
+    {
+      name: "lookupCustomer",
+      schema: {
+        type: "object",
+        properties: {
+          id: {
+            oneOf: [
+              { type: "string" },
+              // 允许 {"@path": "/customerId"}：只写 string 的话绑定会在静态校验就被拒
+              { type: "object", properties: { "@path": { type: "string" } }, required: ["@path"] },
+            ],
+          },
+        },
+        required: ["id"],
+      },
+      returnType: "object",
+    },
+  ],
+})
+
+const a2ui = createA2ui({ catalogs: [catalog], onOutbound: ... })
+```
+
+strict 校验认的是**签名**：不声明这个函数，引用它的 `action.functionCall` 会让整条
+`updateComponents` 被拒绝（`Unrecognized function`）。声明之后渲染器把它当"远程函数"。
+
+### 2. 出站四类消息
+
+`onOutbound` 收到的是归一后的对象（`A2uiOutboundMessage`），`toWireMessage()` 转成 1.0 信封：
+
+| `type` | 什么时候发 | wire 信封 |
+| --- | --- | --- |
+| `action` | 控件派发了 event action | `{ version: "1.0", action }` |
+| `callAgentFunction` | 本地没实现的函数被调用 | `{ version: "1.0", callAgentFunction: { surfaceId, functionCallId, callFunction } }` |
+| `rendererFunctionResponse` | agent 用 `callRendererFunction` 让渲染器跑本地函数后的回执 | `{ version: "1.0", rendererFunctionResponse }` |
+| `error` | 校验失败、未知组件等要回报给 agent 的协议错误 | `{ version: "1.0", error }` |
+
+同一个 action 也会进 `onAction`（语义钩子），`onOutbound` 那份是协议原样信封 ——
+发送时选一个通道即可，别两头都发。
+
+### 3. 把回执投回来
+
+```ts
+socket.onmessage = (event) => {
+  const message = JSON.parse(event.data)
+  a2ui.process(message) // agentFunctionResponse 也走 process()
+}
+```
+
+agent 回 `{ version: "1.0", agentFunctionResponse: { functionCallId, value } }` 结掉挂起的调用：
+按钮在等待期间是 pending，回执到了才结束。注意 A2UI 的 action **不返回业务值**，
+结果要由 agent 用 `updateDataModel` 写进界面（这也是协议推荐的形态）。
+
+### 4. 反向：agent 让渲染器执行
+
+`callRendererFunction` 用的是渲染器本地函数，函数必须声明 `allowedCallers: "rendererOrAgent"`
+（basic catalog 的 14 个函数默认是 `rendererOnly`，只有渲染器自己能调）。回执照样从
+`onOutbound` 出去；要等它执行完用 `processAsync()`：
+
+```ts
+await a2ui.processAsync([{ version: "1.0", callRendererFunction: { ... } }])
+// 需要在用户手势里才允许执行（requiresUserActivation）时：
+await a2ui.processAsync(messages, { userActivated: true })
+```
+
+同步 `process()` 也能处理 `callRendererFunction`（后台执行），只是不等它结束。
+
+### 5. 失败怎么暴露
+
+- 没有传 `onOutbound` 也没订阅时，远程函数调用**立刻失败**并回报
+  `NO_OUTBOUND`，不会让按钮空转 30 秒。
+- 超时由 `agentCallTimeoutMs` 控制（默认 30000）。
+- 所有 RPC 失败（超时、被取消、传输抛错）都进 `onError`，`deleteSurface` /
+  `a2ui.store.cancelSurfaceCalls(id)` 会取消在途调用。
+
+## 当前实现范围
+
+| 状态 | 组件 |
+| --- | --- |
+| ✅ 已实现（18） | `Text` `Image` `Icon` `Video` `AudioPlayer` `Row` `Column` `List` `Card` `Tabs` `Modal` `Divider` `Button` `TextField` `CheckBox` `ChoicePicker` `Slider` `DateTimeInput` |
+
+catalog 声明的 18 个组件全部有实现；`tests/index.test.ts` 里有一条 parity 断言，
+注册表与 catalog 组件名必须一一对应。自定义 catalog 的组件若尚未注册，
+渲染时按占位跳过，不会让兄弟节点一起失败；嵌套超过 `MAX_RENDER_DEPTH`（32）时同样只占位。
+
+协议侧当前覆盖：1.0 的消息渲染（`createSurface` / `updateComponents` / `updateDataModel` /
+`deleteSurface`）、`@path` / `@call` 求值、`@checks` / `@accessibility`，以及双向 RPC
+（`callAgentFunction` / `agentFunctionResponse` / `callRendererFunction` / `error` 回传）。
+**未接**的是能力协商（`getRendererCapabilities` / `getRendererDataModel`）、inline catalogs
+与 v0.9 / v0.9.1 历史协议。
+
+几处与官方 basic catalog 对齐时的具体取舍：
+
+| 组件 | 落到的 ui-sdk 部件 | 说明 |
+| --- | --- | --- |
+| `Icon` | 内联 `<svg>` | 协议里是 **59** 个枚举名；枚举 → `path` 表在 `@ui-sdk-a2ui/core` 里；`{ svgPath }` 直传走填充式渲染 |
+| `Video` / `AudioPlayer` | 原生 `<video>` / `<audio>` | `url`、`posterUrl` 都要过 scheme 白名单，非法值不生成属性 |
+| `Tabs` | `Tabs` + `TabsList/TabsTab/TabsPanel` | `tabs[] = { title, child }`；**选中项是本地视图状态**——协议没有 selected 字段，默认第一个，不写回 dataModel |
+| `Modal` | `Dialog` + `DialogBackdrop/DialogContent/DialogClose` | 打开状态同样是本地视图状态；点 `trigger` 子树任意位置即打开，`content` 渲染进弹窗，`@accessibility.label` 落到 `role="dialog"` 上 |
+| `TextField` | `Field` + `Input` / `Textarea` / `NumberInput` / `PasswordInput` | `variant` 决定部件；`obscured` 额外打 `data-agent-secret` |
+| `CheckBox` | `Field` + `Checkbox` + `CheckboxIndicator` | `value` 是 `DynamicBoolean`，写回布尔而不是字符串 |
+| `ChoicePicker` | `RadioGroup` + `Radio` / `CheckboxGroup` + `Checkbox` | `value` 是 `DynamicStringList`，单选也写回单元素数组；`filterable` 用本地过滤框，不进 dataModel |
+| `Slider` | `Slider` + `SliderControl/Track/Indicator/Thumb/Value` | **`steps` 是离散份数**，`step = (max - min) / (steps - 1)` |
+| `DateTimeInput` | `DateInput` / `TimeInput` | 三种形态共用一个 ISO 8601 值；`enableDate && enableTime` 用 `DateInput granularity="minute"`，没有走日历弹层 |
+
+`@checks` 一律不翻译成 `required` / `pattern`：web_core 的 binder 在 JS 里求值，
+结果以 `isValid` / `validationErrors` 注入，`A2ui*` 表单组件再把它接到 `Field` 的
+`invalid` 与 `FieldError` 上。图标名写错这类 **schema 级** 错误过不了校验，
+整条 `createSurface` 会被拒绝，这是协议行为，不是渲染兜底能救的。
+
+## 状态同步的三条纪律
+
+1. **所有可编辑值从 dataModel 读**，经 `set(path, value)` 写回。组件不留本地副本，
+   于是 agent 的 `updateDataModel` 会直接反映到界面。
+2. **字面量属性拿不到 setter**。`useA2uiNode(node).set()` 返回 `false`，
+   不会"看起来可写、实际静默丢弃"。
+3. **`@checks` 不翻译成 `required` / `pattern`**，统一由 web_core 的 binder 在 JS 里求值。
+
+## catalog：给渲染器，也给 agent
+
+`catalogId` 沿用 A2UI 官方 basic catalog 的 id，agent 侧按官方 schema 生成的 JSON 可以直接投递。
+
+```ts
+import { uiSdkCatalog, uiSdkCatalogJson, UI_SDK_CATALOG_ID } from "@ui-sdk-a2ui/svelte"
+
+uiSdkCatalogJson() // 可直接写盘 / 放进 prompt 的 catalog 文档
+UI_SDK_CATALOG_ID  // "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"
+```
+
+catalog 的 schema、id 与落盘文档都由 core 维护（三个适配器共用同一份）；
+`@ui-sdk-a2ui/svelte/catalog` 是转发到 core 的兼容入口。
+
+## 自定义组件
+
+```svelte
+<!-- A2uiSelect.svelte -->
+<script lang="ts">
+  import { Select } from "@ui-sdk/svelte/select"
+  import type { A2uiNodeProps } from "@ui-sdk-a2ui/svelte"
+  import { useA2uiNode } from "@ui-sdk-a2ui/svelte"
+
+  let { node }: A2uiNodeProps = $props()
+  const view = useA2uiNode(() => node)
+</script>
+
+<Select
+  {...view.attrs}
+  value={String(view.values.value ?? "")}
+  onValueChange={(next) => view.set("value", next)}
+/>
+```
+
+```ts
+import { createA2ui, defineA2uiComponent } from "@ui-sdk-a2ui/svelte"
+import A2uiSelect from "./A2uiSelect.svelte"
+
+const a2ui = createA2ui({
+  components: [defineA2uiComponent({ name: "Select", component: A2uiSelect })],
+})
+```
+
+组件实现收到一个 `node` prop，用 `useA2uiNode` 取到：
+
+- `values` 是已解包的属性（绑定已求值）
+- `attrs` 是 `aria-*` 与 `data-a2ui-component` 等可直接透传的属性
+- `dataAttrs` / `ariaAttrs` 是它的两个子集：表单组件的 `data-a2ui-*` 留在外层容器上做测试与选样式，
+  `aria-*` 要挂到真正的控件上，否则可访问名落在一个没有 role 的 `div` 上会失效
+- `weightStyle` 是 `weight` 映射出的 `{ flexGrow }`（用 `styleOf()` 转字符串）
+- `set("value", next)` 写回 dataModel，返回 `false` 表示该属性是字面量
+
+注意：自定义组件还需要在 catalog 里声明，否则 `createSurface` 会因组件名不在白名单而被拒绝。
+
+## 样式
+
+本包**不注入任何 CSS**，也不绑定 Tailwind。布局用最小内联 flex 样式保证结构正确，
+其余视觉由宿主针对 `[data-a2ui-component="..."]` / `data-a2ui-surface` 自己写。
+A2UI 1.0 已移除 `theme`，这本来就是渲染方的职责。
+
+两条例外，都是「不这样写就完全不可用」的最小几何，不含任何设计 token：
+
+- `Divider`：`Separator` 官方就是 unstyled，不给线就什么都看不见
+- `Slider`：headless 的 track 没有高度时整条滑轨是 0 像素，指针无处可落
+
+这两处用内联样式，因此接入 `@ui-sdk/core/web.css` 的宿主如果想完全接管，
+需要在自己的 CSS 里用同等或更高优先级覆盖（含 `!important`）；其余组件不含内联视觉。
+
+只有一处与颜色有关，也是唯一的内联视觉：`Button` 把标签包在
+`<span data-a2ui-part="label" style="display: contents; color: inherit">` 里，
+按钮的前景色由部件决定，标签必须跟着走。`display: contents` 保证这层包装不参与布局。
+
+## 构建产物
+
+`pnpm build` 用 [`@sveltejs/package`](https://svelte.dev/docs/cli/svelte-package) 的
+`svelte-package` 把 `src/` 输出到 `dist/`：
+
+```
+dist/
+  index.js  index.d.ts          # 公共入口（ESM）
+  catalog.js  catalog.d.ts      # @ui-sdk-a2ui/svelte/catalog
+  *.js  *.d.ts                  # context / install / reactive / inputs / layout / tabs
+  *.svelte  *.svelte.d.ts       # 组件源码原样转发，由宿主的 Svelte 插件编译
+  components/*.svelte ...
+```
+
+要点：
+
+- **依赖全部 external**：`@ui-sdk/core`、`@ui-sdk/svelte`、`svelte` 不会被写进产物，
+  宿主里始终只有一份实例、一套 CSS 变量。`@ui-sdk-a2ui/core` 作为正常 dependency 由宿主的包管理器解析。
+- `package.json` 的 `main` / `types` / `svelte` / `exports` 都指向 `dist`；源码不随包发布。
+- 产物里含 `.svelte` 文件，所以宿主必须能编译 Svelte 组件（Vite + `@sveltejs/vite-plugin-svelte`
+  或 SvelteKit）。纯 `tsc` / `esbuild` 的构建链不适用于本包。
+- `prepack: pnpm build`：`pnpm pack` 拿到的永远是当前产物。
+
+## 安全边界
+
+- 媒体 URL 走 scheme 白名单：`http:` / `https:` / `data:image|video|audio` 与相对路径，
+  其余（含 `javascript:`、`data:text/html`）不渲染。
+- 组件名必须在 catalog 与注册表里都声明；catalog 白名单外的 payload 直接回 `error`。
+- `@accessibility.label` 同时满足 A2UI 可访问性与 agent bridge 的"每个控件必须有名字"。
+
+## 与 React / Vue 版的关系
+
+三个包共用 `@ui-sdk-a2ui/core`：协议处理、catalog、18 个组件在协议上的语义都在 core 里，
+适配器只负责「signals → 框架响应式」和「部件调用方式」。
+值转换（`inputs.ts`）、flex 布局（`layout.ts`）和 Tabs 展开（`tabs.ts`）目前在三个适配器里
+各有一份同源副本，下个功能版本再统一提到 core。
+
+| | Vue | React | Svelte |
+| --- | --- | --- | --- |
+| 注入 | `app.use(a2ui)` | `<a2ui.Provider>` | `<A2uiProvider>` |
+| surface | `<A2uiSurface surface-id>` | `<A2uiSurface surfaceId>` | `<A2uiSurface surfaceId>` |
+| 组件内视图 | `useA2uiNode(() => props.node)` | `useA2uiNode(node)` | `useA2uiNode(() => node)` |
+| 挂载 | `a2ui.mount(id, el)` | `a2ui.mount(id, el)`（`createRoot`） | `a2ui.mount(id, el)`（`svelte.mount`） |
+| 节点属性变更 | `shallowRef` + `effect` | `useState` + `effect` | `$state` + `$effect` |
+
+## 已知缺口
+
+- `Tabs` 没有"默认选中第几页"：协议里没有 selected 字段，始终落在第一页；需要的话由 agent
+  把默认页放在第一位，或宿主自己包一层。
+- `Modal` 的打开/关闭是本地视图状态，协议没有 `open` 字段；agent 只能通过 trigger 打开，
+  无法从消息侧关闭一个已经打开的弹窗。
+- 能力协商（`getRendererCapabilities` / `getRendererDataModel`）、inline catalogs、
+  v0.9 / v0.9.1 未接。
+- 媒体兜底（`Image` / `Video` 的加载中与失败态）没有钩子，沿用原生元素行为。
+
+## 开发
+
+```bash
+pnpm --filter @ui-sdk-a2ui/svelte test
+pnpm --filter @ui-sdk-a2ui/svelte typecheck
+pnpm --filter @ui-sdk-a2ui/svelte build       # dist: ESM + .d.ts + .svelte
+```
+
+仓库里的 `apps/a2ui-svelte-demo` 是完整 playground（四块 surface、表单回写、双向 RPC、
+agent bridge、出站消息与错误面板），`pnpm dev:a2ui-svelte-demo` 直接起；它的消费者测试
+和本包单测跑的是不同入口（前者用 `dist` 公开入口，后者用 `src`）。
+
+测试跑的是源码（vitest 用 alias 把 core 指回 `src`）；demo 的 `pre*` 钩子只构建本包
+（`pnpm --filter @ui-sdk-a2ui/svelte build`），不触发仓库级的 `build:a2ui`。
