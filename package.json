@@ -27,7 +27,7 @@
     "dev:a2ui-web-demo": "pnpm --filter @ui-sdk-example/a2ui-web-demo dev",
     "build:a2ui-web-demo": "pnpm --filter @ui-sdk-example/a2ui-web-demo build",
     "test:a2ui-web-demo": "pnpm --filter @ui-sdk-example/a2ui-web-demo test",
-    "typecheck": "pnpm build:a2ui && pnpm -r --if-present typecheck",
+    "typecheck": "pnpm build:a2ui && pnpm -r --workspace-concurrency=1 --if-present typecheck",
     "build:driver": "pnpm -C packages/agent-driver build",
     "serve": "pnpm build:driver && node scripts/server.mjs",
     "serve:mcp": "pnpm build:driver && node scripts/server.mjs --mcp",
