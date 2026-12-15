@@ -1,0 +1,35 @@
+{
+  "name": "@ui-sdk-example/a2ui-solid-demo",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "本地开发与渲染验证：用 @ui-sdk-a2ui/solid 渲染 A2UI 1.0 的 JSON。",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "preview": "vite preview",
+    "predev": "pnpm --filter @ui-sdk-a2ui/solid build",
+    "prebuild": "pnpm --filter @ui-sdk-a2ui/solid build",
+    "pretest": "pnpm --filter @ui-sdk-a2ui/solid build"
+  },
+  "dependencies": {
+    "@solidjs/web": "^2.0.5",
+    "@ui-sdk-a2ui/core": "workspace:*",
+    "@ui-sdk-a2ui/solid": "workspace:*",
+    "@ui-sdk/core": "0.1.0-beta.24",
+    "@ui-sdk/solid": "0.1.0-beta.24",
+    "solid-js": "^2.0.5"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.28.0",
+    "@solidjs/babel-plugin": "^2.0.0",
+    "@solidjs/vite-plugin": "^3.0.1",
+    "@types/node": "^26.6.6",
+    "jsdom": "^28.1.0",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}
