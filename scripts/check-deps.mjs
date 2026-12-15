@@ -13,7 +13,7 @@
  *   2. `workspace:` 必须指向真实存在的 workspace 包（抓拼写错误）
  *   3. 根 package.json 的 `pnpm.overrides` 不允许用 `link:` 指向 workspace 包
  *      —— 它会静默盖掉声明的版本，让「验证真实版本」变成验证本地源码
- *   4. A2UI 的三个包和两个 demo 引用上游 `@ui-sdk/*` 时必须同一个版本
+ *   4. 所有 A2UI 包与 demo 引用上游 `@ui-sdk/*` 时必须同一个版本
  *      —— 版本错开会让 pnpm 装进两份物理副本：一份给适配器的 dist，一份给 demo，
  *      页面里于是出现两套 primitives、两套 CSS 变量（聚焦描边颜色、number-input 细节都会不一致），
  *      agent 注册表也分裂成两份，`createAgent()` 读不到 A2UI 渲染出来的部件。
@@ -99,7 +99,7 @@ for (const [name, range] of Object.entries(rootManifest.manifest.pnpm?.overrides
 /**
  * 上游 `@ui-sdk/*` 的版本必须一致。
  *
- * 只检查 A2UI 这一组（两个适配器 + 两个 demo）：它们必须跑在同一份上游副本上，
+ * 只检查 A2UI 这一组（全部 `packages/a2ui-*` 与 `apps/a2ui-*-demo`）：它们必须跑在同一份上游副本上，
  * 否则适配器的 dist 和 demo 各自 import 到不同的物理目录，页面上就是两套样式、
  * 两个 agent 注册表。driver / web 与 A2UI 无关，允许各自钉版本。
  */

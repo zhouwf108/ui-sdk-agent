@@ -1,13 +1,13 @@
-# 发布流程：`@ui-sdk-a2ui/core` / `vue` / `react`
+# 发布流程：`@ui-sdk-a2ui` 全家族（core + vue / react / svelte / solid / angular / web）
 
-三个包**同号发布**（lockstep），顺序固定为 core → 各框架适配器（vue / react 之间顺序无关）。
+七个包**同号发布**（lockstep），顺序固定为 core → 各框架适配器（适配器之间顺序无关）。
 
 - `develop`：开发分支，工程内依赖一律 `workspace:*`
 - `main`：已发布状态，tag 打在这里
 - 版本号只在**发布提交**里 bump；依赖写法任何分支都不改
 
-> 新增适配器时只改本文件的包清单：`check:publish` / `check:consumer` 的 `packages` 数组已经覆盖
-> core + vue + react，Svelte 包落地后记得同步进这两个脚本。
+> 新增适配器时只改本文件的包清单：`check:publish` / `check:consumer` 的 `packages` 数组、根 `package.json`
+> 的 demo 入口，以及下面的命令列表。
 
 ---
 
@@ -29,9 +29,9 @@ git status --short                    # 必须为空
 git rev-parse --abbrev-ref HEAD       # develop
 pnpm install --frozen-lockfile
 npm whoami --registry https://registry.npmjs.org/    # 期望 zhouwf
-npm view @ui-sdk-a2ui/core versions --json
-npm view @ui-sdk-a2ui/vue versions --json
-npm view @ui-sdk-a2ui/react versions --json
+foreach ($n in @("core","vue","react","svelte","solid","angular","web")) {
+  npm view "@ui-sdk-a2ui/$n" versions --json
+}
 ```
 
 最后三条用来确认目标版本号没被占用。版本一旦发布就不可覆盖，被占用只能 bump 到下一个号。
@@ -39,14 +39,14 @@ npm view @ui-sdk-a2ui/react versions --json
 ## 2. 版本一致 + 门禁
 
 ```powershell
-node -e "const names=['core','vue','react'].map(n=>['@ui-sdk-a2ui/'+n,require('./packages/a2ui-'+n+'/package.json').version]); const bad=names.filter(([,v])=>v!==names[0][1]); if(bad.length) throw new Error('版本不一致: '+JSON.stringify(names)); console.log('version:', names[0][1])"
+node -e "const names=['core','vue','react','svelte','solid','angular','web'].map(n=>['@ui-sdk-a2ui/'+n,require('./packages/a2ui-'+n+'/package.json').version]); const bad=names.filter(([,v])=>v!==names[0][1]); if(bad.length) throw new Error('版本不一致: '+JSON.stringify(names)); console.log('version:', names[0][1])"
 
 pnpm typecheck
-pnpm --filter @ui-sdk-a2ui/core test
-pnpm --filter @ui-sdk-a2ui/vue test
-pnpm --filter @ui-sdk-a2ui/react test
-pnpm test:a2ui-demo
-pnpm test:a2ui-react-demo
+pnpm -r --filter "./packages/a2ui-*" test
+# demo 测试逐个跑（并行时各自会触发包构建，容易撞车）
+foreach ($d in @("a2ui-vue-demo","a2ui-react-demo","a2ui-svelte-demo","a2ui-solid-demo","a2ui-angular-demo","a2ui-web-demo")) {
+  pnpm --filter "@ui-sdk-example/$d" test
+}
 pnpm check
 ```
 
@@ -54,9 +54,9 @@ pnpm check
 
 | 命令 | 检查内容 |
 | --- | --- |
-| `check:deps` | 工程内依赖必须全是 `workspace:`；`overrides` 不允许 `link:` 自家包；两个适配器与两个 demo 引用的上游 `@ui-sdk/*` 必须是同一个版本（否则页面里会装进两份 primitives 和两份 CSS） |
-| `check:publish` | 真实打包后的清单：`main`/`types`/`exports` 指向 `dist`、依赖里没有 `workspace:`、每个适配器对 core 的依赖 == core 实际版本、有 `dist` 无 `src/`、`dist` 里没有入口到不了的产物（陈旧 chunk / 孤儿 `.js.map`） |
-| `check:consumer` | 仓库外干净项目装三个 tarball：Vue 与 React 各自 SSR 渲染同一条 surface + `vue-tsc` / `tsc --noEmit` |
+| `check:deps` | 工程内依赖必须全是 `workspace:`；`overrides` 不允许 `link:` 自家包；所有适配器与 demo 引用的上游 `@ui-sdk/*` 必须是同一个版本（否则页面里会装进两份 primitives 和两份 CSS） |
+| `check:publish` | 真实打包后的清单：`main`/`types`/`exports` 指向 `dist`、依赖里没有 `workspace:`、每个适配器对 core 的依赖 == core 实际版本、有 `dist` 无 `src/`、`dist` 里没有入口到不了的产物（含 `.svelte` 引用边） |
+| `check:consumer` | 仓库外干净项目装七个 tarball：Vue / React SSR 渲染同一条 surface；Vue / React / Solid / Angular / Web Components 的 `.d.ts` 过类型检查。Svelte / Solid / Angular / Web 的 dist 是客户端产物（Svelte 转发 `.svelte`、Solid 走 `@solidjs/web` 的 client 条件、Angular 上游是 partial 声明需要 Linker、Web 入口注册自定义元素并触碰 DOM），运行时验证放在各自 demo 的消费者测试里 |
 
 任一失败就停，不要带着红灯发版。
 
@@ -73,7 +73,10 @@ git rev-list --count develop..main                                # 0 表示 mai
 git switch main
 git merge --ff-only develop
 # 只给这一轮真正要发的包打 tag：已发布过的包 tag 已存在，不要重复打、也不要移动
-git tag -a "@ui-sdk-a2ui/react@0.1.0-beta.1" -m "@ui-sdk-a2ui/react 0.1.0-beta.1"
+# 例：本轮新增 svelte / solid / angular / web
+foreach ($n in @("svelte","solid","angular","web")) {
+  git tag -a "@ui-sdk-a2ui/$n@0.1.0-beta.1" -m "@ui-sdk-a2ui/$n 0.1.0-beta.1"
+}
 git push origin main --tags
 ```
 
@@ -85,7 +88,7 @@ tag 一律用 annotated（`-a -m "<包名> <版本>"`），与已有 tag 保持�
 tag 命名沿用仓库约定 `<包名>@<版本>`（与 `@ui-sdk-agent/driver@0.1.0-beta.1` 一致）。
 先 tag 再发布：发布失败时 tag 仍指向"本来要发的那个提交"。
 
-## 4. 发布（core → vue / react）
+## 4. 发布（core → 各适配器）
 
 ```powershell
 Push-Location packages/a2ui-core
@@ -97,18 +100,15 @@ npm view @ui-sdk-a2ui/core@0.1.0-beta.1 version
 core 的 `latest` 可见之后再发适配器（它们的依赖要求 core 已可解析）：
 
 ```powershell
-Push-Location packages/a2ui-vue
-pnpm publish --tag latest
-Pop-Location
-npm view @ui-sdk-a2ui/vue@0.1.0-beta.1 dependencies
+foreach ($n in @("vue","react","svelte","solid","angular","web")) {
+  Push-Location "packages/a2ui-$n"
+  pnpm publish --tag latest
+  Pop-Location
+  npm view "@ui-sdk-a2ui/$n@0.1.0-beta.1" dependencies
+}
 ```
 
-```powershell
-Push-Location packages/a2ui-react
-pnpm publish --tag latest
-Pop-Location
-npm view @ui-sdk-a2ui/react@0.1.0-beta.1 dependencies
-```
+逐个发也可以，失败时只重发失败的那个（见「失败处理」）。
 
 必须在**包目录里**执行。`pnpm -C packages/a2ui-core publish` 在 pnpm 10.28.2 上会失败，npm 报 `EUSAGE`。
 实测 pnpm 拼给 npm 的 argv 是：
@@ -120,7 +120,7 @@ npm publish --ignore-scripts <tarball>.tgz packages/a2ui-core publish --tag late
 目录路径和多出来的一遍 `publish` 都成了多余的位置参数，npm 把它们当用法错误直接退出（tarball 已经打好了，
 但一条都没发出去）。`Push-Location` 进去执行就没有这个问题。
 
-最后两条是**唯一的权威确认点**，必须各看到：
+每个适配器都要看到同一条依赖声明（`npm view ... dependencies` 的输出里 core 等于本轮版本）：
 
 ```json
 { "@ui-sdk-a2ui/core": "0.1.0-beta.1" }
@@ -154,13 +154,23 @@ Push-Location $dir
 npm init -y | Out-Null
 npm i @ui-sdk-a2ui/vue@0.1.0-beta.1 vue --no-audit --no-fund
 npm i @ui-sdk-a2ui/react@0.1.0-beta.1 react react-dom --no-audit --no-fund
-Get-Content node_modules\@ui-sdk-a2ui\vue\package.json | Select-String "@ui-sdk-a2ui/core"
-Get-Content node_modules\@ui-sdk-a2ui\react\package.json | Select-String "@ui-sdk-a2ui/core"
+npm i @ui-sdk-a2ui/svelte@0.1.0-beta.1 svelte --no-audit --no-fund
+npm i @ui-sdk-a2ui/solid@0.1.0-beta.1 solid-js @solidjs/web --no-audit --no-fund
+npm i @ui-sdk-a2ui/angular@0.1.0-beta.1 @angular/core @angular/common --no-audit --no-fund
+npm i @ui-sdk-a2ui/web@0.1.0-beta.1 --no-audit --no-fund
+foreach ($n in @("vue","react","svelte","solid","angular","web")) {
+  Get-Content "node_modules\@ui-sdk-a2ui\$n\package.json" | Select-String "@ui-sdk-a2ui/core"
+}
 Pop-Location
 ```
 
-期望：两个适配器的 `"@ui-sdk-a2ui/core"` 都是 `0.1.0-beta.1`，并且 `node_modules\@ui-sdk-a2ui\core`
+期望：六个适配器的 `"@ui-sdk-a2ui/core"` 都是 `0.1.0-beta.1`，并且 `node_modules\@ui-sdk-a2ui\core`
 只装了一份（说明传递依赖在 registry 上可解析、没有重复实例）。
+
+运行时再验一次：Vue / React 跑一段 SSR 渲染（`renderToString` 出 `data-a2ui-surface` 与 Text 内容）；
+Svelte / Solid / Angular 不必在 Node 里渲染 —— 它们分别依赖 vite 插件编译 `.svelte`、
+`@solidjs/web` 的 client 条件、Angular Linker，`pnpm check:consumer` 与各自 demo 的消费者测试已经覆盖。
+只要上面五条依赖声明正确、`node_modules\@ui-sdk-a2ui\<包>\dist\index.js` 存在，就说明 tarball 可用。
 
 ```powershell
 Remove-Item -LiteralPath $dir -Recurse -Force

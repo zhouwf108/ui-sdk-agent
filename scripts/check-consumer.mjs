@@ -26,6 +26,10 @@ const packages = [
   { dir: "packages/a2ui-core", name: "@ui-sdk-a2ui/core" },
   { dir: "packages/a2ui-vue", name: "@ui-sdk-a2ui/vue", coreDependency: true },
   { dir: "packages/a2ui-react", name: "@ui-sdk-a2ui/react", coreDependency: true },
+  { dir: "packages/a2ui-svelte", name: "@ui-sdk-a2ui/svelte", coreDependency: true },
+  { dir: "packages/a2ui-solid", name: "@ui-sdk-a2ui/solid", coreDependency: true },
+  { dir: "packages/a2ui-angular", name: "@ui-sdk-a2ui/angular", coreDependency: true },
+  { dir: "packages/a2ui-web", name: "@ui-sdk-a2ui/web", coreDependency: true },
 ]
 
 const problems = []
@@ -65,17 +69,39 @@ try {
   if (problems.length > 0) throw new Error("打包失败，后续步骤跳过")
 
   // 2. 干净项目：不继承 workspace，也没有任何 overrides
-  const hostManifest = JSON.parse(readFileSync(resolve(root, "packages/a2ui-vue/package.json"), "utf8"))
-  const pinned = (name) => hostManifest.devDependencies?.[name] ?? hostManifest.dependencies?.[name]
-  const reactHost = JSON.parse(readFileSync(resolve(root, "packages/a2ui-react/package.json"), "utf8"))
-  const reactPinned = (name) => reactHost.devDependencies?.[name] ?? reactHost.dependencies?.[name]
+  const manifestOf = (dir) => JSON.parse(readFileSync(resolve(root, dir, "package.json"), "utf8"))
+  const vueHost = manifestOf("packages/a2ui-vue")
+  const reactHost = manifestOf("packages/a2ui-react")
+  const svelteHost = manifestOf("packages/a2ui-svelte")
+  const solidHost = manifestOf("packages/a2ui-solid")
+  const angularHost = manifestOf("packages/a2ui-angular")
+  const webHost = manifestOf("packages/a2ui-web")
+  /** 适配器钉的上游版本：devDependencies 优先（peer 是区间，不适合拿来装）。 */
+  const pinner = (host) => (name) => host.devDependencies?.[name] ?? host.dependencies?.[name]
+  const pinned = pinner(vueHost)
+  const reactPinned = pinner(reactHost)
+  const sveltePinned = pinner(svelteHost)
+  const solidPinned = pinner(solidHost)
+  const angularPinned = pinner(angularHost)
+  const webPinned = pinner(webHost)
 
   const tarballPath = (name) => `file:../packs/${tarballs[name].file.split(/[\\/]/).pop()}`
 
-  // 上游版本取两个适配器里较高的那个。当前两者都跟随同一条 beta.24 线，取谁都一样；
+  // 上游版本取所有适配器里较高的那个。当前六个包都跟随同一条 beta.24 线，取谁都一样；
   // 一旦某个适配器先升到更高的小版本，这里仍然按较高的装，避免宿主拿到低于适配器要求的 core。
-  const newest = (a, b) => (!a ? b : !b ? a : a.localeCompare(b, "en", { numeric: true }) < 0 ? b : a)
-  const upstreamCore = newest(pinned("@ui-sdk/core"), reactPinned("@ui-sdk/core"))
+  const newest = (versions) =>
+    versions
+      .filter(Boolean)
+      .sort((a, b) => a.localeCompare(b, "en", { numeric: true }))
+      .pop()
+  const upstreamCore = newest([
+    pinned("@ui-sdk/core"),
+    reactPinned("@ui-sdk/core"),
+    sveltePinned("@ui-sdk/core"),
+    solidPinned("@ui-sdk/core"),
+    angularPinned("@ui-sdk/core"),
+    webPinned("@ui-sdk/core"),
+  ])
 
   writeFileSync(
     join(project, "package.json"),
@@ -88,12 +114,28 @@ try {
           "@ui-sdk-a2ui/core": tarballPath("@ui-sdk-a2ui/core"),
           "@ui-sdk-a2ui/vue": tarballPath("@ui-sdk-a2ui/vue"),
           "@ui-sdk-a2ui/react": tarballPath("@ui-sdk-a2ui/react"),
+          "@ui-sdk-a2ui/svelte": tarballPath("@ui-sdk-a2ui/svelte"),
+          "@ui-sdk-a2ui/solid": tarballPath("@ui-sdk-a2ui/solid"),
+          "@ui-sdk-a2ui/angular": tarballPath("@ui-sdk-a2ui/angular"),
+          "@ui-sdk-a2ui/web": tarballPath("@ui-sdk-a2ui/web"),
           "@ui-sdk/core": upstreamCore,
           "@ui-sdk/vue": pinned("@ui-sdk/vue"),
           "@ui-sdk/react": reactPinned("@ui-sdk/react"),
+          "@ui-sdk/svelte": sveltePinned("@ui-sdk/svelte"),
+          "@ui-sdk/solid": solidPinned("@ui-sdk/solid"),
+          "@ui-sdk/angular": angularPinned("@ui-sdk/angular"),
+          "@ui-sdk/web": webPinned("@ui-sdk/web"),
           vue: pinned("vue"),
           react: reactPinned("react"),
           "react-dom": reactPinned("react-dom"),
+          svelte: sveltePinned("svelte"),
+          "solid-js": solidPinned("solid-js"),
+          "@solidjs/web": solidPinned("@solidjs/web"),
+          "@angular/core": angularPinned("@angular/core"),
+          "@angular/common": angularPinned("@angular/common"),
+          "@angular/platform-browser": angularPinned("@angular/platform-browser"),
+          rxjs: angularPinned("rxjs"),
+          tslib: angularPinned("tslib"),
         },
         devDependencies: {
           typescript: pinned("typescript"),
@@ -113,6 +155,18 @@ try {
   verifyRuntimeReact()
   verifyTypesVue()
   verifyTypesReact()
+  verifyTypesSolid()
+  verifyTypesAngular()
+  verifyTypesWeb()
+  console.log(
+    "Svelte / Solid / Angular / Web Components 消费者验证说明：四者的 dist 都需要各自的构建链才能在运行时生效 ——\n" +
+      "  Svelte 转发 `.svelte` 源文件（由宿主的 vite-plugin-svelte 编译），\n" +
+      "  Solid 依赖 @solidjs/web 的 client 条件（Node 条件解析到 server 构建，客户端 API 不可用），\n" +
+      "  Angular 上游 @ui-sdk/angular 发布的是 partial 声明，需要 Angular Linker（CLI / Analog 构建会自动处理），\n" +
+      "  Web Components 入口会注册 <ui-*> 自定义元素并触碰 DOM 全局，只能在浏览器/jsdom 里跑。\n" +
+      "  workspace 场景由各自 demo 的消费者测试覆盖（真实编译并用 dist 渲染），\n" +
+      "  tarball 场景在 check:publish 里校验清单、入口与可达性。",
+  )
 } finally {
   rmSync(work, { recursive: true, force: true })
 }
@@ -352,6 +406,150 @@ export function probe(props: A2uiNodeProps) {
     console.log("React 类型检查通过：公开 .d.ts 对消费者可用。")
   } catch (error) {
     problems.push(`React 类型检查失败：${tail(error)}`)
+  }
+}
+
+function verifyTypesSolid() {
+  writeFileSync(
+    join(project, "consumer-solid.tsx"),
+    `import { A2uiSurface, createA2ui } from "@ui-sdk-a2ui/solid"
+import type { A2uiAction, A2uiMessage, CreateA2uiOptions } from "@ui-sdk-a2ui/solid"
+
+const options: CreateA2uiOptions = {
+  onAction: (action: A2uiAction) => void action.name,
+}
+const renderer = createA2ui(options)
+const messages: A2uiMessage[] = []
+renderer.process(messages)
+
+const tree = () => (
+  <renderer.Provider>
+    <A2uiSurface surfaceId="main" />
+  </renderer.Provider>
+)
+void tree
+`,
+  )
+
+  writeFileSync(
+    join(project, "tsconfig.solid.json"),
+    JSON.stringify(
+      {
+        compilerOptions: {
+          target: "ES2022",
+          module: "ESNext",
+          moduleResolution: "bundler",
+          lib: ["ES2022", "DOM"],
+          jsx: "preserve",
+          jsxImportSource: "@solidjs/web",
+          strict: true,
+          skipLibCheck: true,
+          noEmit: true,
+        },
+        include: ["consumer-solid.tsx"],
+      },
+      null,
+      2,
+    ),
+  )
+
+  try {
+    run("node", ["node_modules/typescript/bin/tsc", "--noEmit", "-p", "tsconfig.solid.json"], project)
+    console.log("Solid 类型检查通过：公开 .d.ts 对消费者可用。")
+  } catch (error) {
+    problems.push(`Solid 类型检查失败：${tail(error)}`)
+  }
+}
+
+function verifyTypesAngular() {
+  writeFileSync(
+    join(project, "consumer-angular.ts"),
+    `import { A2uiSurface, createA2ui, provideA2ui } from "@ui-sdk-a2ui/angular"
+import type { A2uiAction, CreateA2uiOptions } from "@ui-sdk-a2ui/angular"
+
+const options: CreateA2uiOptions = {
+  onAction: (action: A2uiAction) => void action.name,
+}
+const renderer = createA2ui(options)
+const providers = provideA2ui(renderer)
+void providers
+void A2uiSurface
+`,
+  )
+
+  writeFileSync(
+    join(project, "tsconfig.angular.json"),
+    JSON.stringify(
+      {
+        compilerOptions: {
+          target: "ES2022",
+          module: "ESNext",
+          moduleResolution: "bundler",
+          lib: ["ES2022", "DOM"],
+          strict: true,
+          skipLibCheck: true,
+          noEmit: true,
+        },
+        include: ["consumer-angular.ts"],
+      },
+      null,
+      2,
+    ),
+  )
+
+  try {
+    run("node", ["node_modules/typescript/bin/tsc", "--noEmit", "-p", "tsconfig.angular.json"], project)
+    console.log("Angular 类型检查通过：公开 .d.ts 对消费者可用。")
+  } catch (error) {
+    problems.push(`Angular 类型检查失败：${tail(error)}`)
+  }
+}
+
+function verifyTypesWeb() {
+  writeFileSync(
+    join(project, "consumer-web.ts"),
+    `import { createA2ui, defineA2uiSurfaceElement } from "@ui-sdk-a2ui/web"
+import type { A2uiAction, A2uiMessage, CreateA2uiOptions } from "@ui-sdk-a2ui/web"
+
+const options: CreateA2uiOptions = {
+  onAction: (action: A2uiAction) => void action.name,
+}
+const renderer = createA2ui(options)
+const messages: A2uiMessage[] = []
+renderer.process(messages)
+
+// 纯 HTML 页面用：注册 <a2ui-surface>，不需要任何框架运行时
+const surface = renderer.createSurface("main")
+void surface
+void defineA2uiSurfaceElement
+`,
+  )
+
+  writeFileSync(
+    join(project, "tsconfig.web.json"),
+    JSON.stringify(
+      {
+        compilerOptions: {
+          target: "ES2022",
+          module: "ESNext",
+          moduleResolution: "bundler",
+          lib: ["ES2022", "DOM", "DOM.Iterable"],
+          strict: true,
+          skipLibCheck: true,
+          noEmit: true,
+        },
+        include: ["consumer-web.ts"],
+      },
+      null,
+      2,
+    ),
+  )
+
+  try {
+    run("node", ["node_modules/typescript/bin/tsc", "--noEmit", "-p", "tsconfig.web.json"], project)
+    console.log("Web Components 类型检查通过：公开 .d.ts 对消费者可用。")
+  } catch (error) {
+    problems.push(`Web Components 类型检查失败：${tail(error)}`)
   }
 }
 

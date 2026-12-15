@@ -66,17 +66,23 @@ function relativeSpecifiers(text) {
 export function findUnreachableAssets(files, manifest, readFile) {
   const distFiles = files.filter((file) => file.startsWith("package/dist/"))
   const jsFiles = new Set(distFiles.filter((file) => file.endsWith(".js")))
+  // Svelte 适配器发布的是 `.svelte` 源文件（由宿主的 vite 插件编译），
+  // 组件里的 `import` 同样构成引用边，必须一起遍历，否则 inputs/layout 会被误判成残留。
+  const svelteFiles = new Set(distFiles.filter((file) => file.endsWith(".svelte")))
+  const sourceFiles = new Set([...jsFiles, ...svelteFiles])
 
   const reachable = new Set()
-  const queue = collectEntryFiles(manifest).filter((file) => jsFiles.has(file))
+  const queue = collectEntryFiles(manifest).filter((file) => sourceFiles.has(file))
   while (queue.length > 0) {
     const file = queue.pop()
     if (reachable.has(file)) continue
     reachable.add(file)
     for (const specifier of relativeSpecifiers(readFile(file))) {
       const target = posix.normalize(posix.join(posix.dirname(file), specifier))
-      if (jsFiles.has(target)) queue.push(target)
+      if (sourceFiles.has(target)) queue.push(target)
       else if (jsFiles.has(`${target}.js`)) queue.push(`${target}.js`)
+      else if (svelteFiles.has(`${target}.svelte`)) queue.push(`${target}.svelte`)
+      else if (jsFiles.has(`${target}/index.js`)) queue.push(`${target}/index.js`)
     }
   }
 
@@ -97,6 +103,10 @@ function main() {
     { dir: "packages/a2ui-core", name: "@ui-sdk-a2ui/core" },
     { dir: "packages/a2ui-vue", name: "@ui-sdk-a2ui/vue", coreDependency: true },
     { dir: "packages/a2ui-react", name: "@ui-sdk-a2ui/react", coreDependency: true },
+    { dir: "packages/a2ui-svelte", name: "@ui-sdk-a2ui/svelte", coreDependency: true },
+    { dir: "packages/a2ui-solid", name: "@ui-sdk-a2ui/solid", coreDependency: true },
+    { dir: "packages/a2ui-angular", name: "@ui-sdk-a2ui/angular", coreDependency: true },
+    { dir: "packages/a2ui-web", name: "@ui-sdk-a2ui/web", coreDependency: true },
   ]
 
   const problems = []
@@ -193,7 +203,7 @@ function main() {
   }
 
   console.log("\n发布自检通过：包名、入口、依赖版本、文件清单都符合预期。")
-  console.log("发布顺序：先 @ui-sdk-a2ui/core，再 @ui-sdk-a2ui/vue / @ui-sdk-a2ui/react（适配器之间顺序无关；一律 pnpm publish）。")
+  console.log("发布顺序：先 @ui-sdk-a2ui/core，再各框架适配器（vue / react / svelte / solid / angular / web，适配器之间顺序无关；一律 pnpm publish）。")
 }
 
 // 自测时 `import` 本文件只取 findUnreachableAssets，不该真去打包。
