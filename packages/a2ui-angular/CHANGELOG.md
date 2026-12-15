@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.0-beta.2
+
+- 新增宿主渲染钩子（非协议）：`createA2ui({ renderText, renderMediaFallback })` 返回 `TemplateRef`，
+  模板用 `$implicit` 取值（`let-text` / `let-state`）；返回 `null` 表示这一态不接管
+- 修复 `Text` 插值的前后空白：`@else` 分支补 `<ng-container>` 包住插值，此前 `textContent`
+  会变成 `' Hello A2UI '`
+- 值转换、布局与 Tabs 展开改由 `@ui-sdk-a2ui/core` 提供：删除 `src/inputs.ts`、`src/layout.ts`、
+  `src/tabs.ts`
+- 渲染器能力协商可用：`store.getRendererCapabilities()` / `getRendererDataModel()` /
+  `addCatalog()`
+- 依赖：`@ui-sdk/angular` / `@ui-sdk/core` 升到 `0.1.0-beta.25`
+
 ## 0.1.0-beta.1
 
 首个 beta。包名 `@ui-sdk-a2ui/angular`，协议层是 `@ui-sdk-a2ui/core`（与 `@ui-sdk-a2ui/react` / `vue` / `svelte` / `solid` 共用）。

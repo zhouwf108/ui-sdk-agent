@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.0-beta.2
+
+- 新增宿主渲染钩子（非协议）：`createA2ui({ renderText, renderMediaFallback })`，返回 `ReactNode`。
+  `Text` 可以交给宿主渲染（典型是 Markdown），三个媒体组件的加载中与失败态可以替换；
+  原生元素保留在树里只 `hidden`
+- 值转换、Tabs 展开与布局改由 `@ui-sdk-a2ui/core` 提供：删除 `src/inputs.ts`、`src/tabs.ts`，
+  `src/layout.ts` 只剩 kebab-case → camelCase 的转接
+- 渲染器能力协商可用：`store.getRendererCapabilities()` / `getRendererDataModel()` /
+  `addCatalog()`
+- 依赖：`@ui-sdk/react` / `@ui-sdk/core` 升到 `0.1.0-beta.25`
+
 ## 0.1.0-beta.1
 
 首个 beta。包名 `@ui-sdk-a2ui/react`，协议层是 `@ui-sdk-a2ui/core`（与 `@ui-sdk-a2ui/vue` 共用）。

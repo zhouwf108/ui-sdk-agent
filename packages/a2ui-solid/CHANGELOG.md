@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.0-beta.2
+
+- 新增宿主渲染钩子（非协议）：`A2uiContext` 直接 `extends A2uiHostHooks<JSX.Element>`，钩子随
+  `createA2ui` 的 options 进 context，Provider 侧不用再单独传。返回 `null` 表示这一态交回原生元素
+- 值转换、布局与 Tabs 展开改由 `@ui-sdk-a2ui/core` 提供：删除 `src/inputs.ts`、`src/layout.ts`、
+  `src/tabs.ts`
+- 渲染器能力协商可用：`store.getRendererCapabilities()` / `getRendererDataModel()` /
+  `addCatalog()`
+- 依赖：`@ui-sdk/solid` / `@ui-sdk/core` 升到 `0.1.0-beta.25`
+
 ## 0.1.0-beta.1
 
 首个 beta。包名 `@ui-sdk-a2ui/solid`，协议层是 `@ui-sdk-a2ui/core`（与 react / vue 版共用）。

@@ -38,6 +38,9 @@ foreach ($n in @("core","vue","react","svelte","solid","angular","web")) {
 
 ## 2. 版本一致 + 门禁
 
+先确认七个包的 `CHANGELOG.md` 都补了本轮版本的小节（`## 0.1.0-beta.x`），且内容与提交对得上。
+`CHANGELOG.md` 在 `files` 里，会随 tarball 一起发出去，不是仓库内文档。
+
 ```powershell
 node -e "const names=['core','vue','react','svelte','solid','angular','web'].map(n=>['@ui-sdk-a2ui/'+n,require('./packages/a2ui-'+n+'/package.json').version]); const bad=names.filter(([,v])=>v!==names[0][1]); if(bad.length) throw new Error('版本不一致: '+JSON.stringify(names)); console.log('version:', names[0][1])"
 

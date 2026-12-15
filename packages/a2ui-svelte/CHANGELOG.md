@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.0-beta.2
+
+- 新增宿主渲染钩子（非协议）：`<A2uiProvider renderText={md} renderMediaFallback={fallback}>`。
+  两个钩子都是带参数的 snippet（`Snippet<[string]>` / `Snippet<[A2uiMediaFallbackState]>`），
+  组件里直接 `{@render}`；`createA2ui()` 也收同一对，供 `a2ui.mount()` 用。
+  原生媒体元素保留在树里只 `hidden`
+- 值转换、Tabs 展开与布局改由 `@ui-sdk-a2ui/core` 提供：删除 `src/inputs.ts`、`src/tabs.ts`，
+  `src/layout.ts` 只剩 kebab-case → camelCase 的转接
+- 渲染器能力协商可用：`store.getRendererCapabilities()` / `getRendererDataModel()` /
+  `addCatalog()`
+- 依赖：`@ui-sdk/svelte` / `@ui-sdk/core` 升到 `0.1.0-beta.25`
+
 ## 0.1.0-beta.1
 
 首个 beta。包名 `@ui-sdk-a2ui/svelte`，协议层是 `@ui-sdk-a2ui/core`（与 `@ui-sdk-a2ui/react` / `@ui-sdk-a2ui/vue` 共用）。

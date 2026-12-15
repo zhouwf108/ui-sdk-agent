@@ -1,9 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-beta.2
 
-- 修复 `obscured` 变体的 `autoComplete` 没传到上游 `PasswordInput`：模板里写成 `autocomplete` 只会落到根节点属性，
-  必须用 `auto-complete` 才能匹配到 prop（`0.1.0-beta.1` 不含此修复，随下一个版本发出）
+- 新增宿主渲染钩子（非协议）：`createA2ui({ renderText, renderMediaFallback })`。`Text` 可以交给
+  宿主渲染（典型是 Markdown），`Image` / `Video` / `AudioPlayer` 的加载中与失败态可以替换；
+  原生元素保留在 DOM 里只 `hidden`，否则收不到 `load` / `loadedmetadata` / `error`
+- 修复 `obscured` 变体的 `autoComplete` 没传到上游 `PasswordInput`：模板里写成 `autocomplete`
+  只会落到根节点属性，必须用 `auto-complete`。`0.1.0-beta.1` 不含此修复，自本版生效
+- 值转换与布局改由 `@ui-sdk-a2ui/core` 提供：删除 `src/inputs.ts`，`src/layout.ts` 只剩
+  kebab-case → camelCase 的转接
+- 渲染器能力协商可用：`store.getRendererCapabilities()` / `getRendererDataModel()` /
+  `addCatalog()`
+- 依赖：`@ui-sdk/vue` / `@ui-sdk/core` 升到 `0.1.0-beta.25`（peer 范围 `>=0.1.0-beta.25 <0.2`）
 
 ## 0.1.0-beta.1
 

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.0-beta.2
+
+- 新增宿主渲染钩子（非协议）：`createA2ui({ renderText, renderMediaFallback })` 返回
+  `Node | string`（本包没有框架运行时）。兜底节点按 `status + variant + description` 复用，
+  状态切换时不会反复重建；自定义组件可通过 `ctx.host` 复用同一份钩子
+- `Text` 在有 `renderText` 时替换 `textContent`（文本未变不重建）；三个媒体组件的根节点改成
+  稳定的 `span` / `div` 包裹，内层原生元素常驻并监听 `load` / `loadedmetadata` / `error` 切状态
+- 布局与 Tabs 展开改由 `@ui-sdk-a2ui/core` 提供：删除 `src/layout.ts`、`src/tabs.ts`；
+  `src/inputs.ts` 保留为属性名映射
+- 渲染器能力协商可用：`store.getRendererCapabilities()` / `getRendererDataModel()` /
+  `addCatalog()`
+- 依赖：`@ui-sdk/web` / `@ui-sdk/core` 升到 `0.1.0-beta.25`
+
 ## 0.1.0-beta.1
 
 首个 beta。包名 `@ui-sdk-a2ui/web`，协议层是 `@ui-sdk-a2ui/core`（与
