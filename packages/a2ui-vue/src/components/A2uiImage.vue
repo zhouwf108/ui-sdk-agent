@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { computed } from "vue"
+import { computed, ref } from "vue"
 import type { CSSProperties } from "vue"
-import type { ComponentNode } from "@ui-sdk-a2ui/core"
-import { safeMediaUrl } from "@ui-sdk-a2ui/core"
-import { stringProp } from "@ui-sdk-a2ui/core"
+import type { A2uiMediaStatus, ComponentNode } from "@ui-sdk-a2ui/core"
+import { mediaFallbackStateOf, safeMediaUrl, stringProp } from "@ui-sdk-a2ui/core"
+import { useA2uiContext } from "../context"
 import { useA2uiNode } from "../reactive"
 
 const props = defineProps<{ node: ComponentNode }>()
 const { values, attrs, weightStyle } = useA2uiNode(() => props.node)
+const context = useA2uiContext()
 
 const src = computed(() => safeMediaUrl(values.value.url))
 const description = computed(() => stringProp(values.value, "description"))
@@ -25,16 +26,44 @@ const imageStyle = computed<CSSProperties>(() => ({
   maxWidth: "100%",
   objectFit: FIT[stringProp(values.value, "fit", "fill")] ?? "fill",
 }))
+
+/** 只有加载中和失败会问宿主兜底；`loaded` 之后不再调用钩子。 */
+const status = ref<A2uiMediaStatus>("loading")
+
+/** 钩子包成稳定组件：每次渲染重新调用，避免复用同一个 VNode。 */
+const renderMediaFallback = context.renderMediaFallback
+const fallbackState = computed(() =>
+  mediaFallbackStateOf(props.node, values.value, status.value, "mediumFeature"),
+)
+const hostFallback = renderMediaFallback
+  ? {
+      name: "A2uiMediaFallback",
+      setup: () => () => {
+        const state = fallbackState.value
+        return state ? renderMediaFallback(state) : null
+      },
+    }
+  : null
+
+/**
+ * 钩子接管时把 `<img>` 藏起来，但**不卸载** —— 只有它还在 DOM 里才会触发 `load` / `error`，
+ * 卸载了就永远停在 loading 态。
+ */
+const mediaVisible = computed(() => status.value === "loaded" || !hostFallback)
 </script>
 
 <template>
   <img
     v-if="src"
+    v-show="mediaVisible"
     v-bind="attrs"
     :src="src"
     :alt="description"
     :data-a2ui-variant="variant"
     :style="[weightStyle, imageStyle]"
+    @load="status = 'loaded'"
+    @error="status = 'error'"
   />
-  <span v-else data-a2ui-invalid-media hidden />
+  <component :is="hostFallback" v-if="src && hostFallback && !mediaVisible" />
+  <span v-if="!src" data-a2ui-invalid-media hidden />
 </template>

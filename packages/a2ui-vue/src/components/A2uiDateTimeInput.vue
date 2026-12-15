@@ -5,7 +5,7 @@ import { Field, FieldError, FieldLabel } from "@ui-sdk/vue/field"
 import { TimeInput } from "@ui-sdk/vue/time-input"
 import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { stringProp } from "@ui-sdk-a2ui/core"
-import { asBoolean, asText, invalidOf, isoBound, writeBack } from "../inputs"
+import { asBoolean, asText, invalidOf, isoBound, writeBack } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
 
 const props = defineProps<{ node: ComponentNode }>()

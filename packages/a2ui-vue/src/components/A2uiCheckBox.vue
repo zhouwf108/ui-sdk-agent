@@ -4,7 +4,7 @@ import { Checkbox, CheckboxIndicator } from "@ui-sdk/vue/checkbox"
 import { Field, FieldError, FieldLabel } from "@ui-sdk/vue/field"
 import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { stringProp } from "@ui-sdk-a2ui/core"
-import { asBoolean, invalidOf, writeBack } from "../inputs"
+import { asBoolean, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
 
 const props = defineProps<{ node: ComponentNode }>()

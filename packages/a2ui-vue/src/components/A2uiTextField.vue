@@ -7,7 +7,7 @@ import { PasswordInput, PasswordInputControl } from "@ui-sdk/vue/password-input"
 import { Textarea } from "@ui-sdk/vue/textarea"
 import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { enumProp, stringProp } from "@ui-sdk-a2ui/core"
-import { asText, invalidOf, writeBack } from "../inputs"
+import { asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
 
 const VARIANTS = ["shortText", "longText", "number", "obscured"] as const

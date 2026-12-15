@@ -6,7 +6,7 @@ import { Input } from "@ui-sdk/vue/input"
 import { Radio, RadioGroup, RadioIndicator } from "@ui-sdk/vue/radio"
 import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { enumProp, stringProp } from "@ui-sdk-a2ui/core"
-import { asBoolean, asStringList, asText, invalidOf, writeBack } from "../inputs"
+import { asBoolean, asStringList, asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
 
 const VARIANTS = ["mutuallyExclusive", "multipleSelection"] as const

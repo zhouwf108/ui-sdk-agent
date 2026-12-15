@@ -4,7 +4,7 @@ import { Field, FieldError, FieldLabel } from "@ui-sdk/vue/field"
 import { Slider, SliderControl, SliderIndicator, SliderThumb, SliderTrack, SliderValue } from "@ui-sdk/vue/slider"
 import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { numberProp, stringProp } from "@ui-sdk-a2ui/core"
-import { asNumber, invalidOf, writeBack } from "../inputs"
+import { asNumber, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
 
 const props = defineProps<{ node: ComponentNode }>()
