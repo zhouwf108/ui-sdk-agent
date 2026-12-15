@@ -17,8 +17,8 @@
   "dependencies": {
     "@ui-sdk-a2ui/core": "workspace:*",
     "@ui-sdk-a2ui/react": "workspace:*",
-    "@ui-sdk/core": "0.1.0-beta.24",
-    "@ui-sdk/react": "0.1.0-beta.24",
+    "@ui-sdk/core": "0.1.0-beta.25",
+    "@ui-sdk/react": "0.1.0-beta.25",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },

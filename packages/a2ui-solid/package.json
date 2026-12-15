@@ -53,8 +53,8 @@
   },
   "peerDependencies": {
     "@solidjs/web": "^2.0.0",
-    "@ui-sdk/core": ">=0.1.0-beta.24 <0.2",
-    "@ui-sdk/solid": ">=0.1.0-beta.24 <0.2",
+    "@ui-sdk/core": ">=0.1.0-beta.25 <0.2",
+    "@ui-sdk/solid": ">=0.1.0-beta.25 <0.2",
     "solid-js": "^2.0.0"
   },
   "dependencies": {
@@ -66,8 +66,8 @@
     "@solidjs/vite-plugin": "^3.0.1",
     "@solidjs/web": "^2.0.5",
     "@types/node": "^26.6.6",
-    "@ui-sdk/core": "0.1.0-beta.24",
-    "@ui-sdk/solid": "0.1.0-beta.24",
+    "@ui-sdk/core": "0.1.0-beta.25",
+    "@ui-sdk/solid": "0.1.0-beta.25",
     "esbuild": "^0.28.2",
     "jsdom": "^28.1.0",
     "solid-js": "^2.0.5",

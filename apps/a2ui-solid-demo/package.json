@@ -18,8 +18,8 @@
     "@solidjs/web": "^2.0.5",
     "@ui-sdk-a2ui/core": "workspace:*",
     "@ui-sdk-a2ui/solid": "workspace:*",
-    "@ui-sdk/core": "0.1.0-beta.24",
-    "@ui-sdk/solid": "0.1.0-beta.24",
+    "@ui-sdk/core": "0.1.0-beta.25",
+    "@ui-sdk/solid": "0.1.0-beta.25",
     "solid-js": "^2.0.5"
   },
   "devDependencies": {

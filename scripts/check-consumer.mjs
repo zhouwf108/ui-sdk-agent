@@ -87,7 +87,7 @@ try {
 
   const tarballPath = (name) => `file:../packs/${tarballs[name].file.split(/[\\/]/).pop()}`
 
-  // 上游版本取所有适配器里较高的那个。当前六个包都跟随同一条 beta.24 线，取谁都一样；
+  // 上游版本取所有适配器里较高的那个。当前六个包都跟随同一条 beta.25 线，取谁都一样；
   // 一旦某个适配器先升到更高的小版本，这里仍然按较高的装，避免宿主拿到低于适配器要求的 core。
   const newest = (versions) =>
     versions
