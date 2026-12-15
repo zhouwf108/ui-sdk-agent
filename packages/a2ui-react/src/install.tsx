@@ -6,6 +6,7 @@ import {
   ComponentRegistry,
   defineA2uiComponent,
   type A2uiComponentDefinition,
+  type A2uiHostHooks,
   type A2uiProcessOptions,
   type A2uiSurfaceStoreOptions,
 } from "@ui-sdk-a2ui/core"
@@ -14,7 +15,7 @@ import { ComponentHost } from "./ComponentHost"
 import { builtinComponents } from "./components/index"
 import { A2uiContextValue, type A2uiContext } from "./context"
 
-export interface CreateA2uiOptions extends A2uiSurfaceStoreOptions {
+export interface CreateA2uiOptions extends A2uiSurfaceStoreOptions, A2uiHostHooks<ReactNode> {
   /** 追加自定义 catalog 组件；内置组件先注册，同名会被覆盖。 */
   components?: readonly A2uiComponentDefinition[]
   /** 复用一份注册表（微前端 / 多 app 共享时用）。传了就不再合并 `components`。 */
@@ -56,7 +57,12 @@ export function createA2ui(options: CreateA2uiOptions = {}): A2uiRenderer {
     registry.registerAll(options.components)
   }
 
-  const context: A2uiContext = { store, registry }
+  const context: A2uiContext = {
+    store,
+    registry,
+    renderText: options.renderText,
+    renderMediaFallback: options.renderMediaFallback,
+  }
 
   const Provider = ({ children }: { children?: ReactNode }) => (
     <A2uiContextValue.Provider value={context}>{children}</A2uiContextValue.Provider>

@@ -4,7 +4,7 @@ import { Field, FieldError, FieldLabel } from "@ui-sdk/react/field"
 import { Input } from "@ui-sdk/react/input"
 import { Radio, RadioGroup, RadioIndicator } from "@ui-sdk/react/radio"
 import { enumProp, stringProp } from "@ui-sdk-a2ui/core"
-import { asBoolean, asStringList, asText, invalidOf, writeBack } from "../inputs"
+import { asBoolean, asStringList, asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
 

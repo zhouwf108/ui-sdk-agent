@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs"
-import { tabEntriesOf } from "../tabs"
+import { tabEntriesOf } from "@ui-sdk-a2ui/core"
 import { ComponentHost } from "../ComponentHost"
 import { useA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"

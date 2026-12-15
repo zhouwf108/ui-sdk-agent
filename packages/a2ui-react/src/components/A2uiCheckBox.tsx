@@ -1,7 +1,7 @@
 import { Checkbox, CheckboxIndicator } from "@ui-sdk/react/checkbox"
 import { Field, FieldError, FieldLabel } from "@ui-sdk/react/field"
 import { stringProp } from "@ui-sdk-a2ui/core"
-import { asBoolean, invalidOf, writeBack } from "../inputs"
+import { asBoolean, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
 
