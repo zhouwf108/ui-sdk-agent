@@ -110,6 +110,10 @@ foreach ($n in @("vue","react","svelte","solid","angular","web")) {
 
 逐个发也可以，失败时只重发失败的那个（见「失败处理」）。
 
+上面这个循环是**全量发布**的做法。只补发部分包时（例如本轮只新增 svelte / solid / angular / web），
+已经在 registry 上存在同版本号的包（core / vue / react 的 `0.1.0-beta.1`）**要跳过** ——
+`pnpm publish` 对已存在的版本号会被 registry 拒绝，第 1 步的 `npm view <包> versions` 就是用来判断该发哪几个。
+
 必须在**包目录里**执行。`pnpm -C packages/a2ui-core publish` 在 pnpm 10.28.2 上会失败，npm 报 `EUSAGE`。
 实测 pnpm 拼给 npm 的 argv 是：
 
