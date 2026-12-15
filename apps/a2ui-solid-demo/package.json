@@ -10,9 +10,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "preview": "vite preview",
-    "predev": "pnpm --filter @ui-sdk-a2ui/solid build",
-    "prebuild": "pnpm --filter @ui-sdk-a2ui/solid build",
-    "pretest": "pnpm --filter @ui-sdk-a2ui/solid build"
+    "predev": "pnpm -w build:a2ui solid",
+    "prebuild": "pnpm -w build:a2ui solid",
+    "pretest": "pnpm -w build:a2ui solid"
   },
   "dependencies": {
     "@solidjs/web": "^2.0.5",

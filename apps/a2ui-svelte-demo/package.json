@@ -5,14 +5,14 @@
   "type": "module",
   "description": "本地开发与渲染验证：用 @ui-sdk-a2ui/svelte 渲染 A2UI 1.0 的 JSON。",
   "scripts": {
-    "predev": "pnpm --filter @ui-sdk-a2ui/svelte build",
+    "predev": "pnpm -w build:a2ui svelte",
     "dev": "vite",
-    "prebuild": "pnpm --filter @ui-sdk-a2ui/svelte build",
+    "prebuild": "pnpm -w build:a2ui svelte",
     "build": "svelte-check --tsconfig ./tsconfig.json && vite build",
-    "pretest": "pnpm --filter @ui-sdk-a2ui/svelte build",
+    "pretest": "pnpm -w build:a2ui svelte",
     "test": "vitest run",
     "preview": "vite preview",
-    "pretypecheck": "pnpm --filter @ui-sdk-a2ui/svelte build",
+    "pretypecheck": "pnpm -w build:a2ui svelte",
     "typecheck": "svelte-check --tsconfig ./tsconfig.json"
   },
   "dependencies": {

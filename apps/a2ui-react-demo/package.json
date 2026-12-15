@@ -10,9 +10,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "preview": "vite preview",
-    "predev": "pnpm -w build:a2ui",
-    "prebuild": "pnpm -w build:a2ui",
-    "pretest": "pnpm -w build:a2ui"
+    "predev": "pnpm -w build:a2ui react",
+    "prebuild": "pnpm -w build:a2ui react",
+    "pretest": "pnpm -w build:a2ui react"
   },
   "dependencies": {
     "@ui-sdk-a2ui/core": "workspace:*",

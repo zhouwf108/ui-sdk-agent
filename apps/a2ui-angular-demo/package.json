@@ -10,9 +10,9 @@
     "typecheck": "ngc -p tsconfig.app.json --noEmit && tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "preview": "vite preview",
-    "predev": "pnpm --filter @ui-sdk-a2ui/angular build",
-    "prebuild": "pnpm --filter @ui-sdk-a2ui/angular build",
-    "pretest": "pnpm --filter @ui-sdk-a2ui/angular build"
+    "predev": "pnpm -w build:a2ui angular",
+    "prebuild": "pnpm -w build:a2ui angular",
+    "pretest": "pnpm -w build:a2ui angular"
   },
   "dependencies": {
     "@angular/common": "^22.3.3",

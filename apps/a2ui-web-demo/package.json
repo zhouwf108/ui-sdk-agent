@@ -10,9 +10,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "preview": "vite preview",
-    "predev": "pnpm --filter @ui-sdk-a2ui/web build",
-    "prebuild": "pnpm --filter @ui-sdk-a2ui/web build",
-    "pretest": "pnpm --filter @ui-sdk-a2ui/web build"
+    "predev": "pnpm -w build:a2ui web",
+    "prebuild": "pnpm -w build:a2ui web",
+    "pretest": "pnpm -w build:a2ui web"
   },
   "dependencies": {
     "@ui-sdk-a2ui/core": "workspace:*",
