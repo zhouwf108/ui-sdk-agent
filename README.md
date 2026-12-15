@@ -6,10 +6,18 @@ Vite + Vue 3 + TypeScript + Tailwind CSS + [UI SDK](https://ui-sdk.dev) 的起�
 apps/web                示例应用（用户 / 角色管理 + 组件预览）
 apps/a2ui-vue-demo      A2UI 渲染器 demo（消费包的公开入口，可当 playground）
 apps/a2ui-react-demo    同上，React 版；验证同一份 JSON 在另一个框架下的渲染
+apps/a2ui-svelte-demo   同上，Svelte 5 版
+apps/a2ui-solid-demo    同上，Solid 2 版
+apps/a2ui-angular-demo  同上，Angular 22 版
+apps/a2ui-web-demo      同上，Web Components 版（无框架运行时，纯 TS + 自定义元素）
 packages/agent-driver   @ui-sdk-agent/driver：driver 层 + 桥客户端 + MCP 协议层 + 视觉层
 packages/a2ui-core      @ui-sdk-a2ui/core：A2UI 1.0 协议层（框架无关）
 packages/a2ui-vue       @ui-sdk-a2ui/vue：把 A2UI JSON 渲染成 @ui-sdk/vue 部件
 packages/a2ui-react     @ui-sdk-a2ui/react：把 A2UI JSON 渲染成 @ui-sdk/react 部件
+packages/a2ui-svelte    @ui-sdk-a2ui/svelte：同上，Svelte 5（转发 .svelte，宿主插件编译）
+packages/a2ui-solid     @ui-sdk-a2ui/solid：同上，Solid 2
+packages/a2ui-angular   @ui-sdk-a2ui/angular：同上，Angular 22（AOT 预编译）
+packages/a2ui-web       @ui-sdk-a2ui/web：同上，Web Components（DOM + <ui-*> 自定义元素，无框架运行时）
 scripts/                本机服务示例（桥 + 可选 HTTP MCP、stdio MCP），不属于包
 ```
 

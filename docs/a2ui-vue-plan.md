@@ -349,15 +349,23 @@ packages/a2ui-vue/             # 只做 Vue 适配
 
 ## 11. 多框架演进：`a2ui-react` / `a2ui-svelte` 怎么接
 
-> 状态（2026-12-11）：`packages/a2ui-react` 与 `apps/a2ui-react-demo` 已落地（`0.1.0-beta.1`，
-> 20 个包内测试 + 7 个消费者测试）。**值转换 / 布局 / Tabs 展开暂时在 react 包里保留一份副本**，
-> 等下一个功能版本再连同 Svelte 一起提到 core —— 这样 core / vue 不必为了删重复单独发一次版本。
+> 状态（2026-12-14）：六个适配包全部落地，统一 `0.1.0-beta.1`，协议层共用 `@ui-sdk-a2ui/core`。
 >
-> 上游版本（2026-12-11 决定）：三个包与两个 demo 都先钉 `@ui-sdk/*` **0.1.0-beta.24**。
-> beta.25 改过 `--ui-ring` 和 number-input 的规则，升级会同时改变两个 demo 的观感；
-> 等 `a2ui-svelte` 等其它框架适配包各自发过一个版本，再在**同一个版本**里集中做三件事：
+> | 包 | 包内测试 | demo 消费者测试 | 产物形态 |
+> | --- | --- | --- | --- |
+> | `a2ui-vue` | 31 | 7 | esbuild 打包 ESM + `vue-tsc` 声明 |
+> | `a2ui-react` | 20 | 7 | esbuild 打包 ESM + `tsc` 声明 |
+> | `a2ui-svelte` | 25 | 9 | `svelte-package`：转发 `.svelte` + JS/d.ts，宿主插件编译 |
+> | `a2ui-solid` | 26 | 6 | vite lib 打包 ESM + `tsc` 声明（Solid 2 / `@solidjs/web` client 条件） |
+> | `a2ui-angular` | 26 | 7 | `ngc` AOT 全量编译 + 扩展名修正（上游 `@ui-sdk/angular` 是 partial 声明，需 Linker） |
+> | `a2ui-web` | 53 | 7 | esbuild 单文件 ESM + `tsc` 声明；入口副作用注册 `<ui-*>` 自定义元素，不支持 SSR |
+>
+> **值转换 / 布局 / Tabs 展开目前每个适配器各留一份同源副本**（文件头注明），下个功能版本统一提到 core。
+>
+> 上游版本仍统一钉 `@ui-sdk/*` **0.1.0-beta.24**；beta.25 改过 `--ui-ring` 与 number-input 规则，
+> 升级会同时改变六个 demo 的观感。等六个适配包都发过版本后，在**同一个版本**里集中做三件事：
 > 把 `inputs` / `layout` / `tabs` 提到 core、依赖升到 beta.25、跟着补适配扩展。
-> 版本一致性由 `pnpm check:deps` 守：A2UI 三包 + 两个 demo 的上游 `@ui-sdk/*` 必须同版本。
+> 版本一致性由 `pnpm check:deps` 守：所有 `packages/a2ui-*` 与 `apps/a2ui-*-demo` 的上游 `@ui-sdk/*` 必须同版本。
 
 ### 11.1 先看事实
 
@@ -367,6 +375,7 @@ packages/a2ui-vue/             # 只做 Vue 适配
 | `@ui-sdk/react` | 0.1.0-beta.24 | 69 | `react/react-dom >=19`、`@types/react`、`@ui-sdk/core` |
 | `@ui-sdk/svelte` | 0.1.0-beta.24 | 70 | `svelte >=5.33`、`@ui-sdk/core` |
 | `@ui-sdk/solid` | 0.1.0-beta.24 | 同构 | `solid-js ^2`、`@solidjs/web ^2` |
+| `@ui-sdk/web` | 0.1.0-beta.24 | 同构 | 无框架运行时，`@ui-sdk/core` |
 
 - 入口一一对应（Vue 多出来的只有 `.` 与 `./nuxt`）
 - 实测 `@ui-sdk/react` 的 `dist/dialog.d.ts`：`Dialog`、`DialogTrigger`、`DialogBackdrop`、`DialogContent`、`DialogTitle`、`DialogDescription`、`DialogClose` —— **与 Vue 完全同名**
