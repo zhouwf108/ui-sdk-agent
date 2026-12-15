@@ -17,7 +17,7 @@ import type {
   ComponentNode,
   ResolvedNodeProps,
 } from "@ui-sdk-a2ui/core"
-import type { A2uiComponentContext, A2uiStyle } from "./types"
+import type { A2uiComponentContext, A2uiStyle, A2uiWebHostHooks } from "./types"
 
 function snapshotOf(node: ComponentNode): ResolvedNodeProps {
   return readNodeProps(peekValue(node.props))
@@ -127,6 +127,7 @@ class ChildList {
 export class NodeRuntime implements A2uiComponentContext {
   readonly node: ComponentNode
   readonly depth: number
+  readonly host: A2uiWebHostHooks
 
   private readonly factory: NodeHostFactory
   private readonly updates: ((view: A2uiComponentContext) => void)[] = []
@@ -136,10 +137,11 @@ export class NodeRuntime implements A2uiComponentContext {
   private stop: (() => void) | undefined
   private destroyed = false
 
-  constructor(node: ComponentNode, depth: number, factory: NodeHostFactory) {
+  constructor(node: ComponentNode, depth: number, factory: NodeHostFactory, host: A2uiWebHostHooks = {}) {
     this.node = node
     this.depth = depth
     this.factory = factory
+    this.host = host
     this.props = snapshotOf(node)
   }
 

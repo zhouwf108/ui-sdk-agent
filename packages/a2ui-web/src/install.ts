@@ -12,6 +12,7 @@ import type {
 import { A2uiSurface } from "./surface"
 import type { A2uiSurfaceHostElement } from "./surface"
 import { ComponentHost } from "./ComponentHost"
+import type { A2uiWebHostHooks } from "./types"
 import { builtinComponents } from "./components/index"
 
 export interface CreateA2uiOptions extends A2uiSurfaceStoreOptions {
@@ -19,11 +20,19 @@ export interface CreateA2uiOptions extends A2uiSurfaceStoreOptions {
   components?: readonly A2uiComponentDefinition[]
   /** 复用一份注册表（微前端 / 多 app 共享时用）。传了就不再合并 `components`。 */
   registry?: ComponentRegistry
+  /**
+   * 宿主渲染钩子：`renderText`（典型是 Markdown）与 `renderMediaFallback`。
+   *
+   * 不是协议的一部分，agent 看不到；一次配置，所有 surface 生效。
+   */
+  host?: A2uiWebHostHooks
 }
 
 export interface A2uiRenderer {
   readonly store: A2uiSurfaceStore
   readonly registry: ComponentRegistry
+  /** 本次创建时配置的宿主钩子；`defineSurfaceElement()` 注册的元素共用它。 */
+  readonly host: A2uiWebHostHooks
   /** 传输层拿到什么就投什么。 */
   process(messages: unknown, options?: A2uiProcessOptions): void
   /** 等批次里的 `callRendererFunction` 跑完（回执照样走 `onOutbound`）。 */
@@ -54,6 +63,8 @@ export interface A2uiRenderer {
 export interface A2uiSurfaceElementRenderer {
   readonly store: A2uiSurfaceStore
   readonly registry: ComponentRegistry
+  /** 宿主渲染钩子；自定义元素的 surface 与 `createA2ui()` 用同一份。 */
+  readonly host?: A2uiWebHostHooks
 }
 
 const SURFACE_ID_ATTRIBUTE = "surface-id"
@@ -128,7 +139,12 @@ export class A2uiSurfaceElement extends HTMLElement {
       )
     }
 
-    const surface = new A2uiSurface({ surfaceId, store: renderer.store, registry: renderer.registry })
+    const surface = new A2uiSurface({
+      surfaceId,
+      store: renderer.store,
+      registry: renderer.registry,
+      host: renderer.host,
+    })
     surface.mount(this)
     this.surface = surface
   }
@@ -185,6 +201,7 @@ export function defineA2uiSurfaceElement(
 export function createA2ui(options: CreateA2uiOptions = {}): A2uiRenderer {
   const store = new A2uiSurfaceStore(options)
   const registry = options.registry ?? new ComponentRegistry(builtinComponents)
+  const host = options.host ?? {}
 
   if (!options.registry && options.components?.length) {
     registry.registerAll(options.components)
@@ -193,6 +210,7 @@ export function createA2ui(options: CreateA2uiOptions = {}): A2uiRenderer {
   const renderer: A2uiRenderer = {
     store,
     registry,
+    host,
     process(messages: unknown, processOptions?: A2uiProcessOptions) {
       store.process(messages, processOptions)
     },
@@ -200,12 +218,12 @@ export function createA2ui(options: CreateA2uiOptions = {}): A2uiRenderer {
       return store.processAsync(messages, processOptions)
     },
     mount(surfaceId: string, el: Element | string) {
-      const surface = new A2uiSurface({ surfaceId, store, registry })
+      const surface = new A2uiSurface({ surfaceId, store, registry, host })
       surface.mount(el)
       return () => surface.destroy()
     },
     createSurface(surfaceId: string) {
-      return new A2uiSurface({ surfaceId, store, registry }).element
+      return new A2uiSurface({ surfaceId, store, registry, host }).element
     },
     defineSurfaceElement(tag = "a2ui-surface") {
       return defineA2uiSurfaceElement(tag, renderer)

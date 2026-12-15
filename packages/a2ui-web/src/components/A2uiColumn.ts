@@ -1,5 +1,5 @@
 import { applyAttrs, applyStyle } from "../dom"
-import { stackStyle } from "../layout"
+import { stackStyle } from "@ui-sdk-a2ui/core"
 import type { A2uiComponentRenderer } from "../types"
 
 /** 纵向 flex 布局。 */

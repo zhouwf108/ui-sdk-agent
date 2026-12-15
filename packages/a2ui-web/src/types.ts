@@ -1,5 +1,6 @@
 import type {
   A2uiAccessibility,
+  A2uiHostHooks,
   A2uiProps,
   A2uiPropValue,
   A2uiValidationResult,
@@ -8,6 +9,16 @@ import type {
 
 /** 内联样式：和 React 适配器的 `CSSProperties` 对应，但只放 CSS 属性字符串。 */
 export type A2uiStyle = Record<string, string | number>
+
+/**
+ * 宿主钩子的返回值：DOM 节点或纯文本。
+ *
+ * `null` 表示这一态不接管（文本不显示 / 这一态交回原生媒体元素）。
+ */
+export type A2uiWebRender = Node | string | null
+
+/** 本适配器的宿主钩子：`renderText` / `renderMediaFallback` 都返回 DOM 节点。 */
+export type A2uiWebHostHooks = A2uiHostHooks<A2uiWebRender>
 
 /**
  * 渲染函数收到的唯一参数。
@@ -46,6 +57,12 @@ export interface A2uiComponentContext {
   readonly dataAttrs: Record<string, string>
   /** `attrs` 里的 `aria-*`：表单组件要挂到真正的控件上，而不是外层容器。 */
   readonly ariaAttrs: Record<string, string>
+  /**
+   * 宿主渲染钩子（`renderText` / `renderMediaFallback`）。
+   *
+   * 不是协议的一部分：没有配置时是空对象，组件按原生行为渲染。
+   */
+  readonly host: A2uiWebHostHooks
   /** A2UI `weight` → flex-grow；没有 weight 时为 `undefined`。 */
   readonly weightStyle: A2uiStyle | undefined
   children(key?: string): ComponentNode[]

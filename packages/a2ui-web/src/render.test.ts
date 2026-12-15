@@ -157,11 +157,11 @@ describe("18 个 basic catalog 组件", () => {
 
     const images = mounted.target.querySelectorAll('[data-a2ui-component="Image"]')
     expect(images).toHaveLength(2)
-    expect(images[0].getAttribute("src")).toBeNull()
+    expect(images[0].querySelector("img")?.getAttribute("src")).toBeNull()
     expect(images[0].hasAttribute("hidden")).toBe(true)
     expect(images[0].hasAttribute("data-a2ui-invalid-media")).toBe(true)
-    expect(images[1].getAttribute("src")).toBe("https://example.com/a.png")
-    expect(images[1].getAttribute("alt")).toBe("good")
+    expect(images[1].querySelector("img")?.getAttribute("src")).toBe("https://example.com/a.png")
+    expect(images[1].querySelector("img")?.getAttribute("alt")).toBe("good")
 
     destroySurface(mounted)
   })

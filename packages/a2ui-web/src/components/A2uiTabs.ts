@@ -1,8 +1,8 @@
 import type { UiTabsElement } from "@ui-sdk/web/events"
 import { applyAttrs, applyStyle, setHidden, uiElement } from "../dom"
 import { eventValue } from "../inputs"
-import { tabEntriesOf } from "../tabs"
-import type { A2uiTabEntry } from "../tabs"
+import { tabEntriesOf } from "@ui-sdk-a2ui/core"
+import type { A2uiTabEntry } from "@ui-sdk-a2ui/core"
 import type { A2uiComponentRenderer } from "../types"
 
 /**

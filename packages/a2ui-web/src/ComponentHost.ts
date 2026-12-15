@@ -2,7 +2,7 @@ import { MAX_RENDER_DEPTH } from "@ui-sdk-a2ui/core"
 import type { ComponentNode, ComponentRegistry } from "@ui-sdk-a2ui/core"
 import { NodeRuntime } from "./reactive"
 import type { NodeHost } from "./reactive"
-import type { A2uiComponentRenderer } from "./types"
+import type { A2uiComponentRenderer, A2uiWebHostHooks } from "./types"
 
 export interface ComponentHostOptions {
   /** 要渲染的节点。 */
@@ -11,6 +11,8 @@ export interface ComponentHostOptions {
   registry: ComponentRegistry
   /** 递归深度，surface 根节点为 0。 */
   depth?: number
+  /** 宿主渲染钩子：逐层透传，挂到每个节点的 `ctx.host` 上。 */
+  host?: A2uiWebHostHooks
 }
 
 /**
@@ -28,10 +30,10 @@ export class ComponentHost implements NodeHost {
 
   private readonly runtime: NodeRuntime | null
 
-  constructor({ node, registry, depth = 0 }: ComponentHostOptions) {
+  constructor({ node, registry, depth = 0, host }: ComponentHostOptions) {
     const factory = (child: ComponentNode, childDepth: number): NodeHost =>
-      new ComponentHost({ node: child, registry, depth: childDepth })
-    const rendered = renderNode(node, registry, depth, factory)
+      new ComponentHost({ node: child, registry, depth: childDepth, host })
+    const rendered = renderNode(node, registry, depth, factory, host)
     this.element = rendered.element
     this.runtime = rendered.runtime
   }
@@ -55,6 +57,7 @@ function renderNode(
   registry: ComponentRegistry,
   depth: number,
   factory: (node: ComponentNode, depth: number) => NodeHost,
+  host: A2uiWebHostHooks | undefined,
 ): RenderedNode {
   if (node.state === "unknown-type") return { element: unknownPlaceholder(node), runtime: null }
   // pending / cyclic / 超深：保持占位，不打断兄弟节点
@@ -63,7 +66,7 @@ function renderNode(
   const definition = node.state === "resolved" ? registry.get(node.type) : undefined
   if (!definition) return { element: placeholder("data-a2ui-placeholder", node.state), runtime: null }
 
-  const runtime = new NodeRuntime(node, depth, factory)
+  const runtime = new NodeRuntime(node, depth, factory, host)
   const render = definition.component as A2uiComponentRenderer
   let element: Element
   try {

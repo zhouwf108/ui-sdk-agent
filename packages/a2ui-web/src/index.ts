@@ -41,6 +41,7 @@ export type { A2uiSurfaceHostElement, A2uiSurfaceOptions } from "./surface"
 export { NodeRuntime } from "./reactive"
 export type { NodeHost, NodeHostFactory } from "./reactive"
 export type { A2uiComponentContext, A2uiComponentRenderer, A2uiStyle } from "./types"
+export type { A2uiWebHostHooks, A2uiWebRender } from "./types"
 
 export { defineA2uiComponent, ComponentRegistry } from "@ui-sdk-a2ui/core"
 export { A2uiSurfaceStore } from "@ui-sdk-a2ui/core"

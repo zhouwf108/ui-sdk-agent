@@ -1,6 +1,7 @@
 import type { A2uiAction, A2uiSurfaceStore, ComponentNode, ComponentRegistry } from "@ui-sdk-a2ui/core"
 import { A2uiRenderError } from "@ui-sdk-a2ui/core"
 import { ComponentHost } from "./ComponentHost"
+import type { A2uiWebHostHooks } from "./types"
 
 export interface A2uiSurfaceOptions {
   surfaceId: string
@@ -10,6 +11,8 @@ export interface A2uiSurfaceOptions {
   onAction?: (action: A2uiAction) => void
   /** surface 还没有根节点时显示的内容（Vue 版的 `#placeholder` 插槽）。 */
   placeholder?: Node | string
+  /** 宿主渲染钩子，透传到每个节点的 `ctx.host`。 */
+  host?: A2uiWebHostHooks
 }
 
 /** `mount()` / `createSurface()` 返回的元素：带上真正会清理 DOM、effect 与监听的 `destroy()`。 */
@@ -31,17 +34,19 @@ export class A2uiSurface {
   private readonly registry: ComponentRegistry
   private readonly surfaceId: string
   private readonly placeholder: Node | string | undefined
+  private readonly hooks: A2uiWebHostHooks
   private readonly stopSurface: () => void
   private readonly stopActions: () => void
   private host: ComponentHost | null = null
   private root: ComponentNode | undefined
   private destroyed = false
 
-  constructor({ surfaceId, store, registry, onAction, placeholder }: A2uiSurfaceOptions) {
+  constructor({ surfaceId, store, registry, onAction, placeholder, host }: A2uiSurfaceOptions) {
     this.store = store
     this.registry = registry
     this.surfaceId = surfaceId
     this.placeholder = placeholder
+    this.hooks = host ?? {}
 
     const element = document.createElement("div") as A2uiSurfaceHostElement
     element.setAttribute("data-a2ui-surface", "")
@@ -103,7 +108,7 @@ export class A2uiSurface {
       return
     }
 
-    this.host = new ComponentHost({ node: root, registry: this.registry })
+    this.host = new ComponentHost({ node: root, registry: this.registry, host: this.hooks })
     this.element.append(this.host.element)
     if (this.element.isConnected) this.host.refresh()
   }

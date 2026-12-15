@@ -1,5 +1,5 @@
 import { applyAttrs, applyStyle } from "../dom"
-import { listStyle } from "../layout"
+import { listStyle } from "@ui-sdk-a2ui/core"
 import type { A2uiComponentRenderer } from "../types"
 
 /** 可滚动列表：只让主轴方向滚动，尺寸由宿主决定。 */

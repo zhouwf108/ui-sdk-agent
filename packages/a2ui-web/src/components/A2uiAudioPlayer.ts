@@ -1,8 +1,15 @@
 import { safeMediaUrl, stringProp } from "@ui-sdk-a2ui/core"
+import type { A2uiMediaStatus } from "@ui-sdk-a2ui/core"
 import { applyAttrs, applyStyle, setHidden } from "../dom"
-import type { A2uiComponentRenderer } from "../types"
+import { bindMediaFallback } from "../mediaFallback"
+import type { A2uiComponentContext, A2uiComponentRenderer } from "../types"
 
-/** 原生 `audio`；描述既是可见标题，也是播放器的可访问名。 */
+/**
+ * 原生 `audio`；描述既是可见标题，也是播放器的可访问名。
+ *
+ * 宿主配了 `renderMediaFallback` 时，加载中与失败由兜底节点接管（描述标题仍然保留），
+ * `<audio>` 仍然留在树里（只是 `hidden`），否则拿不到 `loadedmetadata` / `error` 事件。
+ */
 export const A2uiAudioPlayer: A2uiComponentRenderer = (ctx) => {
   const root = document.createElement("div")
   const description = document.createElement("span")
@@ -12,7 +19,11 @@ export const A2uiAudioPlayer: A2uiComponentRenderer = (ctx) => {
   audio.preload = "metadata"
   root.append(description, audio)
 
-  ctx.watch((view) => {
+  const fallback = bindMediaFallback(ctx, root)
+  let status: A2uiMediaStatus = "loading"
+  let currentSrc: string | undefined
+
+  function update(view: A2uiComponentContext): void {
     const src = safeMediaUrl(view.values.url)
     const text = stringProp(view.values, "description")
     const ariaAttrs = view.ariaAttrs
@@ -27,9 +38,18 @@ export const A2uiAudioPlayer: A2uiComponentRenderer = (ctx) => {
     description.textContent = text
     setHidden(description, !text)
 
-    if (src) audio.src = src
-    else audio.removeAttribute("src")
-    setHidden(audio, !src)
+    if (src !== currentSrc) {
+      currentSrc = src
+      status = "loading"
+      if (src) audio.src = src
+      else audio.removeAttribute("src")
+    }
+
+    let takenOver = false
+    if (src) takenOver = fallback.sync(status)
+    else fallback.destroy()
+
+    setHidden(audio, takenOver || !src)
     setHidden(root, !src)
 
     applyStyle(root, {
@@ -38,7 +58,23 @@ export const A2uiAudioPlayer: A2uiComponentRenderer = (ctx) => {
       flexDirection: "column",
       gap: "0.25rem",
     })
+  }
+
+  const onLoaded = (): void => {
+    status = "loaded"
+    update(ctx)
+  }
+  const onError = (): void => {
+    status = "error"
+    update(ctx)
+  }
+  audio.addEventListener("loadedmetadata", onLoaded)
+  audio.addEventListener("error", onError)
+  ctx.cleanup(() => {
+    audio.removeEventListener("loadedmetadata", onLoaded)
+    audio.removeEventListener("error", onError)
   })
 
+  ctx.watch(update)
   return root
 }
