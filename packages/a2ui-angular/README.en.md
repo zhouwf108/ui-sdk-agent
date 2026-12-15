@@ -98,7 +98,45 @@ No CSS injected, no Tailwind required. Minimal inline flex for layout; style thr
 `[data-a2ui-component]` / `[data-a2ui-surface]`, or import `@ui-sdk/core/web.css`. `Divider` and
 `Slider` carry minimal inline geometry because their upstream parts are headless.
 
+## Host render hooks (not protocol)
+
+`Text` carries only `text`, and the three media components have no fallback field, so both switches
+are host-level: the agent cannot see them. In Angular the hooks return a `TemplateRef`; the template
+receives the value through `$implicit` (`let-text` / `let-state`):
+
+```ts
+@Component({
+  template: `
+    <ng-template #md let-text><div class="prose" [innerHTML]="toHtml(text)"></div></ng-template>
+    <ng-template #media let-state>
+      <div class="media-placeholder" [attr.data-status]="state.status">{{ state.status }}</div>
+    </ng-template>
+    <a2ui-surface surfaceId="main" />
+  `,
+})
+export class AppComponent {
+  @ViewChild("md", { static: true }) md!: TemplateRef<{ $implicit: string }>
+  @ViewChild("media", { static: true }) media!: TemplateRef<{ $implicit: A2uiMediaFallbackState }>
+
+  readonly a2ui = createA2ui({
+    renderText: () => this.md,
+    renderMediaFallback: () => this.media,
+  })
+}
+```
+
+`state` is `{ status: "loading" | "error", variant, description?, node }`, produced by core's
+`mediaFallbackStateOf()` so all six adapters dispatch the same payload. Rules:
+
+- the native `<img>` / `<video>` / `<audio>` stays in the tree (only `hidden`), otherwise
+  `load` / `loadedmetadata` / `error` never arrive;
+- with a fallback configured, the loading state renders it too, so no empty native element flashes;
+- returning `null` means the handle is not taken: `renderText` hides that text, `renderMediaFallback`
+  falls back to the native element;
+- no built-in Markdown, and `description` is never turned into an initial-letter placeholder.
+
 ## Gaps
 
-No protocol field for Tabs default tab or closing an open Modal; `renderText` is reserved but `Text`
-still renders plain text; capability negotiation and inline catalogs are not implemented.
+No protocol field for a Tabs default tab or for closing an open Modal. Renderer capability negotiation
+(`getRendererCapabilities` / `getRendererDataModel()`), runtime `addCatalog()` and the host render
+hooks above are supported; v0.9 / v0.9.1 are not.

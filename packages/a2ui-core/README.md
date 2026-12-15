@@ -47,6 +47,39 @@ console.log(surface?.dataModel)
 
 适配器负责把 `surface` 的变更桥到自己的响应式系统（Vue 用 `effect` + `shallowRef`）。
 
+## 能力协商
+
+渲染器 → agent 的方向只有这两条只读接口。协议没有入站的"请报能力"消息，握手由宿主
+用自己的传输发出去：
+
+```ts
+const capabilities = store.getRendererCapabilities({ includeInlineCatalogs: true })
+// { "1.0": { supportedCatalogIds: [...], inlineCatalogs?: [...] } }
+
+const snapshot = store.getRendererDataModel() // 只有 sendDataModel 为真的 surface 才有
+```
+
+- `versions` 默认 `["1.0"]`：本包只实现 1.0，别的版本号不该出现在声明里。
+- `includeInlineCatalogs` 把每个 catalog 的 `toJson()` 塞进声明，agent 可直接按自定义组件生成 payload。
+- 运行时追加 catalog 用 `store.addCatalog(catalog)`。两条边界：已建好的 surface 仍用它创建时那批
+  catalog；同一个 id 再注册会抛 `A2uiCatalogError`。要改定义就用
+  `uiSdkCatalog.derive({ catalogId })` 换个 id（`derive` 不继承 instructions）。
+
+## 宿主渲染钩子
+
+`Text` 的 `renderText` 与媒体的 `renderMediaFallback` **不是协议字段**：它们是宿主级开关，
+agent 看不到。core 只给类型与 `mediaFallbackStateOf()`，实际渲染在各适配器里。
+
+```ts
+import type { A2uiHostHooks } from "@ui-sdk-a2ui/core"
+
+// 每个适配器把自己的返回类型填进 TRender
+type Hooks = A2uiHostHooks<unknown>
+```
+
+`state = { status: "loading" | "error", variant, description?, node }`；返回 `null` 表示这一态
+不接管。渲染器不内置 Markdown，也绝不拿 `description` 猜首字母画占位图。
+
 ## 硬约束
 
 `src/**` 不得 `import "vue"`，也不得引用 `.vue`。core 里有一条源码扫描测试守着这条线：
@@ -61,6 +94,6 @@ console.log(surface?.dataModel)
 
 ## 版本
 
-`0.1.0-beta.1` 对应 A2UI **1.0**。0.9 / 0.9.1 未适配。
+`0.1.0-beta.2` 对应 A2UI **1.0**。0.9 / 0.9.1 未适配。
 
 Apache-2.0。

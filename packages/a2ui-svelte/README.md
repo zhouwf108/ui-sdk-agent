@@ -238,9 +238,10 @@ catalog 声明的 18 个组件全部有实现；`tests/index.test.ts` 里有一�
 
 协议侧当前覆盖：1.0 的消息渲染（`createSurface` / `updateComponents` / `updateDataModel` /
 `deleteSurface`）、`@path` / `@call` 求值、`@checks` / `@accessibility`，以及双向 RPC
-（`callAgentFunction` / `agentFunctionResponse` / `callRendererFunction` / `error` 回传）。
-**未接**的是能力协商（`getRendererCapabilities` / `getRendererDataModel`）、inline catalogs
-与 v0.9 / v0.9.1 历史协议。
+（`callAgentFunction` / `agentFunctionResponse` / `callRendererFunction` / `error` 回传），
+以及渲染器能力声明（`a2ui.store.getRendererCapabilities({ includeInlineCatalogs })` /
+`getRendererDataModel()`）与运行时 `addCatalog()`。**未接**的是 v0.9 / v0.9.1 历史协议 ——
+需要对接只认 0.9.1 的 agent 时要另开入口。
 
 几处与官方 basic catalog 对齐时的具体取舍：
 
@@ -260,6 +261,38 @@ catalog 声明的 18 个组件全部有实现；`tests/index.test.ts` 里有一�
 结果以 `isValid` / `validationErrors` 注入，`A2ui*` 表单组件再把它接到 `Field` 的
 `invalid` 与 `FieldError` 上。图标名写错这类 **schema 级** 错误过不了校验，
 整条 `createSurface` 会被拒绝，这是协议行为，不是渲染兜底能救的。
+
+## 宿主渲染钩子（非协议）
+
+协议里 `Text` 只有 `text`，三个媒体组件也没有"兜底内容"字段，所以这两个开关只能是宿主级的，
+agent 看不到。Svelte 侧两个钩子都是**带参数的 snippet**，直接在组件里 `{@render}`：
+
+```svelte
+<script lang="ts">
+  import { marked } from "marked"
+</script>
+
+{#snippet md(text)}<div class="prose">{@html marked.parse(text)}</div>{/snippet}
+
+{#snippet mediaFallback(state)}
+  <div class="media-placeholder" data-status={state.status}>{state.description ?? state.variant}</div>
+{/snippet}
+
+<A2uiProvider store={a2ui.store} registry={a2ui.registry} renderText={md} renderMediaFallback={mediaFallback}>
+  <A2uiSurface surfaceId="main" />
+</A2uiProvider>
+```
+
+`createA2ui({ renderText, renderMediaFallback })` 也收同一对 snippet，`a2ui.mount()` 挂的
+`A2uiStandalone` 会透传下去，与 `<A2uiProvider>` 行为一致。
+`state` 是 `{ status: "loading" | "error", variant, description?, node }`，六个适配器用 core 的
+`mediaFallbackStateOf()` 派发同一份 payload。约定：
+
+- 原生 `<img>` / `<video>` / `<audio>` 始终留在树里（只是 `hidden`），否则收不到
+  `load` / `loadedmetadata` / `error`；
+- 配了 `renderMediaFallback` 时，加载中也会显示兜底，而不是先闪一下空的原生元素；
+- `renderText` 返回空片段表示这段文本不显示；`renderMediaFallback` 什么都不渲染表示这一态交回原生元素；
+- 渲染器不内置 Markdown，也绝不拿 `description` 猜首字母画占位图。
 
 ## 状态同步的三条纪律
 
@@ -375,8 +408,8 @@ dist/
 
 三个包共用 `@ui-sdk-a2ui/core`：协议处理、catalog、18 个组件在协议上的语义都在 core 里，
 适配器只负责「signals → 框架响应式」和「部件调用方式」。
-值转换（`inputs.ts`）、flex 布局（`layout.ts`）和 Tabs 展开（`tabs.ts`）目前在三个适配器里
-各有一份同源副本，下个功能版本再统一提到 core。
+值转换（`inputs.ts`）、flex 布局（`layout.ts`）和 Tabs 展开（`tabs.ts`）已经统一在
+`@ui-sdk-a2ui/core` 里，适配器只保留一层转接（如 `src/layout.ts` 把 kebab-case 转成 camelCase）。
 
 | | Vue | React | Svelte |
 | --- | --- | --- | --- |
@@ -392,9 +425,8 @@ dist/
   把默认页放在第一位，或宿主自己包一层。
 - `Modal` 的打开/关闭是本地视图状态，协议没有 `open` 字段；agent 只能通过 trigger 打开，
   无法从消息侧关闭一个已经打开的弹窗。
-- 能力协商（`getRendererCapabilities` / `getRendererDataModel`）、inline catalogs、
-  v0.9 / v0.9.1 未接。
-- 媒体兜底（`Image` / `Video` 的加载中与失败态）没有钩子，沿用原生元素行为。
+- v0.9 / v0.9.1 历史协议未接。
+- `Tabs` / `Modal` 的"默认页""从消息侧关闭"没有协议字段，见上两条。
 
 ## 开发
 

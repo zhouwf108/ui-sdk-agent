@@ -96,8 +96,9 @@ Implemented (18): `Text` `Image` `Icon` `Video` `AudioPlayer` `Row` `Column` `Li
 `Modal` `Divider` `Button` `TextField` `CheckBox` `ChoicePicker` `Slider` `DateTimeInput`
 
 Every component the catalog declares is implemented; `src/index.test.ts` asserts the registry and the
-catalog list stay in step. Not covered yet: capability negotiation
-(`getRendererCapabilities` / `getRendererDataModel`), inline catalogs, v0.9 / v0.9.1.
+catalog list stay in step. Protocol coverage also includes renderer capability negotiation
+(`a2ui.store.getRendererCapabilities({ includeInlineCatalogs })` / `getRendererDataModel()`) and
+runtime `addCatalog()`. Not covered: v0.9 / v0.9.1.
 
 Mapping notes that differ from a naive reading of the spec:
 
@@ -117,6 +118,28 @@ Mapping notes that differ from a naive reading of the spec:
 2. Literal props have no setter: `set()` returns `false` and the part keeps its value.
 3. `@checks` is evaluated by web_core's binder, never translated to `required` / `pattern`.
 
+## Host render hooks (not protocol)
+
+`Text` carries only `text`, and the three media components have no fallback field, so both switches
+are host-level: the agent cannot see them.
+
+```tsx
+const a2ui = createA2ui({
+  renderText: (text) => <Markdown source={text} />,
+  renderMediaFallback: (state) => <MediaPlaceholder state={state} />,
+})
+```
+
+`state` is `{ status: "loading" | "error", variant, description?, node }`, produced by core's
+`mediaFallbackStateOf()` so all six adapters dispatch the same payload. Rules:
+
+- the native `<img>` / `<video>` / `<audio>` stays in the tree (only `hidden`), otherwise
+  `load` / `loadedmetadata` / `error` never arrive;
+- with a fallback configured, the loading state renders it too, so no empty native element flashes;
+- returning `null` means the handle is not taken: `renderText` hides that text, `renderMediaFallback`
+  falls back to the native element;
+- no built-in Markdown, and `description` is never turned into an initial-letter placeholder.
+
 ## Styling
 
 No CSS is injected and Tailwind is not required. Layout uses minimal inline flex. Everything else
@@ -129,8 +152,8 @@ to the point of being unusable without it.
 Both adapters share `@ui-sdk-a2ui/core`: protocol handling, the catalog and the protocol-level
 semantics of all 18 components live there. An adapter only bridges signals to its own reactivity
 and calls its own parts. Value coercion (`inputs.ts`), flex layout (`layout.ts`) and Tabs expansion
-(`tabs.ts`) currently exist as one same-source copy per adapter; a later feature release moves them
-into core, so core / vue need not ship a version just to delete the duplication.
+(`tabs.ts`) already live in core, so each adapter keeps at most a thin adaptation layer (for example
+`src/layout.ts` turning core's kebab-case into camelCase).
 
 | | Vue | React |
 | --- | --- | --- |

@@ -99,8 +99,9 @@ Implemented (18): `Text` `Image` `Icon` `Video` `AudioPlayer` `Row` `Column` `Li
 `Modal` `Divider` `Button` `TextField` `CheckBox` `ChoicePicker` `Slider` `DateTimeInput`
 
 Every component the catalog declares is implemented; `tests/index.test.ts` asserts the registry and
-the catalog list stay in step. Not covered yet: capability negotiation
-(`getRendererCapabilities` / `getRendererDataModel`), inline catalogs, v0.9 / v0.9.1.
+the catalog list stay in step. Protocol coverage also includes renderer capability negotiation
+(`a2ui.store.getRendererCapabilities({ includeInlineCatalogs })` / `getRendererDataModel()`) and
+runtime `addCatalog()`. Not covered: v0.9 / v0.9.1.
 
 Mapping notes that differ from a naive reading of the spec:
 
@@ -119,6 +120,35 @@ Mapping notes that differ from a naive reading of the spec:
 1. Every editable value is read from the data model and written back with `set(path, value)`.
 2. Literal props have no setter: `set()` returns `false` and the part keeps its value.
 3. `@checks` is evaluated by web_core's binder, never translated to `required` / `pattern`.
+
+## Host render hooks (not protocol)
+
+`Text` carries only `text`, and the three media components have no fallback field, so both switches
+are host-level: the agent cannot see them. In Svelte each hook is a **parameterised snippet** handed
+straight to `{@render}`:
+
+```svelte
+{#snippet md(text)}<div class="prose">{@html marked.parse(text)}</div>{/snippet}
+
+{#snippet mediaFallback(state)}
+  <div class="media-placeholder" data-status={state.status}>{state.description ?? state.variant}</div>
+{/snippet}
+
+<A2uiProvider store={a2ui.store} registry={a2ui.registry} renderText={md} renderMediaFallback={mediaFallback}>
+  <A2uiSurface surfaceId="main" />
+</A2uiProvider>
+```
+
+`createA2ui({ renderText, renderMediaFallback })` accepts the same pair and forwards it to
+`a2ui.mount()`. `state` is `{ status: "loading" | "error", variant, description?, node }`, produced by
+core's `mediaFallbackStateOf()` so all six adapters dispatch the same payload. Rules:
+
+- the native `<img>` / `<video>` / `<audio>` stays in the tree (only `hidden`), otherwise
+  `load` / `loadedmetadata` / `error` never arrive;
+- with a fallback configured, the loading state renders it too, so no empty native element flashes;
+- rendering nothing means the handle is not taken: `renderText` hides that text, `renderMediaFallback`
+  falls back to the native element;
+- no built-in Markdown, and `description` is never turned into an initial-letter placeholder.
 
 ## Styling
 
@@ -139,7 +169,7 @@ needs Vite + `@sveltejs/vite-plugin-svelte` (or SvelteKit); `tsc` / `esbuild` al
 - `Tabs` has no "default selected" — the protocol has no selected field, so it always starts on the
   first tab.
 - `Modal` open state is local view state; an agent cannot close an already open dialog from a message.
-- Capability negotiation, inline catalogs and v0.9 / v0.9.1 are not implemented.
+- v0.9 / v0.9.1 are not implemented.
 
 ## Development
 

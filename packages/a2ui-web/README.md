@@ -36,7 +36,7 @@ a2ui.process(messagesFromAgent) // createSurface / updateComponents / updateData
 pnpm add @ui-sdk-a2ui/web @ui-sdk/web @ui-sdk/core
 ```
 
-`@ui-sdk/web` 与 `@ui-sdk/core` 是 peer 依赖（`0.1.0-beta.24` 起），由宿主自己装——
+`@ui-sdk/web` 与 `@ui-sdk/core` 是 peer 依赖（`0.1.0-beta.25` 起），由宿主自己装——
 自定义元素与协议层只能有一份实例。包入口已经静态 import 了本适配器用到的
 `@ui-sdk/web/*` 副作用入口，宿主**不需要**再逐个 import 部件：
 
@@ -177,11 +177,49 @@ const a2ui = createA2ui({
 - `set("value", next)`：写回 dataModel，返回 `false` 表示该属性是字面量
 - `watch(update)`：注册重绘，注册时立刻执行一次
 - `cleanup(dispose)`：注册卸载清理，逆序执行
+- `host`：宿主渲染钩子（`renderText` / `renderMediaFallback`），见下一节
 
 **渲染函数必须返回稳定元素**：非法媒体 / 图标名时请隐藏自身并打
 `data-a2ui-invalid-media` / `data-a2ui-invalid-icon`，不要换返回另一个节点，
 否则 `watch()` 拿不到正确的宿主。自定义组件还需要在 catalog 里声明，否则
 `createSurface` 会因组件名不在白名单而被拒绝。
+
+## 宿主渲染钩子（非协议）
+
+协议里 `Text` 只有 `text`，三个媒体组件也没有"兜底内容"字段，所以这两个开关只能是宿主级的，
+agent 看不到。本包没有框架运行时，钩子直接返回 DOM 节点或字符串：
+
+```ts
+import { marked } from "marked"
+
+const a2ui = createA2ui({
+  renderText: (text) => {
+    const div = document.createElement("div")
+    div.className = "prose"
+    div.innerHTML = marked.parse(text) // 宿主自己负责消毒
+    return div
+  },
+  renderMediaFallback: (state) => {
+    const div = document.createElement("div")
+    div.className = "media-placeholder"
+    div.dataset.status = state.status
+    div.textContent = state.description ?? state.variant
+    return div
+  },
+})
+```
+
+`state` 是 `{ status: "loading" | "error", variant, description?, node }`，六个适配器用 core 的
+`mediaFallbackStateOf()` 派发同一份 payload。约定：
+
+- 原生 `<img>` / `<video>` / `<audio>` 始终留在 DOM 里（只是 `hidden`），否则收不到
+  `load` / `loadedmetadata` / `error`；返回的节点由适配器插入同一个容器，状态切换时按
+  `status + variant + description` 复用同一个节点，不会反复重建；
+- 配了 `renderMediaFallback` 时，加载中也会显示兜底，而不是先闪一下空的原生元素；
+- 返回 `null` 表示这一态不接管；`renderText` 返回空字符串同样表示不显示；
+- 渲染器不内置 Markdown，也绝不拿 `description` 猜首字母画占位图。
+
+组件作者在自定义组件里可以直接用 `ctx.host.renderText?.(...)` 复用同一份钩子。
 
 ## 与 React 版的对应关系
 
@@ -257,6 +295,6 @@ pnpm --filter @ui-sdk-a2ui/web build   # dist: ESM（单文件）+ .d.ts
 双向 RPC、动作 / 出站日志、agent bridge），
 `pnpm --filter @ui-sdk-example/a2ui-web-demo dev` 直接起。
 
-值转换（`inputs.ts`）、flex 布局（`layout.ts`）与 Tabs 展开（`tabs.ts`）目前在本包与
-React / Vue 适配器里各有一份同源副本；下个功能版本再统一提到
-`@ui-sdk-a2ui/core`，这样 core 不必为了删重复单独发版。
+值转换（`inputs.ts`）、flex 布局（`layout.ts`）与 Tabs 展开（`tabs.ts`）已经统一在
+`@ui-sdk-a2ui/core` 里；本包只保留 `src/inputs.ts` 一层转接（把 core 的 kebab-case 属性
+映射到自定义元素的属性名）。

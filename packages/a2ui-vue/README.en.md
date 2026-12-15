@@ -90,6 +90,9 @@ All 18 components and 14 functions the catalog declares now have an implementati
 a parity test in `src/index.test.ts` keeps the registry and the catalog in step. A component of a
 custom catalog that is not registered renders as a placeholder and does not take its siblings down.
 
+The renderer → agent side is covered too: `a2ui.store.getRendererCapabilities({ includeInlineCatalogs })`,
+`getRendererDataModel()`, and `addCatalog()` at runtime. v0.9 / v0.9.1 stay unsupported.
+
 Implementation choices worth knowing:
 
 | Component | ui-sdk parts | Notes |
@@ -103,6 +106,29 @@ Implementation choices worth knowing:
 | `ChoicePicker` | `RadioGroup` + `Radio` / `CheckboxGroup` + `Checkbox` | `value` is a `DynamicStringList`; a single choice is written back as a one-element array; `filterable` filters locally and never touches the data model |
 | `Slider` | `Slider` + `SliderControl/Track/Indicator/Thumb/Value` | **`steps` is a number of divisions**, `step = (max - min) / (steps - 1)` |
 | `DateTimeInput` | `DateInput` / `TimeInput` | one ISO 8601 value for every shape; date and time use `DateInput granularity="minute"`, no calendar popover |
+
+## Host render hooks (not protocol)
+
+`Text` carries only `text`, and the three media components have no "fallback content" field, so these
+two switches are host-level and invisible to the agent:
+
+```ts
+import { h } from "vue"
+
+const a2ui = createA2ui({
+  renderText: (text) => h("div", { innerHTML: marked.parse(text) }),
+  renderMediaFallback: (state) => h(MediaPlaceholder, { state }),
+})
+```
+
+`state` is `{ status: "loading" | "error", variant, description?, node }`; every adapter builds it with
+core's `mediaFallbackStateOf()` so the payload is identical across frameworks. Rules:
+
+- the native `<img>` / `<video>` / `<audio>` stays in the DOM (only `hidden`), otherwise `load` /
+  `loadedmetadata` / `error` never fire;
+- with `renderMediaFallback` configured, loading is delegated too, so the raw element never flashes empty;
+- `renderText` returning `null` hides the text; `renderMediaFallback` returning `null` hands that state back;
+- no Markdown parser is built in, and no placeholder is invented from the first letter of `description`.
 
 ## State rules
 

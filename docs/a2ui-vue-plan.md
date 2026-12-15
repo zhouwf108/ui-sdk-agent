@@ -12,7 +12,7 @@
 >
 > 包落在 `packages/a2ui-core/`（协议层）与 `packages/a2ui-vue/`（Vue 适配），用法见包内 `README.md`。
 >
-> 基线：A2UI 协议 **1.0** · `@ui-sdk/vue` 0.1.0-beta.24 · Vue 3.5 · pnpm workspace（`packages/*`）
+> 基线：A2UI 协议 **1.0** · `@ui-sdk/vue` 0.1.0-beta.25 · Vue 3.5 · pnpm workspace（`packages/*`）
 
 ---
 
@@ -74,7 +74,7 @@
 | 图标库（`Icon`） | 不绑定 lucide；basic catalog 的 `Icon` 本身支持 `svgPath` | 内置 64 个枚举的 path（见 §3） |
 | 主题 / `surfaceProperties` | 1.0 已移除，视觉归宿主 | 永不 |
 | 服务端渲染 A2UI | 消息流是运行时的；SSR 只渲染空 surface 外壳 | 不需要 |
-| 媒体兜底（`Image` / `Video` 的加载中与失败态） | 原生元素的默认行为已能用；`A2uiContext` 是导出类型，钩子形状未定 | v0.2，见 §2.3 |
+| 媒体兜底（`Image` / `Video` 的加载中与失败态） | 原生元素的默认行为已能用；`A2uiContext` 是导出类型，钩子形状未定 | 已在 `0.1.0-beta.2` 以宿主钩子 `renderMediaFallback` 提供（见 §2.3） |
 | Devtools / 消息回放 | 属调试工具，不是库能力 | v0.4 视需求 |
 
 ### 2.3 v0.2+ 候选
@@ -82,20 +82,33 @@
 - Nuxt 模块（对齐 `@ui-sdk/vue/nuxt` 的自动导入体验）
 - 与 driver 的可选集成：`action` 上挂 `policy` / `confirm`
 - v0.9.1 兼容分支
-- 能力协商：`getRendererCapabilities` / `getRendererDataModel`、inline catalogs
-- `renderMediaFallback`：宿主决定「图没加载出来时显示什么」的钩子。与 `renderText` 同族，放 `A2uiContext` 上（宿主级、一次配置全站生效），计划签名：
+
+#### 已在 `0.1.0-beta.2` 完成
+
+- **能力协商**：`store.getRendererCapabilities({ includeInlineCatalogs })` / `getRendererDataModel()`，
+  以及运行时 `addCatalog()` 与 `Catalog.derive`。协议里没有独立的"tell me your capabilities"消息，
+  握手由宿主走自己的传输。
+- **`renderMediaFallback`**：宿主决定「图没加载出来时显示什么」的钩子，与 `renderText` 同族，
+  放 `A2uiContext` / `createA2ui` 的 options 上（宿主级、一次配置全站生效）。最终签名：
   ```ts
+  renderText?: (text: string) => TRender
   renderMediaFallback?: (state: {
     status: "loading" | "error"
     variant: string
     description?: string
     node: ComponentNode
-  }) => unknown
+  }) => TRender
   ```
-  - **不是协议欠账**：`Image` 只有 `url` / `description` / `fit` / `variant`，没有兜底字段。加 per-node 字段会破坏 basic 18 的 parity，所以只能走宿主钩子；agent 看不到它，因此不算协议扩展。
-  - **为什么不在 v0.1**：没有消费者报告过破图难看；而 `A2uiContext` 是导出类型，形状一旦发出去就会锁死。真正要定的是「谁提供内容」，不是「能不能做」——渲染器绝不能拿 `description` 首字母猜 initials。
-  - **未决项**：① 范围只覆盖 `Image`，还是 `Video` 的 poster、`AudioPlayer` 失败也算；② 全 variant 生效还是只 `variant === "avatar"`（大图在 `AvatarImage` 里加载完成前是隐藏的，会丢掉原生 `<img>` 的渐进显示）；③ 返回 VNode 还是字符串、同步还是异步；④ 是否改用 `Avatar` + `AvatarFallback`，以及等价的 `delay` 防闪语义；⑤ SSR 时只能先出 loading 态，水合后缓存命中会闪一下。
-  - **触发条件**：有真实消费者提这个需求，或做 `renderText` 时一起收口，让两个宿主钩子的命名、状态传参、SSR 行为统一一次。
+  `TRender` 按框架实例化：Vue `VNodeChild`、React `ReactNode`、Solid `JSX.Element`、
+  Angular `TemplateRef`（`$implicit` 传值）、Web Components `Node | string`；Svelte 写成带参数的
+  snippet（`Snippet<[string]>` / `Snippet<[A2uiMediaFallbackState]>`），不进 `A2uiHostHooks<TRender>` 泛型。
+  - **不是协议欠账**：`Image` 只有 `url` / `description` / `fit` / `variant`，没有兜底字段。加 per-node
+    字段会破坏 basic 18 的 parity，所以只能走宿主钩子；agent 看不到它，因此不算协议扩展。
+  - 定下来的几件事：① 覆盖 `Image` / `Video` / `AudioPlayer` 三个媒体组件；② 全 variant 生效，
+    外观由宿主自己的占位组件决定；③ 原生元素保留在 DOM 里（只 `hidden`），否则收不到
+    `load` / `loadedmetadata` / `error`；④ 没有走 `Avatar` + `AvatarFallback` —— 那会锁死一种外观，
+    也会丢掉原生 `<img>` 的渐进显示；⑤ SSR 首帧就是 loading 态，水合后缓存命中会切回原生元素。
+  - 渲染器绝不拿 `description` 首字母猜 initials，也不内置 Markdown。
 
 ---
 
@@ -106,8 +119,8 @@
 | 类型 | 包 | 版本 | 理由 |
 | --- | --- | --- | --- |
 | **dependency** | `@a2ui/web_core` | `^0.17.0` | 协议解析、schema 校验、dataModel、函数求值、消息处理。**注意包版本 0.17 ≠ 协议版本 1.0** |
-| peer | `@ui-sdk/vue` | `^0.1.0-beta.24` | 全部 UI 部件 |
-| peer | `@ui-sdk/core` | `^0.1.0-beta.24` | `@ui-sdk/vue` 的 peer，宿主需同装 |
+| peer | `@ui-sdk/vue` | `^0.1.0-beta.25` | 全部 UI 部件 |
+| peer | `@ui-sdk/core` | `^0.1.0-beta.25` | `@ui-sdk/vue` 的 peer，宿主需同装 |
 | peer | `vue` | `>=3.5` | 与 `@ui-sdk/vue` 保持一致 |
 
 `@a2ui/web_core` 是唯一硬依赖。它已在 npm 上发布 0.17.0，导出 `./v1_0`、`./catalog`、`./processing`、`./resolution`、`./reactivity`、`./rpc` 等子入口。
@@ -312,15 +325,15 @@ packages/a2ui-vue/             # 只做 Vue 适配
 ```json
 {
   "name": "@ui-sdk-a2ui/vue",
-  "version": "0.1.0-beta.1",
+  "version": "0.1.0-beta.2",
   "type": "module",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "files": ["src/**/*.ts", "src/**/*.vue", "src/**/*.json", "!src/**/*.test.ts", "docs", "README.md", "README.en.md"],
   "sideEffects": false,
   "peerDependencies": {
-    "@ui-sdk/core": ">=0.1.0-beta.24 <0.2",
-    "@ui-sdk/vue": ">=0.1.0-beta.24 <0.2",
+    "@ui-sdk/core": ">=0.1.0-beta.25 <0.2",
+    "@ui-sdk/vue": ">=0.1.0-beta.25 <0.2",
     "vue": ">=3.5"
   },
   "dependencies": { "@a2ui/web_core": "^0.17.0" },
@@ -349,33 +362,35 @@ packages/a2ui-vue/             # 只做 Vue 适配
 
 ## 11. 多框架演进：`a2ui-react` / `a2ui-svelte` 怎么接
 
-> 状态（2026-12-14）：六个适配包全部落地，统一 `0.1.0-beta.1`，协议层共用 `@ui-sdk-a2ui/core`。
+> 状态（2026-12-15）：六个适配包全部落地，统一 `0.1.0-beta.2`，协议层共用 `@ui-sdk-a2ui/core`。
 >
 > | 包 | 包内测试 | demo 消费者测试 | 产物形态 |
 > | --- | --- | --- | --- |
-> | `a2ui-vue` | 31 | 7 | esbuild 打包 ESM + `vue-tsc` 声明 |
-> | `a2ui-react` | 20 | 7 | esbuild 打包 ESM + `tsc` 声明 |
-> | `a2ui-svelte` | 25 | 9 | `svelte-package`：转发 `.svelte` + JS/d.ts，宿主插件编译 |
-> | `a2ui-solid` | 26 | 6 | vite lib 打包 ESM + `tsc` 声明（Solid 2 / `@solidjs/web` client 条件） |
-> | `a2ui-angular` | 26 | 7 | `ngc` AOT 全量编译 + 扩展名修正（上游 `@ui-sdk/angular` 是 partial 声明，需 Linker） |
-> | `a2ui-web` | 53 | 7 | esbuild 单文件 ESM + `tsc` 声明；入口副作用注册 `<ui-*>` 自定义元素，不支持 SSR |
+> | `a2ui-core` | 23 | — | esbuild 打包 ESM + `tsc` 声明 |
+> | `a2ui-vue` | 34 | 7 | esbuild 打包 ESM + `vue-tsc` 声明 |
+> | `a2ui-react` | 23 | 7 | esbuild 打包 ESM + `tsc` 声明 |
+> | `a2ui-svelte` | 28 | 9 | `svelte-package`：转发 `.svelte` + JS/d.ts，宿主插件编译 |
+> | `a2ui-solid` | 29 | 6 | vite lib 打包 ESM + `tsc` 声明（Solid 2 / `@solidjs/web` client 条件） |
+> | `a2ui-angular` | 29 | 7 | `ngc` AOT 全量编译 + 扩展名修正（上游 `@ui-sdk/angular` 是 partial 声明，需 Linker） |
+> | `a2ui-web` | 63 | 7 | esbuild 单文件 ESM + `tsc` 声明；入口副作用注册 `<ui-*>` 自定义元素，不支持 SSR |
 >
-> **值转换 / 布局 / Tabs 展开目前每个适配器各留一份同源副本**（文件头注明），下个功能版本统一提到 core。
+> **值转换 / 布局 / Tabs 展开已统一到 core**：`inputs.ts` / `layout.ts` / `tabs.ts` 只有一份实现，
+> 适配器最多留一层薄转接（Vue / React / Svelte 的 `layout.ts` 把 core 的 kebab-case 转成 camelCase，
+> Web 的 `inputs.ts` 把属性名映射到自定义元素）。
 >
-> 上游版本仍统一钉 `@ui-sdk/*` **0.1.0-beta.24**；beta.25 改过 `--ui-ring` 与 number-input 规则，
-> 升级会同时改变六个 demo 的观感。等六个适配包都发过版本后，在**同一个版本**里集中做三件事：
-> 把 `inputs` / `layout` / `tabs` 提到 core、依赖升到 beta.25、跟着补适配扩展。
-> 版本一致性由 `pnpm check:deps` 守：所有 `packages/a2ui-*` 与 `apps/a2ui-*-demo` 的上游 `@ui-sdk/*` 必须同版本。
+> 上游版本统一钉 `@ui-sdk/*` **0.1.0-beta.25**（`0.1.0-beta.2` 这一轮一起升的，beta.25 改过 `--ui-ring`，
+> 所以六个 demo 的聚焦描边与弹窗观感跟着变了）。版本一致性由 `pnpm check:deps` 守：
+> 所有 `packages/a2ui-*` 与 `apps/a2ui-*-demo` 的上游 `@ui-sdk/*` 必须同版本。
 
 ### 11.1 先看事实
 
-| 包 | 版本 | exports 入口 | peer |
-| --- | --- | --- | --- |
-| `@ui-sdk/vue` | 0.1.0-beta.24 | 71 | `vue >=3.5`、`@ui-sdk/core` |
-| `@ui-sdk/react` | 0.1.0-beta.24 | 69 | `react/react-dom >=19`、`@types/react`、`@ui-sdk/core` |
-| `@ui-sdk/svelte` | 0.1.0-beta.24 | 70 | `svelte >=5.33`、`@ui-sdk/core` |
-| `@ui-sdk/solid` | 0.1.0-beta.24 | 同构 | `solid-js ^2`、`@solidjs/web ^2` |
-| `@ui-sdk/web` | 0.1.0-beta.24 | 同构 | 无框架运行时，`@ui-sdk/core` |
+| 包 | 版本 | peer |
+| --- | --- | --- |
+| `@ui-sdk/vue` | 0.1.0-beta.25 | `vue >=3.5`、`@ui-sdk/core` |
+| `@ui-sdk/react` | 0.1.0-beta.25 | `react/react-dom >=19`、`@types/react`、`@ui-sdk/core` |
+| `@ui-sdk/svelte` | 0.1.0-beta.25 | `svelte >=5.33`、`@ui-sdk/core` |
+| `@ui-sdk/solid` | 0.1.0-beta.25 | `solid-js ^2`、`@solidjs/web ^2` |
+| `@ui-sdk/web` | 0.1.0-beta.25 | 无框架运行时，`@ui-sdk/core` |
 
 - 入口一一对应（Vue 多出来的只有 `.` 与 `./nuxt`）
 - 实测 `@ui-sdk/react` 的 `dist/dialog.d.ts`：`Dialog`、`DialogTrigger`、`DialogBackdrop`、`DialogContent`、`DialogTitle`、`DialogDescription`、`DialogClose` —— **与 Vue 完全同名**
@@ -543,11 +558,17 @@ protocol 升版（1.0 / 0.9.1 分支）也不该拉着 driver 一起解释。代
 demo 走的是包的公开入口 `dist`，所以命令前会自动构建（`predev` / `prebuild` / `pretypecheck` / `pretest`）：
 
 ```bash
-pnpm build:a2ui       # core → vue
-pnpm dev:a2ui-demo    # 起 demo
-pnpm build:a2ui-demo  # vue-tsc -b && vite build
-pnpm test:a2ui-demo   # 消费者冒烟测试
+pnpm build:a2ui vue          # 只建 core + vue（demo 的 pre* 都走这个形态）
+pnpm build:a2ui              # 七个包全建：根 typecheck 与发版前用
+pnpm dev:a2ui-vue-demo       # 起 demo（predev 自动建 core + vue）
+pnpm build:a2ui-vue-demo     # vue-tsc -b && vite build
+pnpm test:a2ui-vue-demo      # 消费者冒烟测试
 ```
+
+`scripts/build-a2ui.mjs` 的位置参数是适配器名，`core` 始终自动带上；六个 demo 的 `pre*`
+都按 `pnpm -w build:a2ui <自己>` 调用。**不要**在 demo 里按 `@ui-sdk-a2ui/*` 通配全量建：
+每个包的 `prebuild` 都会先清空 `dist`，启动一个 demo 会把其他包（甚至正在跑的其他 demo）
+的产物一起删了重建。
 
 ### 12.2 实测结果（Vite 8.4.1 / Vue 3.5.47 / pnpm 10.28.2）
 
@@ -638,8 +659,7 @@ v0.1 只做了"消息进来 → 界面出来"。1.0 的另一半是函数可以�
 action 双通道 + wire 形态）；demo 新增第 4 块 `rpc` surface 与「出站消息」面板，浏览器里
 点「查询客户」能看到完整的 `callAgentFunction` 信封、按钮 pending、以及 mock agent 回写的结果。
 
-仍未接：能力协商（`getRendererCapabilities` / `getRendererDataModel`）、inline catalogs、
-v0.9 / v0.9.1。
+仍未接：v0.9 / v0.9.1（能力协商与 inline catalogs 已在 `0.1.0-beta.2` 补上，见 §2.3）。
 
 ### 12.7 发布形态：`dist` + 元数据
 

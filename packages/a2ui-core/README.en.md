@@ -48,6 +48,42 @@ console.log(surface?.dataModel)
 
 The adapter bridges `surface` changes into its own reactivity (Vue uses `effect` + `shallowRef`).
 
+## Capability negotiation
+
+The renderer → agent direction has exactly these two read-only calls. The protocol has no inbound
+"tell me your capabilities" message, so the handshake goes out over the host's own transport:
+
+```ts
+const capabilities = store.getRendererCapabilities({ includeInlineCatalogs: true })
+// { "1.0": { supportedCatalogIds: [...], inlineCatalogs?: [...] } }
+
+const snapshot = store.getRendererDataModel() // only surfaces created with sendDataModel
+```
+
+- `versions` defaults to `["1.0"]`: this package implements 1.0 only, so no other version belongs in the declaration.
+- `includeInlineCatalogs` inlines each catalog's `toJson()`, letting the agent generate payloads for custom components directly.
+- `store.addCatalog(catalog)` adds a catalog at runtime. Two boundaries: surfaces that already exist keep
+  the catalogs they were created with, and registering the same id again throws `A2uiCatalogError`.
+  Change a definition with `uiSdkCatalog.derive({ catalogId })` instead (a derived catalog does not inherit instructions).
+
+## Host render hooks
+
+`renderText` for `Text` and `renderMediaFallback` for media are **not protocol fields**: they are
+host-level switches the agent cannot see. Core only ships the types and `mediaFallbackStateOf()`; the
+rendering happens in each adapter.
+
+```ts
+import type { A2uiHostHooks } from "@ui-sdk-a2ui/core"
+
+// every adapter instantiates TRender with its own node type
+type Hooks = A2uiHostHooks<unknown>
+```
+
+`state = { status: "loading" | "error", variant, description?, node }`; returning `null` means "this
+state is yours to render natively". The renderer ships no Markdown parser and never invents a
+placeholder from the first letter of `description`.
+
+
 ## Hard constraint
 
 Nothing under `src/**` may `import "vue"` or reference `.vue`. A source-scanning test in core guards
@@ -63,6 +99,6 @@ waiting for a timeout.
 
 ## Version
 
-`0.1.0-beta.1` targets A2UI **1.0**. 0.9 / 0.9.1 are not supported.
+`0.1.0-beta.2` targets A2UI **1.0**. 0.9 / 0.9.1 are not supported.
 
 Apache-2.0.

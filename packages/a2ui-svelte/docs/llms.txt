@@ -5,7 +5,7 @@
 > appears in createAgent().snapshot() and stays operable by the page agent.
 
 - Protocol: A2UI 1.0 (`@`-prefixed binding keys, `catalogId` = basic catalog)
-- Peer: @ui-sdk/svelte >=0.1.0-beta.24, @ui-sdk/core >=0.1.0-beta.24, svelte >=5.33
+- Peer: @ui-sdk/svelte >=0.1.0-beta.25, @ui-sdk/core >=0.1.0-beta.25, svelte >=5.33
 - Dependency: @ui-sdk-a2ui/core (protocol layer + catalog, shared with the react / vue adapters)
 
 ## Install
@@ -149,11 +149,28 @@ the point of being unusable without it; override them with equal-or-higher prece
 sources forwarded for the host's Svelte plugin. `@ui-sdk/core`, `@ui-sdk/svelte` and `svelte` are
 external. A consumer needs Vite + `@sveltejs/vite-plugin-svelte` (or SvelteKit).
 
+## Host hooks (not protocol)
+
+`Text` has only `text`; `Image` / `Video` / `AudioPlayer` have no fallback field. Both switches are
+host-level and invisible to the agent. In Svelte each hook is a parameterised snippet:
+
+```svelte
+{#snippet md(text)}<div class="prose">{@html marked.parse(text)}</div>{/snippet}
+{#snippet media(state)}<div data-status={state.status}>{state.description ?? state.variant}</div>{/snippet}
+<A2uiProvider {store} {registry} renderText={md} renderMediaFallback={media}><A2uiSurface surfaceId="main" /></A2uiProvider>
+```
+
+`createA2ui({ renderText, renderMediaFallback })` takes the same pair for `a2ui.mount()`.
+`state = { status: "loading" | "error", variant, description?, node }`, produced by core's
+`mediaFallbackStateOf()`. The native media element stays in the tree (`hidden`) so
+`load` / `loadedmetadata` / `error` still fire. No built-in Markdown.
+
 ## Boundaries
 
 - Not included: UI generation / Express DSL (`@a2ui/agent`), transport (SSE / AG-UI / A2A), theme,
   SSR app shell, v0.9 / v0.9.1 compatibility, driver integration.
-- Protocol gaps still open: capability negotiation (`getRendererCapabilities` / `getRendererDataModel`),
-  inline catalogs, a default tab index, closing an open `Modal` from a message.
+- Protocol gaps still open: v0.9 / v0.9.1, a default tab index, closing an open `Modal` from a message.
+  Capability negotiation (`getRendererCapabilities` / `getRendererDataModel`), runtime `addCatalog()`
+  and the host hooks above are wired.
 - Media URLs: `http:` / `https:` / `data:image|video|audio` and relative paths only.
 - `packages/a2ui-core/src/**` never imports Svelte; only `packages/a2ui-svelte/src/**` does.

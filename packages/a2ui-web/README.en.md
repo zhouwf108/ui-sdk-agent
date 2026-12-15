@@ -37,7 +37,7 @@ a2ui.process(messagesFromAgent) // createSurface / updateComponents / updateData
 pnpm add @ui-sdk-a2ui/web @ui-sdk/web @ui-sdk/core
 ```
 
-`@ui-sdk/web` and `@ui-sdk/core` are peer dependencies (from `0.1.0-beta.24`) installed by the
+`@ui-sdk/web` and `@ui-sdk/core` are peer dependencies (from `0.1.0-beta.25`) installed by the
 host — there must be exactly one instance of the custom elements and of the protocol layer.
 
 The package entry statically imports the `@ui-sdk/web/*` side-effect entries this adapter needs, so
@@ -189,11 +189,48 @@ const a2ui = createA2ui({
 - `set("value", next)`: write back to the data model, `false` when the prop is a literal
 - `watch(update)`: register a redraw; runs once immediately on registration
 - `cleanup(dispose)`: register teardown work, executed in reverse order
+- `host`: the host render hooks (`renderText` / `renderMediaFallback`), see the next section
 
 **Renderers must return a stable element**: for an invalid media URL or icon name, hide the element
 and mark it with `data-a2ui-invalid-media` / `data-a2ui-invalid-icon` instead of returning a
 different node — otherwise `watch()` is bound to the wrong host. A custom component must also be
 declared in the catalog, or `createSurface` rejects it as unknown.
+
+## Host render hooks (not protocol)
+
+`Text` carries only `text`, and the three media components have no fallback field, so both switches
+are host-level: the agent cannot see them. This package has no framework runtime, so the hooks return
+DOM nodes or strings:
+
+```ts
+const a2ui = createA2ui({
+  renderText: (text) => {
+    const div = document.createElement("div")
+    div.className = "prose"
+    div.innerHTML = marked.parse(text) // sanitising is the host's job
+    return div
+  },
+  renderMediaFallback: (state) => {
+    const div = document.createElement("div")
+    div.className = "media-placeholder"
+    div.dataset.status = state.status
+    div.textContent = state.description ?? state.variant
+    return div
+  },
+})
+```
+
+`state` is `{ status: "loading" | "error", variant, description?, node }`, produced by core's
+`mediaFallbackStateOf()` so all six adapters dispatch the same payload. Rules:
+
+- the native `<img>` / `<video>` / `<audio>` stays in the DOM (only `hidden`), otherwise
+  `load` / `loadedmetadata` / `error` never arrive; the returned node is mounted into the same
+  container and reused across state changes keyed by `status + variant + description`;
+- with a fallback configured, the loading state renders it too, so no empty native element flashes;
+- returning `null` means the handle is not taken; `renderText` returning an empty string hides the text;
+- no built-in Markdown, and `description` is never turned into an initial-letter placeholder.
+
+Custom components can reuse the same hooks through `ctx.host.renderText?.(...)`.
 
 ## Relationship to the React package
 
@@ -276,6 +313,6 @@ pnpm --filter @ui-sdk-a2ui/web build   # dist: single-file ESM + .d.ts
 bidirectional RPC, action / outbound logs, agent bridge); start it with
 `pnpm --filter @ui-sdk-example/a2ui-web-demo dev`.
 
-Value coercion (`inputs.ts`), flex layout (`layout.ts`) and Tabs expansion (`tabs.ts`) currently
-exist as one same-source copy per adapter (this package, React, Vue); a later feature release moves
-them into `@ui-sdk-a2ui/core`, so core need not ship a version just to delete the duplication.
+Value coercion (`inputs.ts`), flex layout (`layout.ts`) and Tabs expansion (`tabs.ts`) already live in
+`@ui-sdk-a2ui/core`; this package keeps only a thin `src/inputs.ts` mapping core's kebab-case props
+onto custom-element attribute names.

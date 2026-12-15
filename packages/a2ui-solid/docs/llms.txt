@@ -5,7 +5,7 @@
 > createAgent().snapshot() and stays operable by the page agent.
 
 - Protocol: A2UI 1.0 (`@`-prefixed binding keys, `catalogId` = basic catalog)
-- Peer: @ui-sdk/solid >=0.1.0-beta.24, @ui-sdk/core >=0.1.0-beta.24, solid-js ^2, @solidjs/web ^2
+- Peer: @ui-sdk/solid >=0.1.0-beta.25, @ui-sdk/core >=0.1.0-beta.25, solid-js ^2, @solidjs/web ^2
 - Dependency: @ui-sdk-a2ui/core (protocol layer + catalog, shared with every sibling adapter)
 
 ## Install
@@ -94,7 +94,21 @@ props have no setter (`set()` returns `false`). `@checks` is evaluated by web_co
 No CSS is injected, no Tailwind required. Minimal inline flex for layout; style through
 `[data-a2ui-component]` / `[data-a2ui-surface]`, or `@ui-sdk/core/web.css`.
 
+## Host hooks (not protocol)
+
+`Text` has only `text`; `Image` / `Video` / `AudioPlayer` have no fallback field. Both switches are
+host-level and invisible to the agent, passed to `createA2ui` and returning `JSX.Element`:
+
+```tsx
+createA2ui({ renderText: (text) => <Markdown source={text} />, renderMediaFallback: (state) => <MediaPlaceholder state={state} /> })
+```
+
+`state = { status: "loading" | "error", variant, description?, node }`, produced by core's
+`mediaFallbackStateOf()`. The native media element stays in the tree (`hidden`) so
+`load` / `loadedmetadata` / `error` still fire; `null` means "not taken". No built-in Markdown.
+
 ## Boundaries
 
 Not included: generation (`@a2ui/agent`), transport, theme, SSR app shell, v0.9 compatibility. Open
-gaps: Tabs default tab, closing an open Modal, capability negotiation, inline catalogs.
+gaps: Tabs default tab, closing an open Modal, v0.9 / v0.9.1. Capability negotiation, runtime
+`addCatalog()` and the host hooks above are wired.

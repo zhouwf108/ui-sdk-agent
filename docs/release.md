@@ -193,6 +193,20 @@ git status --short            # 仍为空
 
 ---
 
+## 本轮：`0.1.0-beta.2` 与 `beta.1` 的差异
+
+- **七个包全部 bump**：core 新增能力协商 API、把 `inputs` / `layout` / `tabs` 收进 core，六个适配器
+  都改了宿主钩子与上游依赖，所以这一轮没有"跳过已发布包"的情况，七个 tag 都是新的。
+- **上游集体升到 `@ui-sdk/*` beta.25**：适配器与六个 demo 引用的上游版本必须一致，`check:deps` 会拦。
+  beta.25 把 `--ui-ring` 从 `oklch(0.913 0 0)` 改成 `oklch(0.55 0 0)`，demo 里聚焦描边与弹窗观感会变，
+  发布前人工过一眼。
+- **新增公开 API**：`@ui-sdk-a2ui/core` 的 `getRendererCapabilities` / `getRendererDataModel` /
+  `addCatalog` / `Catalog.derive` / `A2uiHostHooks`；六个适配器的 `createA2ui` 都接受
+  `renderText` / `renderMediaFallback`。检查发布清单时留意新增文件（`host.ts`、`mediaFallback.ts`
+  等），tarball 文件数以 `check:publish` 输出为准，不写死在文档里。
+
+---
+
 ## 不要做
 
 | 禁止 | 原因 |

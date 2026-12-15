@@ -12,7 +12,7 @@
 
 | Import | Contents |
 | --- | --- |
-| `@ui-sdk-a2ui/core` | store, registry, binding/validation/children helpers, outbound, errors |
+| `@ui-sdk-a2ui/core` | store, registry, binding/validation/children helpers, outbound, errors, capability negotiation, host hook types |
 | `@ui-sdk-a2ui/core/catalog` | `createUiSdkCatalog`, `uiSdkCatalog`, `uiSdkCatalogJson`, `UI_SDK_CATALOG_ID` |
 | `@ui-sdk-a2ui/core/catalog.json` | basic catalog as JSON, for the agent side |
 
@@ -46,6 +46,9 @@ Options: `catalogs`, `onAction`, `onError`, `onOutbound`, `agentCallTimeoutMs` (
 | `subscribeActions(fn)` | Every action, regardless of surface |
 | `subscribeErrors(fn)` / `subscribeOutbound(fn)` | Diagnostics and outbound messages |
 | `readData(surfaceId, path)` | Read the dataModel |
+| `getRendererCapabilities({ versions?, includeInlineCatalogs? })` | Renderer → agent declaration; defaults to `["1.0"]` |
+| `getRendererDataModel(version?)` | Snapshot of surfaces created with `sendDataModel` |
+| `addCatalog(catalog)` / `catalogs` | Runtime catalog registration; existing surfaces keep their own list |
 | `cancelSurfaceCalls(surfaceId)` | Cancel in-flight agent calls |
 | `deleteSurface(id)` / `dispose()` | Teardown |
 
@@ -71,6 +74,23 @@ Never keep a local copy of a bound value: write through `setters[key](value)`.
 renderer. `createUiSdkCatalog({ functions, agentFunctions })` derives one:
 `functions` override local implementations; `agentFunctions` declare `{ name, schema?, returnType?,
 description?, requiresUserActivation? }` with no local body, so calls route to the agent.
+
+`Catalog.derive()` is an instance method: `uiSdkCatalog.derive({ catalogId })`. A derived catalog does
+not inherit `instructions`, and the same catalog id cannot be registered twice (`A2uiCatalogError`).
+
+## Host render hooks
+
+`A2uiHostHooks<TRender>` has two optional, non-protocol switches every adapter exposes:
+
+| Hook | Signature | Notes |
+| --- | --- | --- |
+| `renderText` | `(text: string) => TRender` | whole `Text` content, e.g. Markdown |
+| `renderMediaFallback` | `(state: A2uiMediaFallbackState) => TRender` | `Image` / `Video` / `AudioPlayer` |
+
+`state = { status: "loading" | "error", variant, description?, node }`, built by
+`mediaFallbackStateOf(node, values, status, variant?)` so all adapters send the same payload.
+Returning `null` / `undefined` means "do not take over this state". Keep the native media element in
+the DOM (`hidden`) so `load` / `loadedmetadata` / `error` still fire.
 
 Agent-function schemas must accept both a literal and a binding, e.g.
 `oneOf: [{ type: "string" }, { type: "object", properties: { "@path": { type: "string" } } }]`.
@@ -108,4 +128,4 @@ Rules that are easy to get wrong:
 
 ## Version
 
-`0.1.0-beta.1` targets A2UI **1.0**.
+`0.1.0-beta.2` targets A2UI **1.0**.

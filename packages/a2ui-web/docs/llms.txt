@@ -7,7 +7,7 @@
 > by the page agent.
 
 - Protocol: A2UI 1.0 (`@`-prefixed binding keys, `catalogId` = basic catalog)
-- Peer: @ui-sdk/web >=0.1.0-beta.24, @ui-sdk/core >=0.1.0-beta.24
+- Peer: @ui-sdk/web >=0.1.0-beta.25, @ui-sdk/core >=0.1.0-beta.25
 - Dependency: @ui-sdk-a2ui/core (protocol layer + catalog, shared with the react/vue adapters)
 - Environment: browser / DOM only. Importing the package registers custom elements.
 
@@ -188,13 +188,31 @@ targets `[data-a2ui-component="..."]` / `[data-a2ui-surface]`, or `@ui-sdk/core/
 default look. `Divider` and `Slider` carry minimal inline geometry because their elements are
 headless to the point of being unusable without it; override them with equal-or-higher precedence.
 
+## Host hooks (not protocol)
+
+`Text` has only `text`; `Image` / `Video` / `AudioPlayer` have no fallback field. Both switches are
+host-level and invisible to the agent. With no framework runtime the hooks return `Node | string`:
+
+```ts
+createA2ui({
+  renderText: (text) => { const el = document.createElement("div"); el.innerHTML = marked.parse(text); return el },
+  renderMediaFallback: (state) => { const el = document.createElement("div"); el.dataset.status = state.status; return el },
+})
+```
+
+`state = { status: "loading" | "error", variant, description?, node }`, produced by core's
+`mediaFallbackStateOf()`. The native media element stays in the DOM (`hidden`) so
+`load` / `loadedmetadata` / `error` still fire; the returned node is mounted beside it and reused per
+`status + variant + description`. `null` means "not taken". Custom components reach the same hooks
+through `ctx.host`. No built-in Markdown.
+
 ## Boundaries
 
 - Not included: UI generation / Express DSL (`@a2ui/agent`), transport (SSE / AG-UI / A2A), theme,
   SSR, v0.9 / v0.9.1 compatibility, driver integration.
-- Protocol gaps still open: capability negotiation (`getRendererCapabilities` /
-  `getRendererDataModel`), inline catalogs. `callAgentFunction` / `rendererFunctionResponse` /
-  `error` are wired.
+- Protocol gaps still open: v0.9 / v0.9.1 only. `callAgentFunction` / `rendererFunctionResponse` /
+  `error`, capability negotiation (`getRendererCapabilities` / `getRendererDataModel`), runtime
+  `addCatalog()` and the host hooks above are wired.
 - Media URLs: `http:` / `https:` / `data:image|video|audio` and relative paths only.
 - jsdom needs test-side patches (`attachInternals` form methods, `CSS.escape`, `CSS.supports`, Web
   Animations); see `src/test-setup.ts`.

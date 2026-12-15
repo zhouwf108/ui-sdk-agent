@@ -5,7 +5,7 @@
 > ui-sdk part, so it appears in createAgent().snapshot() and stays operable by the page agent.
 
 - Protocol: A2UI 1.0 (`@`-prefixed binding keys, `catalogId` = basic catalog)
-- Peer: @ui-sdk/angular >=0.1.0-beta.24, @ui-sdk/core >=0.1.0-beta.24, @angular/core >=22
+- Peer: @ui-sdk/angular >=0.1.0-beta.25, @ui-sdk/core >=0.1.0-beta.25, @angular/core >=22
 - Optional peer: @angular/platform-browser (only for mount())
 - Dependency: @ui-sdk-a2ui/core (protocol layer + catalog, shared with every sibling adapter)
 
@@ -101,8 +101,26 @@ No CSS is injected and Tailwind is not required. Layout uses minimal inline flex
 `[data-a2ui-component]` / `[data-a2ui-surface]`, or `@ui-sdk/core/web.css`. `Divider` and `Slider`
 carry minimal inline geometry because their upstream parts are headless.
 
+## Host hooks (not protocol)
+
+`Text` has only `text`; `Image` / `Video` / `AudioPlayer` have no fallback field. Both switches are
+host-level and invisible to the agent. Angular hooks return a `TemplateRef` (`$implicit` carries the
+value, so templates use `let-text` / `let-state`):
+
+```ts
+readonly a2ui = createA2ui({ renderText: () => this.md, renderMediaFallback: () => this.media })
+```
+
+```html
+<ng-template #md let-text><div class="prose" [innerHTML]="toHtml(text)"></div></ng-template>
+```
+
+`state = { status: "loading" | "error", variant, description?, node }`, produced by core's
+`mediaFallbackStateOf()`. The native media element stays in the template (`hidden`) so
+`load` / `loadedmetadata` / `error` still fire; `null` means "not taken". No built-in Markdown.
+
 ## Boundaries
 
 Not included: UI generation (`@a2ui/agent`), transport (SSE / AG-UI / A2A), theme, SSR app shell,
 v0.9 compatibility, driver integration. Open protocol gaps: Tabs default tab, closing an open Modal,
-capability negotiation, inline catalogs.
+v0.9 / v0.9.1. Capability negotiation, runtime `addCatalog()` and the host hooks above are wired.

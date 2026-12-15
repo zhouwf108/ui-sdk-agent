@@ -194,8 +194,9 @@ await a2ui.processAsync(messages, { userActivated: true })
 
 协议侧覆盖与 React 版一致：1.0 的消息渲染（`createSurface` / `updateComponents` /
 `updateDataModel` / `deleteSurface`）、`@path` / `@call` 求值、`@checks` / `@accessibility`，
-以及双向 RPC（`callAgentFunction` / `agentFunctionResponse` / `callRendererFunction` / `error` 回传）。
-**未接**能力协商、inline catalogs 与 v0.9 / v0.9.1 历史协议。
+以及双向 RPC（`callAgentFunction` / `agentFunctionResponse` / `callRendererFunction` / `error` 回传），
+以及渲染器能力声明（`a2ui.store.getRendererCapabilities({ includeInlineCatalogs })` /
+`getRendererDataModel()`）与运行时 `addCatalog()`。**未接**的是 v0.9 / v0.9.1 历史协议。
 
 几处与官方 basic catalog 对齐时的具体取舍：
 
@@ -214,6 +215,27 @@ await a2ui.processAsync(messages, { userActivated: true })
 `@checks` 一律不翻译成 `required` / `pattern`：web_core 的 binder 在 JS 里求值，
 结果以 `isValid` / `validationErrors` 注入，`A2ui*` 表单组件再把它接到 `Field` 的
 `invalid` 与 `FieldError` 上。
+
+## 宿主渲染钩子（非协议）
+
+协议里 `Text` 只有 `text`，三个媒体组件也没有"兜底内容"字段，所以这两个开关只能是宿主级的，
+agent 看不到。Solid 侧钩子返回 `JSX.Element`，随 `createA2ui` 的 options 一起进 context：
+
+```tsx
+const a2ui = createA2ui({
+  renderText: (text) => <Markdown source={text} />,
+  renderMediaFallback: (state) => <MediaPlaceholder state={state} />,
+})
+```
+
+`state` 是 `{ status: "loading" | "error", variant, description?, node }`，六个适配器用 core 的
+`mediaFallbackStateOf()` 派发同一份 payload。约定：
+
+- 原生 `<img>` / `<video>` / `<audio>` 始终留在树里（只是 `hidden`），否则收不到
+  `load` / `loadedmetadata` / `error`；
+- 配了 `renderMediaFallback` 时，加载中也会显示兜底，而不是先闪一下空的原生元素；
+- `renderText` 返回 `null` 表示这段文本不显示；`renderMediaFallback` 返回 `null` 表示这一态交回原生元素；
+- 渲染器不内置 Markdown，也绝不拿 `description` 猜首字母画占位图。
 
 ## 状态同步的三条纪律
 
@@ -314,8 +336,8 @@ A2UI 1.0 已移除 `theme`，这本来就是渲染方的职责。
 
 三个包共用 `@ui-sdk-a2ui/core`：协议处理、catalog、18 个组件在协议上的语义都在 core 里，
 适配器只负责「signals → 框架响应式」和「部件调用方式」。
-值转换（`inputs.ts`）、flex 布局（`layout.ts`）和 Tabs 展开（`tabs.ts`）目前在三个适配器里
-各有一份同源副本，下个功能版本再统一提到 core。
+值转换（`inputs.ts`）、flex 布局（`layout.ts`）和 Tabs 展开（`tabs.ts`）已经统一在 core 里，
+适配器只保留一层薄转接。
 
 | | Vue | React | Solid |
 | --- | --- | --- | --- |

@@ -160,10 +160,11 @@ parity 断言，注册表与 catalog 组件名必须一一对应。自定义 cat
 渲染时按占位跳过，不会让兄弟节点一起失败。
 
 协议侧当前覆盖：1.0 的消息渲染（`createSurface` / `updateComponents` / `updateDataModel` /
-`deleteSurface`）、`@path` / `@call` 求值、`@checks` / `@accessibility`，以及双向 RPC
-（`callAgentFunction` / `agentFunctionResponse` / `callRendererFunction` / `error` 回传）。
-**未接**的是能力协商（`getRendererCapabilities` / `getRendererDataModel`）、inline catalogs
-与 v0.9 / v0.9.1 历史协议 —— 需要对接只认 0.9.1 的 agent 时要另开入口。
+`deleteSurface`）、`@path` / `@call` 求值、`@checks` / `@accessibility`，双向 RPC
+（`callAgentFunction` / `agentFunctionResponse` / `callRendererFunction` / `error` 回传），
+以及渲染器能力声明（`a2ui.store.getRendererCapabilities({ includeInlineCatalogs })` /
+`getRendererDataModel()`）与运行时 `addCatalog()`。**未接**的是 v0.9 / v0.9.1 历史协议 ——
+需要对接只认 0.9.1 的 agent 时要另开入口。
 
 几处与官方 basic catalog 对齐时的具体取舍：
 
@@ -183,6 +184,31 @@ parity 断言，注册表与 catalog 组件名必须一一对应。自定义 cat
 结果以 `isValid` / `validationErrors` 注入，`A2ui*` 表单组件再把它接到 `Field` 的
 `invalid` 与 `FieldError` 上。图标名写错这类 **schema 级** 错误过不了校验，
 整条 `createSurface` 会被拒绝（`strict` 与 `relaxed` 都一样），这是协议行为，不是渲染兜底能救的。
+
+## 宿主渲染钩子（非协议）
+
+协议里 `Text` 只有 `text`，`Image` / `Video` / `AudioPlayer` 也没有"兜底内容"字段，所以这两个
+开关只能是宿主级的，agent 看不到：
+
+```ts
+import { h } from "vue"
+
+const a2ui = createA2ui({
+  // 典型用法：Markdown
+  renderText: (text) => h("div", { innerHTML: marked.parse(text) }),
+  // 加载中 / 失败时替代原生媒体元素
+  renderMediaFallback: (state) => h(MediaPlaceholder, { state }),
+})
+```
+
+`state` 是 `{ status: "loading" | "error", variant, description?, node }`，六个适配器用 core 的
+`mediaFallbackStateOf()` 派发同一份 payload。约定：
+
+- 原生 `<img>` / `<video>` / `<audio>` 始终留在文档里（只是 `hidden`），否则收不到
+  `load` / `loadedmetadata` / `error`；
+- 配了 `renderMediaFallback` 时，加载中也会显示兜底，而不是先闪一下空的原生元素；
+- `renderText` 返回 `null` 表示这段文本不显示；`renderMediaFallback` 返回 `null` 表示这一态交回原生元素；
+- 渲染器不内置 Markdown，也绝不拿 `description` 猜首字母画占位图。
 
 ## 状态同步的三条纪律
 

@@ -5,7 +5,7 @@
 > createAgent().snapshot() and stays operable by the page agent.
 
 - Protocol: A2UI 1.0 (`@`-prefixed binding keys, `catalogId` = basic catalog)
-- Peer: @ui-sdk/vue >=0.1.0-beta.24, @ui-sdk/core >=0.1.0-beta.24, vue >=3.5
+- Peer: @ui-sdk/vue >=0.1.0-beta.25, @ui-sdk/core >=0.1.0-beta.25, vue >=3.5
 - Dependency: @a2ui/web_core ^0.17.0 (package version 0.17 is not the protocol version 1.0)
 
 ## Install
@@ -153,12 +153,31 @@ a parity test keeps schema and implementation in sync. Deliver it to `@a2ui/agen
 and generated JSON can be processed without translation. `@ui-sdk-a2ui/vue/catalog` remains
 as a forwarding entry.
 
+## Host hooks (not protocol)
+
+`Text` has only `text`; `Image` / `Video` / `AudioPlayer` have no fallback field. Both switches are
+host-level and invisible to the agent:
+
+```ts
+createA2ui({
+  renderText: (text) => h("div", { innerHTML: marked.parse(text) }),   // VNodeChild
+  renderMediaFallback: (state) => h(MediaPlaceholder, { state }),       // VNodeChild
+})
+```
+
+`state = { status: "loading" | "error", variant, description?, node }`, produced by core's
+`mediaFallbackStateOf()` so every adapter dispatches the same payload. The native media element stays
+in the DOM (`hidden`) so `load` / `loadedmetadata` / `error` still fire; returning `null` means "not
+taken" (text hidden, native element shown). No built-in Markdown, no initial-letter placeholder from
+`description`.
+
 ## Boundaries
 
 - Not included: UI generation / Express DSL (`@a2ui/agent`), transport (SSE / AG-UI / A2A), theme,
   SSR app shell, v0.9 / v0.9.1 compatibility (v0.3+), driver integration (v0.2 optional adapter).
-- Protocol gaps still open: capability negotiation (`getRendererCapabilities` / `getRendererDataModel`),
-  inline catalogs. `callAgentFunction` / `rendererFunctionResponse` / `error` are wired.
+- Protocol gaps still open: v0.9 / v0.9.1 only. `callAgentFunction` / `rendererFunctionResponse` /
+  `error`, capability negotiation (`getRendererCapabilities` / `getRendererDataModel`), runtime
+  `addCatalog()` and the host hooks above are wired.
 - Media URLs: `http:` / `https:` / `data:image|video|audio` and relative paths only.
 - `packages/a2ui-core/src/**` never imports Vue; only `packages/a2ui-vue/src/**` does. That is
   the multi-framework seam: React and Svelte adapters depend on the same `@ui-sdk-a2ui/core`.

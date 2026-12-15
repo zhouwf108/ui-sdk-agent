@@ -95,7 +95,31 @@ All 18 basic catalog components are implemented:
 `Button` `TextField` `CheckBox` `ChoicePicker` `Slider` `DateTimeInput`.
 
 An unregistered component type renders as an invisible `unknown-type` placeholder and does not break
-its siblings.
+its siblings. Renderer capability negotiation (`a2ui.store.getRendererCapabilities({ includeInlineCatalogs })`
+/ `getRendererDataModel()`) and runtime `addCatalog()` are supported; v0.9 / v0.9.1 are not.
+
+## Host render hooks (not protocol)
+
+`Text` carries only `text`, and the three media components have no fallback field, so both switches
+are host-level: the agent cannot see them. In Solid the hooks return `JSX.Element` and travel with the
+`createA2ui` options into the context:
+
+```tsx
+const a2ui = createA2ui({
+  renderText: (text) => <Markdown source={text} />,
+  renderMediaFallback: (state) => <MediaPlaceholder state={state} />,
+})
+```
+
+`state` is `{ status: "loading" | "error", variant, description?, node }`, produced by core's
+`mediaFallbackStateOf()` so all six adapters dispatch the same payload. Rules:
+
+- the native `<img>` / `<video>` / `<audio>` stays in the tree (only `hidden`), otherwise
+  `load` / `loadedmetadata` / `error` never arrive;
+- with a fallback configured, the loading state renders it too, so no empty native element flashes;
+- returning `null` means the handle is not taken: `renderText` hides that text, `renderMediaFallback`
+  falls back to the native element;
+- no built-in Markdown, and `description` is never turned into an initial-letter placeholder.
 
 ## Custom components
 

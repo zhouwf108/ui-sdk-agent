@@ -5,7 +5,7 @@
 > createAgent().snapshot() and stays operable by the page agent.
 
 - Protocol: A2UI 1.0 (`@`-prefixed binding keys, `catalogId` = basic catalog)
-- Peer: @ui-sdk/react >=0.1.0-beta.24, @ui-sdk/core >=0.1.0-beta.24, react >=19, react-dom >=19
+- Peer: @ui-sdk/react >=0.1.0-beta.25, @ui-sdk/core >=0.1.0-beta.25, react >=19, react-dom >=19
 - Dependency: @ui-sdk-a2ui/core (protocol layer + catalog, shared with @ui-sdk-a2ui/vue)
 
 ## Install
@@ -151,12 +151,28 @@ import catalog from "@ui-sdk-a2ui/core/catalog.json" with { type: "json" }
 schema and implementation in sync. Deliver it to `@a2ui/agent` as the catalog, and generated JSON can
 be processed without translation. `@ui-sdk-a2ui/react/catalog` is a forwarding entry.
 
+## Host hooks (not protocol)
+
+`Text` has only `text`; `Image` / `Video` / `AudioPlayer` have no fallback field. Both switches are
+host-level and invisible to the agent:
+
+```tsx
+createA2ui({ renderText: (text) => <Markdown source={text} />, renderMediaFallback: (state) => <MediaPlaceholder state={state} /> })
+```
+
+`state = { status: "loading" | "error", variant, description?, node }`, produced by core's
+`mediaFallbackStateOf()` so every adapter dispatches the same payload. The native media element stays
+in the tree (`hidden`) so `load` / `loadedmetadata` / `error` still fire; returning `null` means "not
+taken" (text hidden, native element shown). No built-in Markdown, no initial-letter placeholder from
+`description`.
+
 ## Boundaries
 
 - Not included: UI generation / Express DSL (`@a2ui/agent`), transport (SSE / AG-UI / A2A), theme,
   SSR app shell, v0.9 / v0.9.1 compatibility, driver integration.
-- Protocol gaps still open: capability negotiation (`getRendererCapabilities` / `getRendererDataModel`),
-  inline catalogs. `callAgentFunction` / `rendererFunctionResponse` / `error` are wired.
+- Protocol gaps still open: v0.9 / v0.9.1 only. `callAgentFunction` / `rendererFunctionResponse` /
+  `error`, capability negotiation (`getRendererCapabilities` / `getRendererDataModel`), runtime
+  `addCatalog()` and the host hooks above are wired.
 - Media URLs: `http:` / `https:` / `data:image|video|audio` and relative paths only.
 - `packages/a2ui-core/src/**` never imports React or Vue; only `packages/a2ui-react/src/**` does. That is the
   multi-framework seam: the Vue and React adapters depend on the same `@ui-sdk-a2ui/core`.

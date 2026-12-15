@@ -163,8 +163,51 @@ action 本身不带业务返回值，结果由 agent 用 `updateDataModel` 写�
 `[data-a2ui-component="..."]` / `[data-a2ui-surface]` 选择器，或引入 `@ui-sdk/core/web.css` 拿默认外观。
 `Divider` 和 `Slider` 带最小内联几何（上游部件是无头原语，不给几何就没法用），可按需覆盖。
 
+## 宿主渲染钩子（非协议）
+
+协议里 `Text` 只有 `text`，三个媒体组件也没有"兜底内容"字段，所以这两个开关只能是宿主级的，
+agent 看不到。Angular 侧钩子返回 `TemplateRef`，模板用 `$implicit`（模板里写 `let-text` /
+`let-state`）拿到文本或状态：
+
+```ts
+import { Component, TemplateRef, ViewChild } from "@angular/core"
+import { createA2ui } from "@ui-sdk-a2ui/angular"
+import type { A2uiMediaFallbackState } from "@ui-sdk-a2ui/core"
+
+@Component({
+  selector: "app-root",
+  template: `
+    <ng-template #md let-text><div class="prose" [innerHTML]="toHtml(text)"></div></ng-template>
+    <ng-template #media let-state>
+      <div class="media-placeholder" [attr.data-status]="state.status">
+        {{ state.description ?? state.variant }}
+      </div>
+    </ng-template>
+    <a2ui-surface surfaceId="main" />
+  `,
+})
+export class AppComponent {
+  @ViewChild("md", { static: true }) md!: TemplateRef<{ $implicit: string }>
+  @ViewChild("media", { static: true }) media!: TemplateRef<{ $implicit: A2uiMediaFallbackState }>
+
+  // 回调在渲染时才取模板，因此字段初始化顺序不影响
+  readonly a2ui = createA2ui({
+    renderText: () => this.md,
+    renderMediaFallback: () => this.media,
+  })
+}
+```
+
+`state` 是 `{ status: "loading" | "error", variant, description?, node }`，六个适配器用 core 的
+`mediaFallbackStateOf()` 派发同一份 payload。约定：
+
+- 原生 `<img>` / `<video>` / `<audio>` 始终留在模板里（只是 `hidden`），否则收不到
+  `load` / `loadedmetadata` / `error`；
+- 配了 `renderMediaFallback` 时，加载中也会显示兜底，而不是先闪一下空的原生元素；
+- 返回 `null` 表示这一态不接管：`renderText` 隐藏这段文本，`renderMediaFallback` 交回原生元素；
+- 渲染器不内置 Markdown，也绝不拿 `description` 猜首字母画占位图。
+
 ## 已知缺口
 
 - 协议里的视图状态还没有字段：agent 不能指定 Tabs 默认页，也不能关闭已打开的 Modal。
-- `renderText` 钩子已在上下文中预留，当前 `Text` 仍输出纯文本（Markdown 是渲染策略，不做硬依赖）。
-- 能力协商（`getRendererCapabilities` / `getRendererDataModel`）、inline catalogs 尚未实现。
+- v0.9 / v0.9.1 历史协议未接。
