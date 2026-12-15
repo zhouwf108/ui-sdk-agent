@@ -1,0 +1,35 @@
+{
+  "name": "@ui-sdk-example/a2ui-svelte-demo",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "本地开发与渲染验证：用 @ui-sdk-a2ui/svelte 渲染 A2UI 1.0 的 JSON。",
+  "scripts": {
+    "predev": "pnpm --filter @ui-sdk-a2ui/svelte build",
+    "dev": "vite",
+    "prebuild": "pnpm --filter @ui-sdk-a2ui/svelte build",
+    "build": "svelte-check --tsconfig ./tsconfig.json && vite build",
+    "pretest": "pnpm --filter @ui-sdk-a2ui/svelte build",
+    "test": "vitest run",
+    "preview": "vite preview",
+    "pretypecheck": "pnpm --filter @ui-sdk-a2ui/svelte build",
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json"
+  },
+  "dependencies": {
+    "@ui-sdk-a2ui/core": "workspace:*",
+    "@ui-sdk-a2ui/svelte": "workspace:*",
+    "@ui-sdk/core": "0.1.0-beta.24",
+    "@ui-sdk/svelte": "0.1.0-beta.24",
+    "svelte": "^5.61.0"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@testing-library/svelte": "^5.2.8",
+    "@types/node": "^26.6.6",
+    "jsdom": "^28.1.0",
+    "svelte-check": "^4.8.0",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}
