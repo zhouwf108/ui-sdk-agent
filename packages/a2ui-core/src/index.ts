@@ -51,11 +51,35 @@ export {
   unwrapValue,
 } from "./binding"
 export { builtinFunctionNames, builtinFunctions, hasBuiltinFunction } from "./functions"
+export {
+  asBoolean,
+  asNumber,
+  asStringList,
+  asText,
+  invalidOf,
+  isoBound,
+  writeBack,
+} from "./inputs"
+export type { CancelableDetails, Setter } from "./inputs"
+export {
+  alignItems,
+  camelStyle,
+  flexDirection,
+  justifyContent,
+  listStyle,
+  stackStyle,
+  weightStyle,
+  withWeight,
+} from "./layout"
+export { tabEntriesOf } from "./tabs"
+export type { A2uiTabEntry } from "./tabs"
 export { ICON_NAMES, ICON_PATHS, iconPathOf, isIconName } from "./icons"
 export type { IconName } from "./icons"
-export { isSafeMediaUrl, safeMediaUrl } from "./media"
+export type { A2uiHostHooks } from "./host"
+export { isSafeMediaUrl, safeMediaUrl, mediaFallbackStateOf } from "./media"
+export type { A2uiMediaFallbackState, A2uiMediaStatus } from "./media"
 export { A2uiSurfaceStore } from "./surface"
-export type { A2uiProcessOptions, A2uiSurfaceStoreOptions } from "./surface"
+export type { A2uiCapabilitiesOptions, A2uiProcessOptions, A2uiSurfaceStoreOptions } from "./surface"
 export {
   UI_SDK_CATALOG_ID,
   createUiSdkCatalog,

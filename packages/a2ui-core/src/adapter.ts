@@ -10,7 +10,10 @@ export {
   STRICT_VALIDATION,
 } from "@a2ui/web_core/processing"
 export type {
+  CapabilitiesOptions,
   ProcessableMessagePayload,
+  ProtocolVersion,
+  RendererCapabilities,
   RendererErrorMessage,
 } from "@a2ui/web_core/processing"
 

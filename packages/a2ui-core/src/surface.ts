@@ -7,7 +7,14 @@ import {
   getValue,
   peekValue,
 } from "./adapter"
-import type { A2uiErrorPayload, Catalog, ComponentNode, ProcessableMessagePayload, SurfaceModel } from "./adapter"
+import type {
+  A2uiErrorPayload,
+  Catalog,
+  ComponentNode,
+  ProcessableMessagePayload,
+  RendererCapabilities,
+  SurfaceModel,
+} from "./adapter"
 import { uiSdkCatalog } from "./catalog/catalog"
 import { A2uiRenderError, fromErrorPayload, toA2uiIssue, type A2uiIssue } from "./errors"
 import type { A2uiOutboundMessage } from "./outbound"
@@ -37,6 +44,23 @@ export interface A2uiSurfaceStoreOptions {
    * 关闭后只做结构校验，适合接入还在调试期的 agent。
    */
   strict?: boolean
+}
+
+/**
+ * 生成渲染器能力声明的选项。
+ *
+ * 本包只实现 1.0 一套协议，所以默认只报 `"1.0"`；要连其它版本一起报时显式传 `versions`。
+ */
+export interface A2uiCapabilitiesOptions {
+  /** 要报出的协议版本，至少一项。默认 `["1.0"]`。 */
+  versions?: string[]
+  /**
+   * 是否把 catalog 的完整定义内联进声明。
+   *
+   * 1.0 下就是每个 catalog 的 `toJson()` 文档 —— agent 拿到它能直接生成符合自定义组件的 payload，
+   * 代价是声明体积随 catalog 增长。
+   */
+  includeInlineCatalogs?: boolean
 }
 
 /** 单次投递的执行上下文。 */
@@ -205,6 +229,48 @@ export class A2uiSurfaceStore {
   /** 数据模型读取，供宿主做"提交前看一下表单"这类只读检查。 */
   readData(surfaceId: string, path: string): unknown {
     return this.entries.get(surfaceId)?.surface.dataModel.get(path)
+  }
+
+  /**
+   * 渲染器能力声明（协议里 renderer → agent 的方向）。
+   *
+   * 宿主在握手时把它发给 agent：agent 据此知道这份界面支持哪些 catalog、
+   * 每个 catalog 里有哪些组件和函数。协议本身没有入站的"请报能力"消息，
+   * 所以这是宿主主动调用的只读方法，不参与消息流。
+   */
+  getRendererCapabilities(options: A2uiCapabilitiesOptions = {}): RendererCapabilities {
+    return this.processor.getRendererCapabilities({
+      versions: options.versions ?? ["1.0"],
+      ...(options.includeInlineCatalogs === undefined
+        ? {}
+        : { includeInlineCatalogs: options.includeInlineCatalogs }),
+    })
+  }
+
+  /**
+   * 当前渲染器持有的数据模型快照。
+   *
+   * `sendDataModel` 为真的 surface 才有；多个 surface 时后建的覆盖先建的（与 web_core 一致）。
+   */
+  getRendererDataModel(version?: string): Record<string, unknown> | undefined {
+    return this.processor.getRendererDataModel(version)
+  }
+
+  /**
+   * 运行时追加一个 catalog。
+   *
+   * 构造之后再注册自定义组件时用：调用后新 `createSurface`、渲染器函数调用、
+   * `getRendererCapabilities()` 都能看到它。两条边界要记住（都是 web_core 的语义）：
+   * 已经建好的 surface 仍只用它创建时那批 catalog；同一个 id 再注册会抛 `A2uiCatalogError`。
+   * 要改定义就用 `uiSdkCatalog.derive({ catalogId })` 换个 id（注意它不继承 instructions）。
+   */
+  addCatalog(catalog: Catalog<any, any>): void {
+    this.processor.addCatalog(catalog)
+  }
+
+  /** 当前生效的 catalog 列表（顺序与解析优先级一致）。 */
+  get catalogs(): readonly Catalog<any, any>[] {
+    return this.processor.catalogs
   }
 
   /**
