@@ -1,15 +1,17 @@
 import { createContext, useContext } from "solid-js"
+import type { JSX } from "@solidjs/web"
 import { A2uiRenderError } from "@ui-sdk-a2ui/core"
-import type { A2uiSurfaceStore, ComponentRegistry } from "@ui-sdk-a2ui/core"
+import type { A2uiHostHooks, A2uiSurfaceStore, ComponentRegistry } from "@ui-sdk-a2ui/core"
 
-export interface A2uiContext {
+/**
+ * 渲染上下文：store、注册表，以及宿主的两个渲染钩子。
+ *
+ * 钩子返回 `JSX.Element`；`renderText` 返回 `null` 表示这段文本不显示，
+ * `renderMediaFallback` 返回 `null` 表示这一态交回原生媒体元素。
+ */
+export interface A2uiContext extends A2uiHostHooks<JSX.Element> {
   store: A2uiSurfaceStore
   registry: ComponentRegistry
-  /**
-   * 宿主可选的文本渲染钩子：拿到 A2UI `Text` 的纯文本，返回自定义节点/HTML。
-   * 默认不启用 —— Markdown 是渲染策略，不该成为本包的硬依赖。
-   */
-  renderText?: (text: string) => unknown
 }
 
 /**

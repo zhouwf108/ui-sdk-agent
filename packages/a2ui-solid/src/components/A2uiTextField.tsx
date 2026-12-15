@@ -5,7 +5,7 @@ import { NumberInput, NumberInputControl, NumberInputGroup } from "@ui-sdk/solid
 import { PasswordInput, PasswordInputControl } from "@ui-sdk/solid/password-input"
 import { Textarea } from "@ui-sdk/solid/textarea"
 import { enumProp, stringProp } from "@ui-sdk-a2ui/core"
-import { asText, invalidOf, writeBack } from "../inputs"
+import { asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
 import { createA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
 

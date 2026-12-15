@@ -3,7 +3,7 @@ import type { JSX } from "@solidjs/web"
 import { Field, FieldError, FieldLabel } from "@ui-sdk/solid/field"
 import { Slider, SliderControl, SliderIndicator, SliderThumb, SliderTrack, SliderValue } from "@ui-sdk/solid/slider"
 import { numberProp, stringProp } from "@ui-sdk-a2ui/core"
-import { asNumber, invalidOf, writeBack } from "../inputs"
+import { asNumber, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
 import { createA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
 

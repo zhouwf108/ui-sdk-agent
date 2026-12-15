@@ -1,6 +1,6 @@
 import { For } from "solid-js"
 import { ComponentHost } from "../ComponentHost"
-import { listStyle } from "../layout"
+import { listStyle } from "@ui-sdk-a2ui/core"
 import { createA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
 

@@ -2,7 +2,7 @@ import { createSignal, For, Show } from "solid-js"
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/solid/tabs"
 import { ComponentHost } from "../ComponentHost"
 import { createA2uiNode } from "../reactive"
-import { tabEntriesOf } from "../tabs"
+import { tabEntriesOf } from "@ui-sdk-a2ui/core"
 import type { A2uiNodeProps } from "../types"
 
 /**

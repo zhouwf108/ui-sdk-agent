@@ -1,9 +1,15 @@
+import { useA2uiContext } from "../context"
 import { createA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
 
-/** 纯文本；排版归宿主，这里只区分正文与说明文字。 */
+/**
+ * 纯文本；排版归宿主，这里只区分正文与说明文字。
+ *
+ * 宿主配了 `renderText` 时（典型是 Markdown），由它决定这段文本怎么渲染。
+ */
 export function A2uiText(props: A2uiNodeProps) {
   const view = createA2uiNode(() => props.node)
+  const context = useA2uiContext()
 
   const text = () => {
     const raw = view.values().text
@@ -13,7 +19,7 @@ export function A2uiText(props: A2uiNodeProps) {
 
   return (
     <span {...view.attrs()} data-variant={variant()} style={view.weightStyle()}>
-      {text()}
+      {context.renderText ? context.renderText(text()) : text()}
     </span>
   )
 }

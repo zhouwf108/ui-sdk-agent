@@ -3,7 +3,7 @@ import { DateInput } from "@ui-sdk/solid/date-input"
 import { Field, FieldError, FieldLabel } from "@ui-sdk/solid/field"
 import { TimeInput } from "@ui-sdk/solid/time-input"
 import { stringProp } from "@ui-sdk-a2ui/core"
-import { asBoolean, asText, invalidOf, isoBound, writeBack } from "../inputs"
+import { asBoolean, asText, invalidOf, isoBound, writeBack } from "@ui-sdk-a2ui/core"
 import { createA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
 
