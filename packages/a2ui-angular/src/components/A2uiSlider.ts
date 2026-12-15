@@ -4,8 +4,8 @@ import { Slider, SliderControl, SliderIndicator, SliderThumb, SliderTrack, Slide
 import { numberProp, stringProp } from "@ui-sdk-a2ui/core"
 import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { A2uiAttrs } from "../attrs"
-import { asNumber, invalidOf, writeBack } from "../inputs"
-import { weightStyle } from "../layout"
+import { asNumber, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
+import { weightStyle } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
 
 /**

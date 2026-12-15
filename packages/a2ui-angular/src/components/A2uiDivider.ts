@@ -2,7 +2,7 @@ import { Component, computed, input, type InputSignal } from "@angular/core"
 import { Separator } from "@ui-sdk/angular/separator"
 import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { A2uiAttrs } from "../attrs"
-import { withWeight } from "../layout"
+import { withWeight } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
 
 /** ui-sdk `Separator` 是 headless 的：给一条最小可见的线，视觉细节仍归宿主。 */

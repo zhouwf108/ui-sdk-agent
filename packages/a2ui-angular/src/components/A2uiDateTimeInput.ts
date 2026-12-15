@@ -5,8 +5,8 @@ import { TimeInput } from "@ui-sdk/angular/time-input"
 import { stringProp } from "@ui-sdk-a2ui/core"
 import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { A2uiAttrs } from "../attrs"
-import { asBoolean, asText, invalidOf, isoBound, writeBack } from "../inputs"
-import { weightStyle } from "../layout"
+import { asBoolean, asText, invalidOf, isoBound, writeBack } from "@ui-sdk-a2ui/core"
+import { weightStyle } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
 
 /**

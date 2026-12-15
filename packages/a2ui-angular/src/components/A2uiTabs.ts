@@ -2,9 +2,9 @@ import { Component, computed, input, signal, type InputSignal } from "@angular/c
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/angular/tabs"
 import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { A2uiAttrs } from "../attrs"
-import { weightStyle } from "../layout"
+import { weightStyle } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
-import { tabEntriesOf } from "../tabs"
+import { tabEntriesOf } from "@ui-sdk-a2ui/core"
 import { ComponentHost } from "../ComponentHost"
 
 /**

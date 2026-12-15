@@ -6,8 +6,8 @@ import { Radio, RadioGroup, RadioIndicator } from "@ui-sdk/angular/radio"
 import { enumProp, stringProp } from "@ui-sdk-a2ui/core"
 import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { A2uiAttrs } from "../attrs"
-import { asBoolean, asStringList, asText, invalidOf, writeBack } from "../inputs"
-import { weightStyle } from "../layout"
+import { asBoolean, asStringList, asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
+import { weightStyle } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
 
 const VARIANTS = ["mutuallyExclusive", "multipleSelection"] as const

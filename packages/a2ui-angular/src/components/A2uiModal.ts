@@ -2,7 +2,7 @@ import { Component, computed, input, signal, type InputSignal, type Signal } fro
 import { Dialog, DialogBackdrop, DialogClose, DialogContent } from "@ui-sdk/angular/dialog"
 import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { A2uiAttrs } from "../attrs"
-import { weightStyle } from "../layout"
+import { weightStyle } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
 import { ComponentHost } from "../ComponentHost"
 

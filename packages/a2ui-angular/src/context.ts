@@ -4,9 +4,10 @@ import {
   makeEnvironmentProviders,
   type EnvironmentProviders,
   type Provider,
+  type TemplateRef,
 } from "@angular/core"
 import { A2uiRenderError } from "@ui-sdk-a2ui/core"
-import type { A2uiSurfaceStore, ComponentRegistry } from "@ui-sdk-a2ui/core"
+import type { A2uiHostHooks, A2uiSurfaceStore, ComponentRegistry } from "@ui-sdk-a2ui/core"
 
 /**
  * 渲染器给组件树的东西。
@@ -15,14 +16,16 @@ import type { A2uiSurfaceStore, ComponentRegistry } from "@ui-sdk-a2ui/core"
  * Angular 版用 `InjectionToken` + `provideA2ui()`，两种写法都支持
  * （`provideA2ui(a2ui)` 与 `provideA2ui({ catalogs, … })`）。
  */
-export interface A2uiContext {
+/**
+ * 渲染上下文：store、注册表，以及宿主的两个渲染钩子。
+ *
+ * 富内容在 Angular 里就是 `TemplateRef`：宿主把模板交给钩子，组件用
+ * `ngTemplateOutlet` 渲染。返回 `null` 表示这一态不接管（文本退回插值、
+ * 媒体退回原生元素）。
+ */
+export interface A2uiContext extends A2uiHostHooks<TemplateRef<unknown> | null> {
   store: A2uiSurfaceStore
   registry: ComponentRegistry
-  /**
-   * 宿主可选的文本渲染钩子：拿到 A2UI `Text` 的纯文本，返回要显示的内容。
-   * 默认不启用 —— Markdown 是渲染策略，不该成为本包的硬依赖。
-   */
-  renderText?: (text: string) => string
 }
 
 /** 渲染器本身（`createA2ui()` 的返回值），`provideA2ui()` 会一并注入。 */

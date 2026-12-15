@@ -1,7 +1,7 @@
 import { Component, computed, input, type InputSignal } from "@angular/core"
 import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { A2uiAttrs } from "../attrs"
-import { listStyle, withWeight } from "../layout"
+import { listStyle, withWeight } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
 import { ComponentHost } from "../ComponentHost"
 
