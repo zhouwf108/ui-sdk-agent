@@ -1,10 +1,12 @@
 import { mount as mountComponent, unmount } from "svelte"
+import type { Snippet } from "svelte"
 import {
   A2uiRenderError,
   A2uiSurfaceStore,
   ComponentRegistry,
   defineA2uiComponent,
   type A2uiComponentDefinition,
+  type A2uiMediaFallbackState,
   type A2uiProcessOptions,
   type A2uiSurfaceStoreOptions,
 } from "@ui-sdk-a2ui/core"
@@ -19,6 +21,10 @@ export interface CreateA2uiOptions extends A2uiSurfaceStoreOptions {
   components?: readonly A2uiComponentDefinition[]
   /** 复用一份注册表（微前端 / 多 app 共享时用）。传了就不再合并 `components`。 */
   registry?: ComponentRegistry
+  /** 文本渲染钩子；`mount()` 与 `<A2uiProvider>` 用同一份。 */
+  renderText?: Snippet<[string]>
+  /** 媒体兜底钩子；`mount()` 与 `<A2uiProvider>` 用同一份。 */
+  renderMediaFallback?: Snippet<[A2uiMediaFallbackState]>
 }
 
 export interface A2uiRenderer {
@@ -71,7 +77,13 @@ export function createA2ui(options: CreateA2uiOptions = {}): A2uiRenderer {
       }
       const app = mountComponent(A2uiStandalone, {
         target,
-        props: { store, registry, surfaceId },
+        props: {
+          store,
+          registry,
+          surfaceId,
+          renderText: options.renderText,
+          renderMediaFallback: options.renderMediaFallback,
+        },
       })
       return () => {
         unmount(app)

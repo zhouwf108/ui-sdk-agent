@@ -3,7 +3,7 @@
   import type { ComponentNode } from "@ui-sdk-a2ui/core"
   import ComponentHost from "../ComponentHost.svelte"
   import { styleOf, useA2uiNode } from "../reactive.svelte"
-  import { tabEntriesOf } from "../tabs"
+  import { tabEntriesOf } from "@ui-sdk-a2ui/core"
 
   let { node }: { node: ComponentNode } = $props()
 

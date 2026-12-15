@@ -2,7 +2,7 @@
   import { Checkbox, CheckboxIndicator } from "@ui-sdk/svelte/checkbox"
   import { Field, FieldError, FieldLabel } from "@ui-sdk/svelte/field"
   import { stringProp, type ComponentNode } from "@ui-sdk-a2ui/core"
-  import { asBoolean, invalidOf, writeBack } from "../inputs"
+  import { asBoolean, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
   import { styleOf, useA2uiNode } from "../reactive.svelte"
 
   let { node }: { node: ComponentNode } = $props()

@@ -9,7 +9,7 @@
     SliderValue,
   } from "@ui-sdk/svelte/slider"
   import { numberProp, stringProp, type ComponentNode } from "@ui-sdk-a2ui/core"
-  import { asNumber, invalidOf, writeBack } from "../inputs"
+  import { asNumber, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
   import { styleOf, useA2uiNode, type A2uiStyle } from "../reactive.svelte"
 
   let { node }: { node: ComponentNode } = $props()

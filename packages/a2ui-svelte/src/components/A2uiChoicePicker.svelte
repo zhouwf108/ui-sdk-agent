@@ -4,7 +4,7 @@
   import { Input } from "@ui-sdk/svelte/input"
   import { Radio, RadioGroup, RadioIndicator } from "@ui-sdk/svelte/radio"
   import { enumProp, stringProp, type ComponentNode } from "@ui-sdk-a2ui/core"
-  import { asBoolean, asStringList, asText, invalidOf, writeBack } from "../inputs"
+  import { asBoolean, asStringList, asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
   import { styleOf, useA2uiNode } from "../reactive.svelte"
 
   let { node }: { node: ComponentNode } = $props()

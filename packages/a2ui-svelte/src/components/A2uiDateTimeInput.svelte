@@ -3,7 +3,7 @@
   import { Field, FieldError, FieldLabel } from "@ui-sdk/svelte/field"
   import { TimeInput } from "@ui-sdk/svelte/time-input"
   import { stringProp, type ComponentNode } from "@ui-sdk-a2ui/core"
-  import { asBoolean, asText, invalidOf, isoBound, writeBack } from "../inputs"
+  import { asBoolean, asText, invalidOf, isoBound, writeBack } from "@ui-sdk-a2ui/core"
   import { styleOf, useA2uiNode } from "../reactive.svelte"
 
   let { node }: { node: ComponentNode } = $props()

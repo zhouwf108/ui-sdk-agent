@@ -5,7 +5,7 @@
   import { PasswordInput, PasswordInputControl } from "@ui-sdk/svelte/password-input"
   import { Textarea } from "@ui-sdk/svelte/textarea"
   import { enumProp, stringProp, type ComponentNode } from "@ui-sdk-a2ui/core"
-  import { asText, invalidOf, writeBack } from "../inputs"
+  import { asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
   import { styleOf, useA2uiNode } from "../reactive.svelte"
 
   let { node }: { node: ComponentNode } = $props()

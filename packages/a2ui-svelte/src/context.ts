@@ -1,6 +1,7 @@
 import { createContext } from "svelte"
+import type { Snippet } from "svelte"
+import type { A2uiMediaFallbackState, A2uiSurfaceStore, ComponentRegistry } from "@ui-sdk-a2ui/core"
 import { A2uiRenderError } from "@ui-sdk-a2ui/core"
-import type { A2uiSurfaceStore, ComponentRegistry } from "@ui-sdk-a2ui/core"
 
 /**
  * 渲染器上下文。
@@ -8,15 +9,15 @@ import type { A2uiSurfaceStore, ComponentRegistry } from "@ui-sdk-a2ui/core"
  * Svelte 5 的 `createContext()` 是 `setContext` / `getContext` 的类型安全写法：
  * 拿到一对 getter / setter，key 不需要在包外可见。`setContext` 只能在组件初始化
  * 期间调用，因此 `<A2uiProvider>` 是唯一注入点；SSR 里同样可用（不依赖 DOM）。
+ *
+ * 两个钩子都是**带参数的 snippet**：`renderText` 收文本，`renderMediaFallback` 收状态，
+ * 组件里直接 `{@render renderText(text)}`，不需要 `createRawSnippet` 拼字符串。
  */
 export interface A2uiContext {
   store: A2uiSurfaceStore
   registry: ComponentRegistry
-  /**
-   * 宿主可选的文本渲染钩子：拿到 A2UI `Text` 的纯文本，返回自定义节点。
-   * 默认不启用 —— Markdown 是渲染策略，不该成为本包的硬依赖。
-   */
-  renderText?: (text: string) => unknown
+  renderText?: Snippet<[string]>
+  renderMediaFallback?: Snippet<[A2uiMediaFallbackState]>
 }
 
 const [readA2uiContext, writeA2uiContext, hasA2uiContext] = createContext<A2uiContext>()

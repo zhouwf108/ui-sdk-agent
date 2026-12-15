@@ -27,6 +27,9 @@ export interface A2uiSurfaceProps {
 export interface A2uiProviderProps {
   store: import("@ui-sdk-a2ui/core").A2uiSurfaceStore
   registry: import("@ui-sdk-a2ui/core").ComponentRegistry
-  renderText?: (text: string) => unknown
+  /** 文本渲染钩子；组件里以 `{@render renderText(text)}` 调用。 */
+  renderText?: Snippet<[string]>
+  /** 媒体兜底钩子；组件里以 `{@render renderMediaFallback(state)}` 调用。 */
+  renderMediaFallback?: Snippet<[import("@ui-sdk-a2ui/core").A2uiMediaFallbackState]>
   children?: Snippet
 }
