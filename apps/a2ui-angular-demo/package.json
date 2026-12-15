@@ -1,0 +1,38 @@
+{
+  "name": "@ui-sdk-example/a2ui-angular-demo",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "本地开发与渲染验证：用 @ui-sdk-a2ui/angular 渲染 A2UI 1.0 的 JSON。",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "ngc -p tsconfig.app.json && vite build",
+    "typecheck": "ngc -p tsconfig.app.json --noEmit && tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "preview": "vite preview",
+    "predev": "pnpm --filter @ui-sdk-a2ui/angular build",
+    "prebuild": "pnpm --filter @ui-sdk-a2ui/angular build",
+    "pretest": "pnpm --filter @ui-sdk-a2ui/angular build"
+  },
+  "dependencies": {
+    "@angular/common": "^22.3.3",
+    "@angular/compiler": "^22.3.3",
+    "@angular/core": "^22.3.3",
+    "@angular/platform-browser": "^22.3.3",
+    "@ui-sdk-a2ui/angular": "workspace:*",
+    "@ui-sdk-a2ui/core": "workspace:*",
+    "@ui-sdk/angular": "0.1.0-beta.24",
+    "@ui-sdk/core": "0.1.0-beta.24",
+    "rxjs": "^7.8.2",
+    "tslib": "^2.8.1"
+  },
+  "devDependencies": {
+    "@angular/compiler-cli": "^22.3.3",
+    "@babel/core": "^8.1.0",
+    "@types/node": "^26.6.6",
+    "jsdom": "^28.1.0",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}

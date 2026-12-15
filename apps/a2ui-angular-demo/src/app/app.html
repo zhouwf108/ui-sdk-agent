@@ -1,0 +1,136 @@
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand-mark" src="/favicon.svg" alt="" width="36" height="36" />
+      <div>
+        <h1>
+          A2UI × <code>&#64;ui-sdk/angular</code>
+        </h1>
+        <p>agent 生成声明式 JSON，页面用自己的 ui-sdk 部件把它画出来。</p>
+      </div>
+    </div>
+    <ul class="badges">
+      <li>{{ componentCount }} 组件</li>
+      <li>{{ functionCount }} 函数</li>
+      <li>A2UI 1.0</li>
+    </ul>
+  </header>
+
+  <main class="layout">
+    <section class="surfaces">
+      @for (surface of surfaces; track surface.id) {
+        <article class="panel">
+          <header class="panel-head">
+            <div>
+              <h2>
+                {{ surface.title }} <code>{{ surface.id }}</code>
+              </h2>
+              <p>{{ surface.summary }}</p>
+            </div>
+            <ul class="covers">
+              @for (name of surface.covers; track name) {
+                <li>{{ name }}</li>
+              }
+            </ul>
+          </header>
+          <a2ui-surface [surfaceId]="surface.id" />
+        </article>
+      }
+    </section>
+
+    <aside class="aside">
+      <section class="card">
+        <h3>这页在验证什么</h3>
+        <ul class="checklist">
+          <li>
+            渲染器以 <code>dist</code> 分发（与 <code>&#64;ui-sdk/angular</code> 一致），宿主 dev server
+            不用再排除它。
+          </li>
+          <li>输入写回 dataModel；agent 通过 bridge 操作同一批控件。</li>
+          <li>
+            双向 RPC：<code>action.functionCall</code> → <code>callAgentFunction</code> →
+            <code>agentFunctionResponse</code>，下面「出站消息」面板显示的是真正发出去的 wire 信封。
+          </li>
+          <li>页面不引入 Tailwind，也不改渲染器内部样式；demo 组件由 <code>ngc</code> AOT 编译。</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h3>模拟 agent</h3>
+        <div class="tools">
+          <button type="button" class="tool primary" (click)="agentFill()">agent 填写表单</button>
+          <button type="button" class="tool" (click)="addMetric()">追加一行指标</button>
+          <button type="button" class="tool" (click)="readAll()">读取 dataModel</button>
+          <button type="button" class="tool" (click)="snapshot()">导出 snapshot</button>
+          <button type="button" class="tool" (click)="resetForm()">重置表单</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <header class="card-head">
+          <h3>{{ outputTitle() }}</h3>
+          <button type="button" class="ghost" (click)="clearOutput()">清空</button>
+        </header>
+        <pre class="output">{{ output() }}</pre>
+      </section>
+
+      <section class="card">
+        <header class="card-head">
+          <h3>动作日志 <span class="count">{{ actionLog().length }}</span></h3>
+          <button type="button" class="ghost" (click)="clear('actionLog')">清空</button>
+        </header>
+        @if (actionLog().length === 0) {
+          <p class="muted">还没有动作。点「提交订单」、切换标签页或打开弹窗试试。</p>
+        } @else {
+          <ul class="log">
+            @for (action of actionLog(); track $index) {
+              <li>
+                <span class="log-name">{{ action.name }}</span>
+                <span class="log-meta">{{ action.surfaceId }} · {{ action.sourceComponentId }}</span>
+                <code class="log-ctx">{{ action.context | json }}</code>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      <section class="card">
+        <header class="card-head">
+          <h3>出站消息 <span class="count">{{ outboundLog().length }}</span></h3>
+          <button type="button" class="ghost" (click)="clear('outboundLog')">清空</button>
+        </header>
+        @if (outboundLog().length === 0) {
+          <p class="muted">
+            渲染器发给 agent 的协议信封：点「提交订单」发 action，点「查询客户」发 callAgentFunction。
+          </p>
+        } @else {
+          <ul class="log">
+            @for (message of outboundLog(); track $index) {
+              <li>
+                <span class="log-name">{{ wireKind(message) }}</span>
+                <code class="log-ctx">{{ message | json }}</code>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      <section [class]="errorLog().length ? 'card card-error' : 'card'">
+        <h3>错误 <span class="count">{{ errorLog().length }}</span></h3>
+        @if (errorLog().length === 0) {
+          <p class="muted">没有错误。schema 级问题（例如图标名写错）会让整条 createSurface 被拒绝。</p>
+        } @else {
+          <ul class="log">
+            @for (issue of errorLog(); track $index) {
+              <li>
+                <span class="log-name">{{ issue.code }}</span>
+                <span class="log-meta">{{ issue.surfaceId ?? "-" }}</span>
+                <code class="log-ctx">{{ issue.message }}</code>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    </aside>
+  </main>
+</div>
