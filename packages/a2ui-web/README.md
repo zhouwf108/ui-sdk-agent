@@ -221,6 +221,24 @@ const a2ui = createA2ui({
 
 组件作者在自定义组件里可以直接用 `ctx.host.renderText?.(...)` 复用同一份钩子。
 
+## 与官方 `universal/host` 的关系
+
+`@a2ui/web_core@0.18.0` 新增了 Lit-free 的 `@a2ui/web_core/universal/host`，导出
+`A2uiWebComponentElement`、`registerUniversalElement`、`bindHostAccessibility`，以及
+`getMarkdownRenderer` / `setMarkdownRenderer`。这是官方给「非 Lit 宿主」的契约，本包**有意不采用**：
+
+- `bindHostAccessibility` 的入参是官方 `A2uiWebComponentElement`（`HTMLElement` + `context`），
+  而本包的元素接的是 core 的 `ComponentNode`。套过去等于在中间再包一层官方元素模型，无障碍仍要
+  按我们自己的属性名映射一遍，收益是零、多一层。
+- 无障碍在本包是「catalog 声明 + `ariaAttributesOf()` 一次算完」：`label` / `description` /
+  `live` / `hidden` → `aria-*`，六个适配器共用 `a2ui-core` 里同一份实现。换成官方实现会让
+  Web Components 成为唯一例外，正好破坏六端一致。
+- Markdown 同样不内置：`renderText` 交给宿主。宿主若想用官方的全局渲染器，可以在钩子里调
+  `getMarkdownRenderer()`，包本身不承担渲染器体积。
+
+结论：这是**官方提供了、我们选择不用**的一条口径，不是欠账。上游若把 `bindHostAccessibility`
+放宽到任意 `HTMLElement`，再重新评估。
+
 ## 与 React 版的对应关系
 
 | React | 本包 |

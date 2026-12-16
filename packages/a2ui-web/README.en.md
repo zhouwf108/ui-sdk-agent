@@ -232,6 +232,27 @@ const a2ui = createA2ui({
 
 Custom components can reuse the same hooks through `ctx.host.renderText?.(...)`.
 
+## Relationship to the official `universal/host`
+
+`@a2ui/web_core@0.18.0` added the Lit-free `@a2ui/web_core/universal/host` entry point, exporting
+`A2uiWebComponentElement`, `registerUniversalElement`, `bindHostAccessibility` and
+`getMarkdownRenderer` / `setMarkdownRenderer`. It is the official contract for non-Lit hosts, and
+this package **deliberately does not adopt it**:
+
+- `bindHostAccessibility` takes an official `A2uiWebComponentElement` (`HTMLElement` + `context`),
+  while our elements take a core `ComponentNode`. Adopting it would wrap the official element model
+  in between, and accessibility would still be mapped again under our own property names — no gain,
+  one more layer.
+- Accessibility here is "catalog declaration + one pass of `ariaAttributesOf()`": `label` /
+  `description` / `live` / `hidden` → `aria-*`, the same implementation in `a2ui-core` shared by all
+  six adapters. Switching to the official helper would make Web Components the only exception and
+  break cross-framework parity.
+- Markdown stays out of the bundle as well: `renderText` belongs to the host. A host that wants the
+  official global renderer can call `getMarkdownRenderer()` inside the hook.
+
+This is a case of **the official API existing and us choosing not to use it**, not a gap. If upstream
+widens `bindHostAccessibility` to any `HTMLElement`, it is worth revisiting.
+
 ## Relationship to the React package
 
 | React | This package |
