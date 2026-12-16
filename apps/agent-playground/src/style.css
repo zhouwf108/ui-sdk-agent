@@ -1,4 +1,12 @@
+/* ui-sdk 的部件只出结构，颜色 / 边框 / 间距都在 web.css 里。
+   不引这一条，表单和按钮就会退化成原生 input / button 的样子（截图里那样）。
+   第一行先声明 `ui-sdk` 层，第二行把组件样式放进该层，于是本文件里未分层的手写样式照样压得住它。 */
+@import "@ui-sdk/core/layer.css";
+@import "@ui-sdk/core/web.css" layer(components);
+
 :root {
+  /* 组件 token 用 light-dark() 取色，不写死就会跟着系统的深色模式翻过去。 */
+  color-scheme: light;
   font-family:
     "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
     sans-serif;
