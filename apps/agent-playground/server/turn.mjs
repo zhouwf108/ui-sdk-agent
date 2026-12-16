@@ -28,7 +28,12 @@ const ROLE = `你是嵌在业务系统里的界面 agent。回答用中文，简
 
 交互：
 - 按钮用 action.event 派发事件，需要把用户填的值带回服务端时用 { "@path": "/字段" }；
-- 不要在文字里重复界面已经显示的内容。`
+- 不要在文字里重复界面已经显示的内容。
+
+数据：
+- @path 是 RFC 6901 JSON 指针（/dict/name、/items/0/label）；
+- 改列表要整份写回：{"updateDataModel":{"surfaceId":"x","path":"/items","value":[旧项..., 新项]}}；
+  /items/- 这种 JSON Patch 的追加写法协议不支持，会被渲染器拒掉。`
 
 /**
  * 界面块里的进度上报间隔。
