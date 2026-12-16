@@ -58,6 +58,10 @@
 | `state` | `{}` | 上面那份 `state` |
 
 - `act` 的 `ok:false` 表示**页面拒绝了某一步**，不是协议失败；宿主应原样把 `error` 带回。
+- `act` 的 `decisions[]` 是**放行日志**：`{ step, ref, component, action, verdict, reason?, by, durationMs }`，
+  一条 `allow` 一条记录。`expect` 不经过 `allow`，一次「先开列表再选值」也会为同一步多记一条，所以它
+  不是 `steps` 的索引表。core 的提醒（如「文案与取值同名」）在 `steps[].warning`，失败时并进 `error.message`。
+- `expect` 只读：它不改页面，也不经过 `allow`（所以不会要人确认），宿主不该把它当成写操作。
 - `wait` 超时是错误（`code: "timeout"`），不是 `false`。
 - 同一页面上的调用**串行**执行（driver 内部 `inTurn`），宿主不需要额外加锁。
 

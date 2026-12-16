@@ -29,7 +29,6 @@ const frames = createAffordances()
  */
 export function createAppDriver(overrides: DriverOptions = {}): LocalDriver {
   const driver = createDriver({
-    name: "ui-sdk 示例页",
     policy: (step) => (step.confirm && !humanScope.active ? "confirm" : "allow"),
     presence: () => confirm.ready && document.visibilityState !== "hidden",
     onStep: (step) => {

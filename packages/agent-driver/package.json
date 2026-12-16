@@ -1,6 +1,6 @@
 {
   "name": "@ui-sdk-agent/driver",
-  "version": "0.1.0-beta.1",
+  "version": "0.1.0-beta.2",
   "type": "module",
   "license": "Apache-2.0",
   "repository": {
@@ -32,6 +32,7 @@
     "docs/protocol.md",
     "docs/llms.txt",
     "docs/agents.md",
+    "CHANGELOG.md",
     "README.md",
     "README.en.md"
   ],
@@ -82,18 +83,18 @@
     "test": "vitest run",
     "build": "pnpm build:node",
     "prepack": "pnpm build",
-    "build:node": "esbuild src/mcp.ts --bundle --platform=node --format=esm --packages=external --outdir=dist/node --out-extension:.js=.mjs"
+    "build:node": "node scripts/build.mjs"
   },
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org/"
   },
   "peerDependencies": {
-    "@ui-sdk/core": ">=0.1.0-beta.24 <0.2"
+    "@ui-sdk/core": ">=0.1.0-beta.25 <0.2"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
-    "@ui-sdk/core": "0.1.0-beta.24",
+    "@ui-sdk/core": "0.1.0-beta.25",
     "esbuild": "^0.28.2",
     "jsdom": "^28.1.0",
     "typescript": "~6.0.3",

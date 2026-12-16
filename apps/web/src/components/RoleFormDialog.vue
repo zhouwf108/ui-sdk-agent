@@ -104,9 +104,10 @@ function idError(value: string): string | undefined {
 </script>
 
 <template>
+  <!-- 同 UserFormDialog：modal 依赖确认框的 bindPersistentLayer，两边要一起在。 -->
   <Dialog
     :open="open"
-    modal="trap-focus"
+    modal
     :close-on-outside-press="false"
     @update:open="emit('update:open', $event)"
   >

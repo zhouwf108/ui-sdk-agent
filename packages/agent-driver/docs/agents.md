@@ -62,6 +62,8 @@ attachBridge(driver, {
 
 结果映射：`false` → `refused`（人拒绝，**不要重试同一步**）；超时 → `timeout`；`presence` 为假 → `needs-person`（换人工，不弹框）；`policy` 返回 `deny` → `denied`。
 
+确认框还得自己「点得到」。ui-sdk 的 `modal` 弹窗会给其余页面写 `[inert]`，并在 `toggle` 时把自管层抬到任何外来 top layer 元素之上（`raiseAbovePopups`）——所以放在 `body` 下的原生 `<dialog>` 确认框必须用 `@ui-sdk/core` 的 `bindPersistentLayer(el)` 登记：它既免于 inert，也不会被压到遮罩下面。只改 `modal` 不登记，现象是框看得见、按钮有焦点环、点击却没有反应。
+
 ## 任务：把多轮 act 标成同一件事
 
 `page_task {op:"begin", label}` 只在页面上点亮一个标签，不做规划、不记进度。它解决的是「换页、开弹窗、等人确认」期间呼吸轮廓反复熄灭的问题：`begin` 到 `end` 之间，多次 `page_act` 都算同一件事。
@@ -75,11 +77,15 @@ attachBridge(driver, {
 把下面这段放进系统提示或工具的 `instructions`，比在文档里写十行有效——模型通常只完整读这一处：
 
 ```text
-操作本页面：动手前先 page_snapshot 拿到 ref；每一步 act 之后核对返回的 changes。
-一次请求里要换页、开弹窗、填表或等确认时，先 page_task begin 并给一句人话 label，全部做完 end。
-带 data-agent-confirm 的步骤会停下来等人；被拒绝（refused）不要重试同一步，先问人。
-等弹窗、回填、列表刷新用 page_wait，不要连续 snapshot 或 sleep。
+操作本页面的约定：
+1. 一次请求里要做多件事（换页、开弹窗、填表、等人确认）时，动手之前先 page_task {op:"begin", label:"一句话说明你在做什么"}，全部做完再 {op:"end"}。label 会显示在页面角标上，人靠它知道你在忙哪件事；不包任务时，页面上的「agent 正在操作」提示会在两次 act 之间熄灭。
+2. 按任务措辞一次排好步骤，直接 page_act：它自己会校验每一步（expect、已经是目标值、同名歧义的 warning），失败时会列出页面上有什么。只有任务依赖「现在是什么」时才先 page_query；不要每步都 snapshot。
+3. 带 data-agent-confirm 的步骤会停下来等人确认；被拒绝时不要重试同一步，先问人。
+4. 要等异步结果（弹窗出现、字段回填、列表刷新）用 page_wait，不要连续 snapshot 轮询或 sleep。
+5. page_task 不做规划、不记录步骤进度，只标记「同一件事还在进行」；把请求拆成几步是宿主自己的 todo 的事。
 ```
+
+这段与 `initialize` 返回的 `instructions` 逐字相同（`src/mcp.ts` 的 `DEFAULT_INSTRUCTIONS`，单测会比对）：要改 agent 的默认习惯就改那一处，这里的副本跟着改，别只改一边。
 
 ## 验收清单
 

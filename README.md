@@ -51,7 +51,8 @@ pnpm build:driver # 只构建 packages/agent-driver/dist/node（桥与 MCP 用�
 pnpm check       # 发布门禁：依赖写法 + tarball 清单 + 仓库外消费者验证
 ```
 
-发版步骤（版本确认、合 main 与 tag、per-package 发布与验收）见 [docs/release.md](docs/release.md)。
+发版步骤：`@ui-sdk-a2ui` 七包见 [docs/release.md](docs/release.md)，`@ui-sdk-agent/driver` 单包见
+[docs/release-driver.md](docs/release-driver.md)。
 
 脚本叫 `serve` 而不是 `server`：pnpm 自带了 `pnpm server`（管理 store server），
 会把同名 script 遮掉——`pnpm server` 退出码为 0、没有任何输出，也不监听端口。

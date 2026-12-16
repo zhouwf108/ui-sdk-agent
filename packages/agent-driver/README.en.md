@@ -40,7 +40,7 @@ pnpm add @ui-sdk-agent/driver @ui-sdk/core
 # yarn add @ui-sdk-agent/driver @ui-sdk/core
 ```
 
-`@ui-sdk/core` is a peer dependency (`>=0.1.0-beta.24 <0.2`) and comes along with the install. The page side needs only core and the DOM — no Vue or React.
+`@ui-sdk/core` is a peer dependency (`>=0.1.0-beta.25 <0.2`) and comes along with the install. The page side needs only core and the DOM — no Vue or React.
 
 Page-side entries (`.`, `./affordances`, `./highlight`, `./confirm`, `./webmcp`, `./gateway`, `./remote`, `./bridge`) ship as source and are compiled by the host bundler. `./mcp` is the protocol layer for a Node backend and points at prebuilt output; build once before using it:
 
@@ -71,7 +71,7 @@ const outcome = await driver.agent.act({
 })
 
 outcome.ok          // did the whole call succeed
-outcome.decisions   // per-step verdicts: verdict / by / durationMs
+outcome.decisions   // the allow log: verdict / by / durationMs (expect adds none)
 outcome.runId
 outcome.hint        // reminder when two act calls ran without a task
 
@@ -84,9 +84,21 @@ driver.dispose()
 
 Without `confirm`, a step that needs a person fails with `needs-person` and no dialog appears.
 
+### `act` checks its own result
+
+The result of `act` already says whether each step landed, so there is no need to read the page before every step:
+
+- `expect` checks and changes nothing, which makes it a guard before a save: `{ ref: "Jane Doe", action: "expect", args: ["Admin"] }`. It is read-only and never asks for confirmation.
+- A target that already holds the value passes and says so — that is not an error.
+- Ambiguity such as one item's value being another item's label comes back in `steps[].warning`, and is appended to `error.message` when the step fails; either way it reaches the model with the `page_act` result over MCP.
+
+`decisions` is an **allow log** (who let a step through, and how long it took), not an index into `steps`: `expect` never goes through `allow`, and a step that opens a list before setting an item adds a second entry for the same step.
+
+Use `snapshot` / `query` when "what is on the page now" is itself the question, and keep `wait` for real async work: a dialog appearing, a skeleton disappearing, a save writing back.
+
 ## Policy and confirmation
 
-Every step takes the same path; in-page, bridge, MCP and WebMCP cannot skip it:
+Every step that changes the page takes the same path; in-page, bridge, MCP and WebMCP cannot skip it (the read-only `expect` is the exception — it never reaches `allow`):
 
 1. `onStep` (optional observer; thrown errors are swallowed)
 2. `policy` → `allow` (core's escape hatch) → `deny` fails the call as `denied`

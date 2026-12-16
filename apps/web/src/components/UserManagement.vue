@@ -173,7 +173,8 @@ function confirmDelete() {
   if (!target) return
   removeUser(target.id)
   // 删掉的那行按钮会一起消失，焦点得有个新落点。
-  nextTick(() => document.getElementById("user-grid-0-0")?.focus())
+  // 用位置 id 会随排序/筛选改名（id 就是 part key），所以按 slot 取第一格。
+  nextTick(() => document.querySelector<HTMLElement>('[data-slot="user-grid-cell"]')?.focus())
 }
 
 function sortDirection(column: { getIsSorted: () => false | "asc" | "desc" }) {
@@ -290,7 +291,7 @@ const buttonClass =
               <UserGridCell
                 v-for="(cell, col) in tableRow.getAllCells()"
                 :key="cell.id"
-                :id="`user-grid-${rowIndex}-${col}`"
+                :id="`user-grid-${tableRow.id}-${cell.column.id}`"
                 :row="rowIndex"
                 :col="col"
                 :class="cellClass"

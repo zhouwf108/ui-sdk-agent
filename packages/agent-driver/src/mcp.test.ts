@@ -64,6 +64,22 @@ describe("createMcpServer", () => {
     expect(result.result.instructions.split("\n")[1]).toContain("page_task")
   })
 
+  it("serverInfo.version 有真实来源：显式传参优先，源码直跑不冒充发布版", async () => {
+    const custom = createMcpServer({ resolvePage: () => fakePage(), version: "9.9.9" })
+    const withOption = (await custom.handle(rpc("initialize", {}))) as {
+      result: { serverInfo: { version: string } }
+    }
+    expect(withOption.result.serverInfo.version).toBe("9.9.9")
+
+    // 打包时由 scripts/build.mjs 从 package.json 注入；在测试里没有注入，所以是 dev 标记，
+    // 而不是过去写死的 "0.1.0"（那会让 /mcp 一直自报一个不存在的版本）。
+    const plain = createMcpServer({ resolvePage: () => fakePage() })
+    const fallback = (await plain.handle(rpc("initialize", {}))) as {
+      result: { serverInfo: { version: string } }
+    }
+    expect(fallback.result.serverInfo.version).toBe("0.0.0-dev")
+  })
+
   it("不认识协议版本时回自己最新的那个", async () => {
     const server = createMcpServer({ resolvePage: () => fakePage() })
     const result = (await server.handle(rpc("initialize", { protocolVersion: "1999-01-01" }))) as {

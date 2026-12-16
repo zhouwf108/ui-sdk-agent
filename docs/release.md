@@ -2,6 +2,8 @@
 
 七个包**同号发布**（lockstep），顺序固定为 core → 各框架适配器（适配器之间顺序无关）。
 
+> 只讲这个家族。`@ui-sdk-agent/driver` 是单包、独立版本号，流程见 [release-driver.md](./release-driver.md)。
+
 - `develop`：开发分支，工程内依赖一律 `workspace:*`
 - `main`：已发布状态，tag 打在这里
 - 版本号只在**发布提交**里 bump；依赖写法任何分支都不改

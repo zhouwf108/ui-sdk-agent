@@ -33,6 +33,8 @@ type RunRecord = {
   steps: number
   step: number
   startedAt: number
+  /** 这一次 act 的确认上限：`ActOptions.confirmTimeout` 覆盖构造期默认。 */
+  confirmTimeoutMs: number
   controller: AbortController
   decisions: StepDecision[]
   /** 同一个 step 对象只处理一次：core 在不同路径上可能连问两遍。 */
@@ -190,9 +192,11 @@ export function buildDriver(
           : raw
 
     // 逃生口在策略之后：两者都通过才放行。返回 false 视为拒绝，不再问人。
-    if (options.allow) {
+    // 策略已经 deny 的步骤不再问 allow —— 它的答案会被忽略，而 allow 往往有可见副作用
+    // （示例页就是在 allow 里先高亮再改），让注定失败的步骤闪一下是误导。
+    if (decision.verdict !== "deny" && options.allow) {
       const ok = await options.allow(step, { signal: run.controller.signal, source: run.source })
-      if (!ok && decision.verdict !== "deny") {
+      if (!ok) {
         return { verdict: "deny", reason: "allow 钩子拒绝" }
       }
     }
@@ -200,7 +204,7 @@ export function buildDriver(
     return decision
   }
 
-  async function ask(request: ConfirmRequest, signal: AbortSignal): Promise<Answer> {
+  async function ask(request: ConfirmRequest, signal: AbortSignal, run: RunRecord): Promise<Answer> {
     const handler = options.confirm
     if (!handler) {
       return {
@@ -210,6 +214,7 @@ export function buildDriver(
       }
     }
 
+    const waitMs = run.confirmTimeoutMs
     const controller = new AbortController()
     let why: "timeout" | "caller" | null = null
 
@@ -226,7 +231,7 @@ export function buildDriver(
     const timer = setTimeout(() => {
       why ??= "timeout"
       controller.abort()
-    }, confirmTimeoutMs)
+    }, waitMs)
 
     const aborted = new Promise<boolean>((resolve) => {
       if (controller.signal.aborted) {
@@ -257,7 +262,7 @@ export function buildDriver(
       return {
         ok: false,
         code: "timeout",
-        message: `「${request.sentence}」等人确认超过 ${confirmTimeoutMs}ms。`,
+        message: `「${request.sentence}」等人确认超过 ${waitMs}ms。`,
       }
     }
     if (why === "caller") {
@@ -371,7 +376,7 @@ export function buildDriver(
     attention = false
     syncPhase()
 
-    const answer = await ask(request, stepSignal(request))
+    const answer = await ask(request, stepSignal(request), run)
 
     waiting = null
     attention = false
@@ -427,6 +432,7 @@ export function buildDriver(
       steps: input.steps.length,
       step: 0,
       startedAt: Date.now(),
+      confirmTimeoutMs: actOptions.confirmTimeout ?? confirmTimeoutMs,
       controller,
       decisions: [],
       asked: new WeakSet<AgentAction>(),

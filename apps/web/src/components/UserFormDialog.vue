@@ -109,9 +109,14 @@ function emailError(value: string): string | undefined {
 </script>
 
 <template>
+  <!--
+    modal 与 AgentConfirmHost 里的 bindPersistentLayer 是一对：这里的 modal 给背景页面写
+    [inert]，agent 的 covered 才生效（弹窗后面的按钮按不动）；确认框登记成持久层，才能浮在
+    这层之上被点到。少任一边都会坏，见 docs/agent-roadmap.md。
+  -->
   <Dialog
     :open="open"
-    modal="trap-focus"
+    modal
     :close-on-outside-press="false"
     @update:open="emit('update:open', $event)"
   >

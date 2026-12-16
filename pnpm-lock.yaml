@@ -304,11 +304,11 @@ importers:
         specifier: workspace:*
         version: link:../../packages/agent-driver
       '@ui-sdk/core':
-        specifier: 0.1.0-beta.24
-        version: 0.1.0-beta.24
+        specifier: 0.1.0-beta.25
+        version: 0.1.0-beta.25
       '@ui-sdk/vue':
-        specifier: 0.1.0-beta.24
-        version: 0.1.0-beta.24(@ui-sdk/core@0.1.0-beta.24)(vue@3.5.47(typescript@6.0.3))
+        specifier: 0.1.0-beta.25
+        version: 0.1.0-beta.25(@ui-sdk/core@0.1.0-beta.25)(vue@3.5.47(typescript@6.0.3))
       vue:
         specifier: ^3.5.46
         version: 3.5.47(typescript@6.0.3)
@@ -639,8 +639,8 @@ importers:
         specifier: ^22.20.7
         version: 22.20.7
       '@ui-sdk/core':
-        specifier: 0.1.0-beta.24
-        version: 0.1.0-beta.24
+        specifier: 0.1.0-beta.25
+        version: 0.1.0-beta.25
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
@@ -1827,9 +1827,6 @@ packages:
       '@angular/core': ^21.0.0 || ^22.0.0
       '@ui-sdk/core': ^0.1.0-beta.25
 
-  '@ui-sdk/core@0.1.0-beta.24':
-    resolution: {integrity: sha512-TuWtM1As1YzkciHUqEgdNho7KbhPYa23LDHAHZTc+Yo+epnKhEYP9EHJxHJaBc0DNqzkAueF+cnNnWSebCIKTQ==}
-
   '@ui-sdk/core@0.1.0-beta.25':
     resolution: {integrity: sha512-hKF2mFYdD+nzW8j6M38wXeLPWz/EP1D3DsoXN0XEjnRxTXNgTJvoAiL+MOl7xoqMPqMGQAeKx2shNeRB0xh7yg==}
 
@@ -1856,22 +1853,6 @@ packages:
     peerDependencies:
       '@ui-sdk/core': ^0.1.0-beta.25
       svelte: '>=5.33'
-
-  '@ui-sdk/vue@0.1.0-beta.24':
-    resolution: {integrity: sha512-Da9sZh1ljIzIQd8IdNDeyQA9pJ37i7aB3BMUBEvSWRsU7zI6K4Nfn3RZgJL/zHhMbS66ngPLRB+k+s6dRh5qnA==}
-    peerDependencies:
-      '@nuxt/kit': ^4.0.0 || ^5.0.0-0
-      '@nuxt/schema': ^4.0.0 || ^5.0.0-0
-      '@ui-sdk/core': ^0.1.0-beta.24
-      nuxt: ^4.0.0 || ^5.0.0-0
-      vue: '>=3.5'
-    peerDependenciesMeta:
-      '@nuxt/kit':
-        optional: true
-      '@nuxt/schema':
-        optional: true
-      nuxt:
-        optional: true
 
   '@ui-sdk/vue@0.1.0-beta.25':
     resolution: {integrity: sha512-+ch8HcKgLM9t9xrxzKCe0+D49ekKrjDhWpXx1HFKWUXN7w10tHzpLaA0XhKeJXBI0Ga5rywzcpvgBda63uVRsQ==}
@@ -4275,8 +4256,6 @@ snapshots:
       '@angular/core': 22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2)
       '@ui-sdk/core': 0.1.0-beta.25
 
-  '@ui-sdk/core@0.1.0-beta.24': {}
-
   '@ui-sdk/core@0.1.0-beta.25': {}
 
   '@ui-sdk/react@0.1.0-beta.25(@types/react@19.3.3)(@ui-sdk/core@0.1.0-beta.25)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
@@ -4297,11 +4276,6 @@ snapshots:
     dependencies:
       '@ui-sdk/core': 0.1.0-beta.25
       svelte: 5.61.0
-
-  '@ui-sdk/vue@0.1.0-beta.24(@ui-sdk/core@0.1.0-beta.24)(vue@3.5.47(typescript@6.0.3))':
-    dependencies:
-      '@ui-sdk/core': 0.1.0-beta.24
-      vue: 3.5.47(typescript@6.0.3)
 
   '@ui-sdk/vue@0.1.0-beta.25(@ui-sdk/core@0.1.0-beta.25)(vue@3.5.47(typescript@6.0.3))':
     dependencies:

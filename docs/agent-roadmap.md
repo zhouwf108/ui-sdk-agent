@@ -1,7 +1,9 @@
 # Agent 能力优化清单
 
-> 状态：2026-12-04 记录。**其中一批已在 `packages/agent-driver` 0.1.0-alpha.0 落地**，
-> 其余仍是待办；每条都基于当时的代码核对，证据写到文件:行，改动前请自行确认行号是否漂移。
+> 状态：2026-12-04 记录；**2026-12-15 追加「上游 beta.25 复核」一节**。
+> 其中一批已在 `packages/agent-driver` 0.1.0-alpha.0 落地，其余仍是待办；每条都基于当时的代码核对，
+> 证据写到文件:行，改动前请自行确认行号是否漂移。
+> 旧条目里提到 `page_eval` / CDP 的部分已经删掉或被桥取代，保留作历史；以复核一节为准。
 
 ## 已落地（0.1.0-alpha.0）
 
@@ -9,7 +11,7 @@
 - **C3 无人值守快速失败**：driver 的 `presence()` 为假时直接 `needs-person`，不弹框、不等 5 分钟。
 - **D2 `page_eval`**：整个移除（连 CDP 后端一起），没有「默认关」这种半开状态。
 - **E2 工具列表随后端裁剪**：MCP 固定六个工具、桥是唯一后端，不再有两套工具面。
-- **E3 协议层单测**：`mcp.test.ts`（14）、`bridge-server.test.ts`（8）、`remote.test.ts`（6）。
+- **E3 协议层单测**：`mcp.test.ts`（14）、`remote.test.ts`（6）。
 - **视觉层收敛**：逐组件高亮从应用搬进 `@ui-sdk-agent/driver/highlight`，宿主只注入 `resolve(ref) → Element`（Vue 用 `elementOf`），包内负责描边、top layer 角标、dwell 与兜底。
 - **WebMCP 与确认队列收敛**：`/webmcp`（自己注册 `agentTools`，执行走 driver；不用 core 的 `registerTools`，WeakMap 查表会落空）、`/confirm`（`createConfirmBroker()`：单飞、可中止、卸载收尾、默认不就绪）。应用侧只剩 `shallowRef` 绑定与 `onError`。
 - **策略辅助收进根入口**：`createHumanScope()`（「这一段是人发的」，计数 + 异常归零）与 `onStep`（每一步的只读观察点）。应用侧原来的 `withPersonPresent` 与 `allow` 里的日志都改用它。
@@ -36,11 +38,11 @@
 
 | # | 级别 | 事项 | 主要触及 | 收益 |
 |---|---|---|---|---|
-| A1 | P0 | `act` 端到端超时 | `src/bridge.ts`, `scripts/mcp-stdio.mjs` | 卡死不再拖死调用方 |
-| A2 | P0 | `observe` 环形缓冲 + 游标 | `src/bridge.ts`, `scripts/mcp-stdio.mjs` | 长会话不吃内存、增量不丢 |
+| A1 | P0 | `act` 端到端超时 | `src/bridge.ts`, `src/remote.ts`, `src/mcp.ts` | 卡死不再拖死调用方，超时不再错报 `no-page` |
+| A2 | P0 | `observe` 游标（缓冲已有上限） | `src/gateway.ts` | 增量读取不重复 |
 | A3 | P0 | `page_targets` 选页 | `scripts/server.mjs`, `scripts/mcp-stdio.mjs` | 多标签可切 |
 | B1 | P1 | `page_wait` 等待条件 | 桥 + MCP | 消灭轮询，最省 token |
-| B2 | P1 | `act` 失败带组件现状 | `src/bridge.ts` | 少一次「失败→快照→猜」 |
+| B2 | P1 | ~~`act` 失败带组件现状~~（beta.25 已收走，见下） | — | 官方失败消息已带 labels / actions / disabled |
 | B3 | P1 | `page_query` 返回总数 | MCP | 翻页决策不靠猜 |
 | B4 | P1 | 更多状态机提示 | `src/agent/bridge.ts` | 减少无效重复动作 |
 | C1 | P2 | 高亮结果态（成功/失败） | `packages/agent-driver/src/highlight.ts` | 人看得出成败 |
@@ -60,15 +62,19 @@
 
 ### A1 `act` 端到端超时
 
-- 问题：`src/bridge.ts:51` 直接 `await agent.act(...)`。确认框有 core 的 5 分钟 abort 兜底，但组件自身若返回未决 Promise（保存、异步校验），调用方会一直挂着，同时页面呼吸光与角标保持点亮。
-- 做法：桥的 `dispatch("act")` 加 `timeoutMs`（默认 30s；含 `confirm` 的调用单独放宽）。超时返回 `{ ok:false, error:{ code:"timeout", step } }`，并在 `finally` 里 `settle()` + `agentIdle()` 收尾。MCP 的 `page_act` 透传该参数。
-- 验收：`bridge` 单测里 stub 一个永不 resolve 的 act；断言 30s（测试用 50ms）后返回 timeout，且 `agentTaskStatus()` 不再显示进行中。
+- 问题（2026-12-15 复核，仍成立）：`packages/agent-driver/src/bridge.ts:65` 的 `dispatch("act")` 直接 `await`，没有任何超时 —— WebSocket 桥这条路上组件返回未决 Promise（保存、异步校验）时，调用方永久挂着，页面呼吸光与角标也一直亮。
+- HTTP 那条路（`src/remote.ts:67,84`）只有 `AbortSignal.timeout(320_000)`，而且超时被 `networkError()`（`remote.ts:57-64`）归成 `no-page`，对外报「连不上桥」。页面明明连着，只是没返回 —— 这是比「没超时」更坏的错报。
+- 上游没有兜住：core 唯一的 `timeout` 只包 `allow` 的等待（`agent.js:1460` 附近的 `options.timeout ?? 3e5`），`perform()` 对组件 api 的 Promise 不做 race。
+- 做法：`dispatch("act")` 加 `timeoutMs`（默认值待定；含 `confirm` 的调用单独放宽），超时返回 `{ ok:false, error:{ code:"timeout", step } }`，`finally` 里收尾呼吸光与任务态；`remote.ts` 把 `AbortSignal.timeout` 的 `TimeoutError` 单独映射成 `timeout` 而不是 `no-page`；MCP 的 `page_act` 透传该参数。
+- 前置：默认值要等 core `#2231`（等弹窗画完再执行下一步）那批时序改动落地再定，否则定完还得改一次。
+- 验收：单测里 stub 一个永不 resolve 的 act；断言 50ms 后返回 `timeout`，且 `agentTaskStatus()` 不再显示进行中；再补一条「HTTP 320s 超时 → `timeout` 而不是 `no-page`」。
 
 ### A2 `observe` 环形缓冲 + 游标
 
-- 问题：`src/bridge.ts:38` 的 `__uiSdkChangeLog.push` 只增不减；`clear:true` 会丢掉「读→清」之间新产生的改动。
-- 做法：固定容量（如 500）的环形数组 + 单调 `seq`；`observe({ since })` 按游标返回，附 `nextSeq`。保留 `clear` 作为兼容。
+- 问题（2026-12-15 更正）：`packages/agent-driver/src/gateway.ts:13` 已经做了 200 条上限（`log.length > 200` 时 `shift()`），**「只增不减」不成立**；`clear:true` 也不会丢「读→清」之间的改动（同一次同步调用里先拷贝后清空）。真正剩下的是**没有游标**：不带 `clear` 重复读会反复拿到同一批最多 200 条，两次读之间超过 200 条则静默丢最旧的。
+- 做法：加单调 `seq`，`observe({ since })` 按游标返回并附 `nextSeq`；`clear` 保留作兼容。
 - 验收：连续推送 1000 条后长度不超上限；两次增量读取无重复、无遗漏。
+- 备注：`page_observe` 面向的是「谁改了什么」这种给人看的审计，不是高频增量流，所以收益低于 A1/A3。
 
 ### A3 `page_targets` 选页
 
@@ -88,9 +94,9 @@
 
 ### B2 `act` 失败时返回组件现状
 
-- 问题：`error` 只有一句话，agent 常因「动作不在 `actions` 里」「ref 已变」而试错。
-- 做法：失败 step 附带该组件的 `actions` / `disabled` / `offPage` / `section`（core 的 `snapshot` 已有这些字段）。core 的 `act` 本来就返回 `appeared / values / open / gone`，顺带在 `AgentPanel.describeSteps` 里展示 `appeared`。
-- 验收：对禁用按钮 press，返回里能看到它当前的 `actions: []` 与原因。
+- 状态（2026-12-15）：**基本被官方收走了，降级**。beta.25 的失败消息本身带诊断，不再「只有一句话」：`No component "X" on the page. Its labels: …`、`… takes no <action> now. It takes: …`、`… is disabled now.`、`… changed nothing: it is still …`、`… is already <value>, so nothing changed.`（`agent.js:801,1067,1642,2133,2141`）。
+- 剩下的一点增量：把这些写成**结构化字段**（`actions` / `disabled` / `offPage` / `section`）而不是散文，agent 少一次解析。收益低，不单独立项。
+- 结论：不单独做。等真有人反馈「模型读不懂那句话」再补。
 
 ### B3 `page_query` 返回总数
 
@@ -161,6 +167,85 @@
 ### E3 协议层单测
 
 - 补：工具 schema 快照、错误码路径、task 生命周期（begin/end/120s 自动关）、并发两个 act 的串行性。
+
+---
+
+## 上游 `@ui-sdk/core` · beta.25 复核（2026-12-15）
+
+### 已让位：官方收走的地盘
+
+- **步骤自证**：beta.25 的 `act` 能表达 `expect`（只校验、不改动、绕过 `allow`）、「已经是目标值」直接返回没变化、`warning` 报文案与取值同名。于是 `page_wait` 的 `value` / `text` / `action` 只留给真正的异步场景（弹窗、骨架屏、保存回写），描述已改。
+- **同 act 内确认去重**：`perform()` 用 `asked` Set 按 `[args, confirm]` 去重完全相同的重复步骤。我们的确认去重理由收缩到「跨 step / 跨 act」，`createConfirmBroker()` 的单飞仍然必要。
+- **先看后做**：`agentTools` 的 act 描述改成「按任务措辞直接排步骤，不必先 snapshot」。`mcp.ts` 的 `DEFAULT_INSTRUCTIONS` 第 2 条原本相反，已改；工具描述同步补了空组件过滤、`offPage`、`more` / `closed` 条目与 `expect` 语义。
+
+### 跟随中（未做）
+
+- `warning` 不进 `StepDecision`：实测（2026-12-15，core beta.25，真实组件）`act` 的 `steps` 有 2 条时 `allow` 只被调用 1 次——`expect` 在 `perform()` 里直接 return，不经过 `allow`；一次「先开列表再选值」又会为同一步多记一条。`decisions` 是放行日志而不是 `steps` 的索引表，按 `steps[].step` 去并会把 warning 挂到错的一步或直接丢掉，因此 warning 只留在 core 原生的 `steps[].warning`（失败时并进 `error.message`）。
+- 官方 `#2231`（等弹窗画完再执行下一步）合入后，highlight 的 `dwellMs` / `watchdogMs` 与「等弹窗再动」的编排可能再次变多余。
+
+### 发版口径
+
+- 本轮升到 `0.1.0-beta.2`，peer 收紧为 `>=0.1.0-beta.25 <0.2`：行为跟着官方走，消费方必须同升 core，不能静默沿用旧语义。
+- 文档同步：`README` / `README.en.md` / `docs/llms.txt` / `docs/protocol.md` / `docs/agents.md`。`docs/agents.md` 里那段给模型的提示与 `mcp.ts` 的 `DEFAULT_INSTRUCTIONS` 逐字相同，`docs.test.ts` 会比对，防止只改一边。
+
+### 可靠性复核（A 组：`act` 超时 / `observe` 游标 / `page_targets`，2026-12-15）
+
+逐条看过代码和 core 的实现后，结论是**三项都仍有必要，但都不进这个版本**。
+
+| 条目 | 升级后是否还成立 | 依据 | 建议 |
+| --- | --- | --- | --- |
+| A1 `act` 超时 | **成立，且比原来更明确** | core 唯一的 `timeout` 只包 `allow`（`agent.js:1460` 附近），`perform()` 不对组件 api 的 Promise 做 race；`bridge.ts:65` 无超时；`remote.ts:84` 的 320s `AbortSignal.timeout` 被归成 `no-page`，错报「连不上桥」 | `0.1.0-beta.3` 或 `0.2`，默认值等 `#2231` 落地再定 |
+| A2 `observe` 游标 | **降级** | `gateway.ts:13` 已有 200 条上限，「只增不减」不成立；`clear` 也不丢事件。只剩「重复读拿同一批」「两次读之间超 200 条静默丢最旧」 | 不排期 |
+| A3 `page_targets` | **成立，但属宿主** | 包只能给工具定义，页面清单只有调用方后端知道；`createMcpServer` 目前没有「可选工具由宿主提供」的机制 | 先定 API（可选 `targets` 提供者），再谈工具 |
+
+不放进 `0.1.0-beta.2` 的理由是「一次发版只改一类东西」：这个版本的行为变化已经有两处
+（instructions / 工具描述的口径、peer 收紧到 beta.25）。再叠一条「`page_act` 现在可能返回 `timeout`」，
+出问题时就没法从现象反推是哪一条改的，回滚粒度也一起变粗。beta 迭代快，`beta.3` 立刻带这批完全来得及。
+
+**顺带记一条真错报**：`mcp.ts:288` 的 `serverInfo.version` 兜底是硬编码 `"0.1.0"`，`/mcp` 对外报的版本
+因此不是这个包的真实版本。它属于下面「契约漏洞」的第 1 条。
+
+### 契约漏洞复核（对话里那张「P0 · 契约漏洞」清单，2026-12-15）
+
+四条都是「类型/文档声明了，实现没做到」。逐条回到代码复核，**全部仍然成立**：
+
+| # | 问题 | 今天的位置 | 性质 |
+| --- | --- | --- | --- |
+| 1 | MCP 握手版本硬编码 `0.1.0` | `src/mcp.ts:288` `options.version ?? "0.1.0"`；`scripts/server.mjs` 不传 | 对外报错值 |
+| 2a | `DriverOptions.document` 没人读 | `src/types.ts:403` 声明；`src` 里 `document` 只出现在 affordances / highlight / webmcp 各自的选项上 | 不可实现：core 的 `createAgent` 不接 document |
+| 2b | `DriverOptions.name` 没人读 | `src/types.ts:398` 声明；`DriverState` 也没有 name 字段，审计还没做。示例 `apps/web/src/agent/driver.ts:32` 还在传 `"ui-sdk 示例页"` | 无落点 |
+| 2c | `DriverOptions.onError` 没人读 | `src/types.ts:416` 声明；`onStep` / `presence` / `notify` 抛错仍被静默吞掉 | 缺出口 |
+| 3 | `ActOptions.confirmTimeout` 没实现 | `src/types.ts:264` 声明；`driver.ts:87` 只读构造期 `confirmTimeoutMs`，`ask()` 在 229 行用它 | 可做（run 级覆盖） |
+| 4 | `allow` 在 policy 已 `deny` 后仍执行 | `src/driver.ts:193` 先调 allow，`195` 才判断 verdict | 顺序错，被拒的步骤仍会高亮/记日志 |
+
+> 上表行号是**修复前**的快照；本版改动后 `mcp.ts` / `driver.ts` 的行号已经下移，别再照抄。
+
+与 A 组的区别：这四条不改正常路径的成功/失败语义，只是让实现追上已经声明的契约，所以适合并进本次发版；
+A1 会新增一种失败结果（`timeout`）、默认值还要等上游 `#2231`，才必须单独占一个版本。
+
+处置（2026-12-15 已定，全部进 `0.1.0-beta.2`）：
+
+- **1 接线**：新增 `packages/agent-driver/scripts/build.mjs`，打包时从 `package.json` 读版本并用 esbuild
+  `--define:__DRIVER_VERSION__` 注入；源码直跑（测试、`tsx`）回落 `0.0.0-dev`。构建产物里能直接看到
+  `var PKG_VERSION = true ? "0.1.0-beta.2" : "0.0.0-dev"`
+- **2a / 2b / 2c 全删**：`document` 架构上做不到、`name` 没有落点、`onError` 能被宿主自己包一层
+  try/catch 替代。等 P3 审计有了真实落点，再把「错误出口」连同审计一起加回。示例页传的
+  `name: "ui-sdk 示例页"` 一并删掉
+- **3 接线**：`confirmTimeout` 写进 `RunRecord`，`ask()` 优先用它（`??` 构造期的 `confirmTimeoutMs`）
+- **4 早返回**：`classify()` 在策略已 `deny` 时不再调 `allow` —— 它的返回值本来就会被忽略，副作用却会留下
+- 单测：`driver.test.ts` 加「deny 时不调 allow」「`ActOptions.confirmTimeout` 覆盖构造期值」；
+  `mcp.test.ts` 加「`serverInfo.version` 显式传参优先、没有注入时不冒充发布版」
+
+### U1 covered 的边界（现场复核，结论已修正）
+
+- **covered 是有效的**，前提是弹层给背后内容写了 `[inert]`。实测（2026-12-15，core 0.1.0-beta.25，预览页默认 `modal` 的 Dialog）：开着对话框时 `page_act press「删除项目」` 返回
+  `删除项目 (c108) is behind 命令 (c184), which is open. Finish that or close it first.`
+- **之前的判断要撤回**：`新增用户` 弹窗开着时能按到背后行内按钮，不是 core 的缺口，而是我们显式用了 `modal="trap-focus"`（`UserFormDialog.vue:114`、`RoleFormDialog.vue:109`）。`dialog.d.ts` 的原文是：`true` 让整页 inert、不可滚动；`"trap-focus"` 只锁焦点，**页面仍可滚动和点击**。所以 agent 按到背后按钮符合这个模式的设计。
+- **要遮挡就改模式——已解决**（2026-12-15）：两个表单弹窗改成 `modal` 后 covered 立刻生效（`删除 陈可 (c10) is behind 新增用户 (c18), which is open.`）。第一版只改了模式，结果确认框「看得见、点不动」——按钮能拿到焦点环，所以**不是 inert**，是层级：core 的 `raiseAbovePopups`（`layers.js:98-119`）在 `toggle` 时把 ui-sdk 自己的层抬到任何非自管 top layer 元素之上，点击被弹窗遮罩吃掉。
+- **解法是 core 公开的 `bindPersistentLayer(el)`**（`@ui-sdk/core` 导出，文档原话「Keeps an element usable across layers, including modal popups」）：在 `showModal()` 之前登记，它会给每个活动层 `layer.keep(el)`（免于 inert）并让 toggle 走 `raiseOnTop` 而不是抬 ui-sdk 层。实测（同一天，同一页面）：点「允许」→ 用户写入列表；点「拒绝」→ `refused`、没有任何写入、表单弹窗保持打开、已填值不丢。
+- **对宿主的要求**：确认框这类放在 `body` 下的原生弹层 UI，只要页面里会有 `modal` 弹窗，就必须 `bindPersistentLayer`；否则 agent 的写操作会卡在人点不动的那一步。
+- **仍未确认的一条**：`AgentConfirmHost.vue` 用原生 `<dialog>`（注释写明是为了避开 ui-sdk 弹窗嵌套），而 `showModal()` 不写 `[inert]`，`isInertBox` 只认 `el.closest("[inert]")`（`agent.js:1538` 附近）。推断 core 看不见它的模态，但 act 会被确认阻塞、没法并发验证，**属未实测**；要提上游得先补一个可跑的最小复现。
+- **状态**：仅登记，暂不提上游。等 beta.25 适配收尾再决定是否值得按 vercel-labs/ui 的 issue 模板提交。
 
 ---
 

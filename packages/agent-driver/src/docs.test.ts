@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { describe, expect, it } from "vitest"
-import { DEFAULT_TOOLS } from "./mcp"
+import { DEFAULT_INSTRUCTIONS, DEFAULT_TOOLS } from "./mcp"
 
 /**
  * 文档是契约的一部分：导出了新入口、加了新工具或新错误码却忘了改 docs，调用方的 agent 就会走空。
@@ -36,6 +36,19 @@ describe("agent-facing docs", () => {
     expect(pkg.files).toContain("docs/agents.md")
     expect(llms).toContain("agents.md")
     expect(agents).toContain("llms.txt")
+  })
+
+  it("ships the changelog", () => {
+    // 不在 files 里就会发一个查不到变更记录的版本 —— 这个包之前一直没有 CHANGELOG.md。
+    expect(pkg.files).toContain("CHANGELOG.md")
+  })
+
+  it("keeps the prompt block in agents.md identical to the MCP instructions", () => {
+    const text = agents.replace(/\r\n/g, "\n")
+    const start = text.indexOf("```text\n操作本页面")
+    expect(start, "docs/agents.md 里没有那段给模型的提示").toBeGreaterThan(-1)
+    const end = text.indexOf("\n```", start)
+    expect(text.slice(start + "```text\n".length, end)).toBe(DEFAULT_INSTRUCTIONS)
   })
 
   it("keeps the error codes in sync with the protocol", () => {

@@ -106,8 +106,9 @@ yours: stdio is one JSON-RPC per line, HTTP is Streamable HTTP (`Mcp-Session-Id`
 
 ## Rules the code enforces
 
-- Every step goes through the same path in-page, over the bridge, over MCP and over WebMCP:
-  `policy` → `allow` → `presence` → `confirm`. There is no bypass, including `page_act` from MCP.
+- Every step that changes the page goes through the same path in-page, over the bridge, over MCP and
+  over WebMCP: `policy` → `allow` → `presence` → `confirm`. There is no bypass, including `page_act`
+  from MCP. `expect` is the one exception: it only reads, never reaches `allow`, and never confirms.
 - A confirming step needs a person. `refused` means the person said no: do not retry that step.
 - Structured failures only: `timeout` / `needs-person` / `refused` / `denied` / `no-page` /
   `invalid` / `disposed`. Over the bridge they become `{ code, message }`; over MCP `isError` is
@@ -115,7 +116,12 @@ yours: stdio is one JSON-RPC per line, HTTP is Streamable HTTP (`Mcp-Session-Id`
 - `page_task` is a marker, not a planner: `begin` lights one label for the whole user request
   (page switch, dialog, confirmation, many acts), `end` closes it. Idle for 120 s closes it too.
   Two acts within 30 s with no task add a `hint` to the result.
-- `page_wait` turns a timeout into an error, not `false`. Treat `timeout` as "change strategy".
+- `page_act` proves each step itself: `expect` only checks and never asks for confirmation, a target
+  that already holds the value passes and says so, and an ambiguous label comes back in
+  `steps[].warning`.
+  Send the steps and read the result; a snapshot first is for "what is there now", not a habit.
+- `page_wait` takes flat arguments (`{ kind, ref, timeoutMs }`), not `{ condition, options }`, and
+  turns a timeout into an error, not `false`. Treat `timeout` as "change strategy".
 
 ## Defaults worth knowing
 

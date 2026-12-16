@@ -112,6 +112,16 @@ describe("createDriver / act", () => {
     expect(core.applied).toHaveLength(0)
   })
 
+  it("策略已 deny 时不再问 allow，注定失败的步骤不会先亮一下", async () => {
+    const allow = vi.fn(async () => true)
+    const { driver } = setup({ policy: { classify: () => "deny" }, allow })
+
+    await expect(
+      driver.agent.act({ steps: [{ ref: "创建", action: "press" }] }),
+    ).rejects.toMatchObject({ code: "denied" })
+    expect(allow).not.toHaveBeenCalled()
+  })
+
   it("策略抛错按拒绝处理，不把异常漏给组件", async () => {
     const { driver } = setup({
       policy: {
@@ -195,6 +205,21 @@ describe("createDriver / act", () => {
     await expect(
       driver.agent.act({ steps: [{ ref: "创建", action: "press" }] }),
     ).rejects.toMatchObject({ code: "timeout" })
+  })
+
+  it("ActOptions.confirmTimeout 覆盖这一次调用的确认上限", async () => {
+    const { driver } = setup({
+      policy: { classify: () => "confirm" },
+      confirm: () => new Promise<boolean>(() => {}),
+      confirmTimeoutMs: 60_000,
+    })
+
+    const started = Date.now()
+    await expect(
+      driver.agent.act({ steps: [{ ref: "创建", action: "press" }] }, { confirmTimeout: 30 }),
+    ).rejects.toMatchObject({ code: "timeout" })
+    // 构造期是 60s；只看「远快于它」就够，不必卡死具体毫秒。
+    expect(Date.now() - started).toBeLessThan(5_000)
   })
 
   it("确认处理器抛错按拒绝处理", async () => {

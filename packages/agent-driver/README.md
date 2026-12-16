@@ -40,7 +40,7 @@ pnpm add @ui-sdk-agent/driver @ui-sdk/core
 # yarn add @ui-sdk-agent/driver @ui-sdk/core
 ```
 
-`@ui-sdk/core` 是 peer 依赖（`>=0.1.0-beta.24 <0.2`），随包一起装即可。页面侧只依赖它和 DOM，不依赖 Vue / React。
+`@ui-sdk/core` 是 peer 依赖（`>=0.1.0-beta.25 <0.2`），随包一起装即可。页面侧只依赖它和 DOM，不依赖 Vue / React。
 
 页面侧子入口（`.`, `./affordances`, `./highlight`, `./confirm`, `./webmcp`, `./gateway`, `./remote`, `./bridge`）发布的是源码，由宿主 bundler 编译；`./mcp` 是给 Node 后端用的协议层，指向预构建产物，用之前先构建一次：
 
@@ -71,7 +71,7 @@ const outcome = await driver.agent.act({
 })
 
 outcome.ok          // 整次是否成功
-outcome.decisions   // 每步的裁决：verdict / by / durationMs
+outcome.decisions   // 放行日志：verdict / by / durationMs（expect 不产生记录）
 outcome.runId
 outcome.hint        // 两次 act 之间没包任务时的提醒
 
@@ -84,9 +84,21 @@ driver.dispose()
 
 不配置 `confirm` 时，需要确认的步骤直接以 `needs-person` 失败，不会弹任何东西。
 
+### act 自己核对结果
+
+`act` 的返回里已经带着「这一步落地了吗」，不需要每一步前先读一遍页面：
+
+- `expect` 只校验不改动，可以放在保存前当守卫：`{ ref: "Jane Doe", action: "expect", args: ["Admin"] }`；它只读，不会触发确认。
+- 目标已经是该值时步骤照样成功，并说明「已经是 …」，不是错误。
+- 文案与取值同名这类歧义写在 `steps[].warning` 里，失败时还会接在 `error.message` 后面；过 MCP 时随 `page_act` 的结果一起回到模型。
+
+`decisions` 是**放行日志**（谁按什么放行、用了多久），不是 `steps` 的索引表：`expect` 不经过 `allow`，一次「先开列表再选值」也会为同一步多记一条。
+
+所以 `snapshot` / `query` 用在「现在页面上是什么」本身有意义的时候，`wait` 只留给真正的外部异步：弹窗出现、骨架屏消失、保存回写。
+
 ## 策略与确认
 
-每一步都走同一条路，站内、桥、MCP、WebMCP 都不能绕：
+每一步都走同一条路，站内、桥、MCP、WebMCP 都不能绕（只读的 `expect` 除外，它不到 `allow`）：
 
 1. `onStep`（可选观察点，抛错会被吞掉）
 2. `policy` → `allow`（core 的逃生口）→ `deny` 直接失败为 `denied`

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { bindPersistentLayer } from "@ui-sdk/core"
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { asking, confirm } from "@/agent"
 
@@ -8,26 +9,35 @@ import { asking, confirm } from "@/agent"
  * 用原生 <dialog> 而不是 ui-sdk 的 Dialog：页面里可能已经开着 ui-sdk 弹窗，
  * 它的弹层管理器会把这一层排队，结果「请求挂起、框却不出现」；
  * 原生 dialog 直接进 top layer，跟谁都不抢。
+ *
+ * 但它不在 ui-sdk 的层树里，所以弹出时必须 `bindPersistentLayer`：否则模态弹窗会把
+ * ui-sdk 自己的层抬到它上面（点击被遮罩吃掉，框看得见、按不动），inert 也会连它一起盖住。
+ *
  * 整块 data-agent-hidden，免得 agent 点到「允许」自己确认自己。
  */
 const open = computed(() => asking.value !== null)
 const panel = ref<HTMLDialogElement | null>(null)
 const rejectButton = ref<HTMLButtonElement | null>(null)
 
+let unbindLayer: (() => void) | undefined
+
 watch(open, async (value) => {
   await nextTick()
   const element = panel.value
   if (!element) return
   if (value) {
+    // 先登记，再进 top layer：这样它自己那次 toggle 不会被当成「第三方弹层」处理
+    unbindLayer = bindPersistentLayer(element)
     // jsdom 没实现 showModal，测试里退化成普通 open，断言仍可跑
     if (typeof element.showModal === "function") element.showModal()
     else element.setAttribute("open", "")
     // 不用手动抬轮廓：affordances 盯着 `dialog[open]` 与 toggle，微任务里自己回到最上层
     rejectButton.value?.focus()
-  } else if (element.open && typeof element.close === "function") {
-    element.close()
   } else {
-    element.removeAttribute("open")
+    if (element.open && typeof element.close === "function") element.close()
+    else element.removeAttribute("open")
+    unbindLayer?.()
+    unbindLayer = undefined
   }
 })
 
@@ -46,7 +56,11 @@ function onClose() {
 }
 
 onMounted(() => confirm.setReady(true))
-onBeforeUnmount(() => confirm.setReady(false))
+onBeforeUnmount(() => {
+  unbindLayer?.()
+  unbindLayer = undefined
+  confirm.setReady(false)
+})
 </script>
 
 <template>

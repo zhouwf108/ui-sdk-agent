@@ -26,7 +26,6 @@ import type {
   ObservedChange,
   createAgent,
 } from "@ui-sdk/core/agent"
-import type { DriverError } from "./errors"
 
 // ─────────────────────────────────────────────────────────────
 // 0. 从 core 派生，而不是抄一遍
@@ -234,7 +233,7 @@ export interface TaskControl {
 // ─────────────────────────────────────────────────────────────
 
 export interface StepDecision {
-  /** 从 0 开始，与 `CoreActResult.steps` 对齐。 */
+  /** 第几条放行记录，从 0 开始。`expect` 不走 `allow`，所以这个下标**不与** `steps[].step` 对齐。 */
   step: number
   ref: string
   component: string
@@ -394,13 +393,6 @@ export interface LocalDriver extends Driver {
 }
 
 export interface DriverOptions {
-  /** 出现在状态与审计里的名字，默认 "page"。 */
-  name?: string
-  /**
-   * 绑哪个 document。默认 `globalThis.document`。
-   * 显式传入是为了一次进程里跑多个页面（iframe / 测试）。
-   */
-  document?: Document
   policy?: Policy | PolicyClassify
   allow?: AllowHook
   confirm?: ConfirmHandler
@@ -412,11 +404,9 @@ export interface DriverOptions {
   onStep?: StepObserver
   /** 状态变化时回调；等价于 subscribe，但省一次手动登记。 */
   notify?: StateListener
-  /** 失败的统一出口。抛出异常不会中断调用方，只用于上报。 */
-  onError?: (error: DriverError) => void
   /** 单步等 allow 的上限，透传给 core，默认 5 分钟。 */
   timeoutMs?: number
-  /** 等宿主确认的上限，默认与 `timeoutMs` 相同。 */
+  /** 等宿主确认的上限，默认与 `timeoutMs` 相同。单次调用可用 `ActOptions.confirmTimeout` 覆盖。 */
   confirmTimeoutMs?: number
 }
 
