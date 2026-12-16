@@ -59,9 +59,10 @@ async function waitForServer(attempts = 60) {
 run("server", process.execPath, ["--env-file-if-exists=.env.local", "server/index.mjs"])
 
 const health = await waitForServer()
+const model = health.model
 console.log(
-  `[dev] agent 服务就绪：模型 ${health.model.id}（${health.model.kind}），` +
-    `catalog ${health.catalogs.join("、")}`,
+  `[dev] agent 服务就绪：${model.kind}${model.kind === "scripted" ? "（未配 key）" : ` · ${model.defaultModel}`} · ` +
+    `${health.catalogs.length} 份 catalog（${health.catalogs.map((catalog) => catalog.components).join(" + ")} 个组件）`,
 )
 
 if (!process.argv.includes("--no-web")) {
