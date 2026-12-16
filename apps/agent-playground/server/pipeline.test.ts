@@ -1,0 +1,195 @@
+// @vitest-environment node
+/**
+ * 服务端管线自测：脚本模型 → prompt → 流式解析 → 消息。
+ *
+ * 为什么用脚本模型而不是真模型：这条测试要证明的是**管线**成立（catalog 协商、prompt 能生成、
+ * 解析器接受输出、动作轮能改已有界面），它不该依赖网络和额度。真模型那条由 `/api/chat`
+ * 的手工验证覆盖。
+ */
+import { describe, expect, it } from "vitest"
+import { UI_SDK_CATALOG_ID, defineCatalog } from "@ui-sdk-a2ui/core"
+import { chatCatalogSpec } from "../shared/chat-catalog.mjs"
+import { negotiateCatalogs } from "./catalogs.mjs"
+import { Conversations, surfaceInventory } from "./conversation.mjs"
+import { scriptedModel } from "./scenarios.mjs"
+import { runTurn } from "./turn.mjs"
+
+const chat = defineCatalog(chatCatalogSpec)
+
+/** 渲染器会发的那一份能力声明（只内联自建 catalog）。 */
+const capabilities = {
+  "1.0": {
+    supportedCatalogIds: [UI_SDK_CATALOG_ID, chat.id],
+    inlineCatalogs: [chat.toJson()],
+  },
+}
+
+function connected() {
+  const { catalogs } = negotiateCatalogs(capabilities)
+  const conversations = new Conversations()
+  const session = conversations.open("test", catalogs)
+  const events: { event: string; data: unknown }[] = []
+  return {
+    catalogs,
+    session,
+    events,
+    send: (event: string, data: unknown) => events.push({ event, data }),
+  }
+}
+
+function parts(events: { event: string; data: unknown }[]) {
+  return events.filter((item) => item.event === "part").map((item) => item.data as Record<string, unknown>)
+}
+
+function messages(events: { event: string; data: unknown }[]) {
+  return parts(events)
+    .filter((part) => part.kind === "a2ui")
+    .flatMap((part) => part.messages as Record<string, any>[])
+}
+
+describe("服务端管线", () => {
+  it("协商出的 catalog 包含 basic 与自建两个", () => {
+    const { catalogs } = connected()
+    expect(catalogs.map((catalog) => catalog.id)).toEqual([UI_SDK_CATALOG_ID, chat.id])
+    expect([...catalogs[1].components.keys()].sort()).toEqual(["OptionChips", "StatGrid"])
+  })
+
+  it("一句话进来，出去的是解析过的 A2UI 消息，不是模型原文", async () => {
+    const { catalogs, session, events, send } = connected()
+
+    await runTurn({
+      session,
+      catalogs,
+      model: scriptedModel(),
+      modelName: "scripted",
+      turn: { kind: "chat", text: "帮我做个差旅报销单" },
+      send,
+    })
+
+    const created = messages(events).filter((message) => message.createSurface)
+    expect(created).toHaveLength(1)
+    expect(created[0].createSurface.surfaceId).toBe("expense-1")
+    expect(created[0].createSurface.catalogId).toBe(UI_SDK_CATALOG_ID)
+
+    // 文本块是散文，不含 `<a2ui-json>` 标签（标签已经被解析器吃掉）。
+    const text = parts(events)
+      .filter((part) => part.kind === "text")
+      .map((part) => part.text)
+      .join("")
+    expect(text).toContain("差旅报销")
+    expect(text).not.toContain("a2ui-json")
+
+    expect(events.at(-1)?.event).toBe("done")
+    expect(session.surfaces.has("expense-1")).toBe(true)
+  })
+
+  it("动作回来时改已有界面：不新建 surface，只发 updateDataModel", async () => {
+    const { catalogs, session, events, send } = connected()
+    const model = scriptedModel()
+
+    await runTurn({
+      session,
+      catalogs,
+      model,
+      modelName: "scripted",
+      turn: { kind: "chat", text: "帮我做个差旅报销单" },
+      send,
+    })
+
+    events.length = 0
+    await runTurn({
+      session,
+      catalogs,
+      model,
+      modelName: "scripted",
+      turn: { kind: "action", action: { surfaceId: "expense-1", name: "submit-expense", context: { amount: "1280" } } },
+      send,
+    })
+
+    const out = messages(events)
+    expect(out.some((message) => message.createSurface)).toBe(false)
+    // 一个 `updateDataModel` 在流式解析里会到两次：值还在增长时先发一次，块闭合时再发一次
+    // （见 `DirectJsonResponseStream` 对 growing 消息的处理）。这里验的是"每一份都指向同一处、
+    // 最后一份是完整值"，而不是份数。
+    const updated = out.filter((message) => message.updateDataModel)
+    expect(updated.length).toBeGreaterThan(0)
+    for (const message of updated) {
+      expect(message.updateDataModel).toMatchObject({ surfaceId: "expense-1", path: "/status" })
+    }
+    expect(String(updated.at(-1)!.updateDataModel.value)).toContain("EXP-2026-0417")
+  })
+
+  it("自建 catalog 的场景真的产出了自建组件，且 surface 用的就是那个 catalogId", async () => {
+    const { catalogs, session, events, send } = connected()
+
+    await runTurn({
+      session,
+      catalogs,
+      model: scriptedModel(),
+      modelName: "scripted",
+      turn: { kind: "chat", text: "看看本周经营数据" },
+      send,
+    })
+
+    const created = messages(events).filter((message) => message.createSurface)
+    const custom = created.find((message) => message.createSurface.catalogId === chat.id)
+    expect(custom, "没有产出自建 catalog 的 surface").toBeTruthy()
+    expect(custom!.createSurface.components[0].component).toBe("StatGrid")
+  })
+
+  it("每轮的 surfaceId 唯一，界面清单进得了下一轮的 prompt", async () => {
+    const { catalogs, session, events, send } = connected()
+    const model = scriptedModel()
+
+    for (const text of ["帮我做个差旅报销单", "我要请假三天"]) {
+      events.length = 0
+      await runTurn({ session, catalogs, model, modelName: "scripted", turn: { kind: "chat", text }, send })
+      const created = messages(events).filter((message) => message.createSurface)
+      expect(created.length).toBeGreaterThan(0)
+    }
+
+    const inventory = surfaceInventory(session)
+    expect(inventory).toContain("expense-1")
+    expect(inventory).toContain("leave-2")
+  })
+
+  it("模型写坏的块不会炸掉整轮（afterRejectedBlock: continue）", async () => {
+    const { catalogs, session, events, send } = connected()
+    // 模型最常见的"坏"：发明一个不存在的组件名。整块被拒，但前后文字照常显示。
+    const broken = {
+      ...scriptedModel(),
+      async *stream() {
+        // 一段文字 + 一个坏块，分三段吐出来，和真模型一样不是一口气到的。
+        yield "先说一句。\n<a2ui-json>\n"
+        yield JSON.stringify([
+          {
+            version: "1.0",
+            createSurface: {
+              surfaceId: "x",
+              catalogId: UI_SDK_CATALOG_ID,
+              components: [{ id: "root", component: "NotARealComponent" }],
+            },
+          },
+        ])
+        yield "\n</a2ui-json>\n"
+      },
+    }
+
+    await runTurn({
+      session,
+      catalogs,
+      model: broken as never,
+      modelName: "broken",
+      turn: { kind: "chat", text: "随便" },
+      send,
+    })
+
+    const errors = parts(events).filter((part) => part.kind === "error")
+    expect(errors.length).toBeGreaterThan(0)
+    expect(String(errors[0].message)).toContain("NotARealComponent")
+    // 文字部分照常显示，整轮以 done 收尾。
+    expect(parts(events).some((part) => part.kind === "text")).toBe(true)
+    expect(events.at(-1)?.event).toBe("done")
+    expect(session.surfaces.size).toBe(0)
+  })
+})
