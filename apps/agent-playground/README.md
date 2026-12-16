@@ -1,0 +1,96 @@
+# agent playground
+
+一个用来**真实感受** `@ui-sdk-a2ui/*` + `@a2ui/agent` 的试验台：左边说话，模型在对话里生成 A2UI，
+浏览器用本仓库的组件渲染，你在界面上的操作再回到服务端，模型原地改数据模型。
+
+它不是 A2UI 的示例页（那些在 `apps/a2ui-*-demo`），而是一个**通用的 agent 能力入口**：
+外壳（导航 + 模型条 + 运行记录 + 检查器）是通用的，具体能力以"场景"插进去。
+现在只有 `a2ui-chat` 一个场景，`Driver 桥接`（`@ui-sdk-agent/driver`）留了位置，下一轮接。
+
+## 跑起来
+
+```bash
+pnpm dev:agent          # 后端 5181 + 前端 5180，串行起（后端健康检查通过才起前端）
+pnpm dev:agent:server   # 只起后端
+pnpm build:agent        # vue-tsc + vite build
+pnpm test:agent         # 9 条自测（服务端管线 6 + 前端闭环 3）
+```
+
+`.env.local` 配真实模型（这个文件被根 `.gitignore` 的 `*.local` 忽略，不要提交）：
+
+```dotenv
+AGENT_LLM_BASE_URL=https://…/compatible-mode/v1
+AGENT_LLM_API_KEY=sk-…
+AGENT_LLM_MODELS=qwen4-max,glm-5.4,kimi-k3.1-pro
+```
+
+没有 key 时**自动降级到脚本模型**：输出形态和真模型一样（散文 + `<a2ui-json>` 块），
+所以整条链路在离线、CI、截图时都能跑，结果还确定。前端下拉里的模型列表来自 `/api/health`，
+`AGENT_LLM_MODELS` 的第一项是默认值。
+
+## 一条消息的旅程
+
+| 阶段 | 谁提供 | 在哪 |
+| --- | --- | --- |
+| 能力声明（`supportedCatalogIds` + 只内联自建 catalog） | `@ui-sdk-a2ui/vue` 的 `store.getRendererCapabilities()` | `src/scenarios/a2ui-chat/chat.ts` |
+| catalog 协商 | `@a2ui/agent` 的 `readRendererCapabilities` / `resolveCatalogs` | `server/catalogs.mjs` |
+| 提示词（catalog schema → 系统提示） | `@a2ui/agent` 的 `A2uiRequestProcessor.promptSnippet` | `server/turn.mjs` |
+| 模型调用（只要原始文本） | 本目录 `server/model.mjs`（OpenAI 兼容 SSE / 脚本模型） | 同上 |
+| 流式解析 + 逐条校验 | `@a2ui/agent` 的 `openStream()`（`<a2ui-json>` → 消息） | 同上 |
+| 下发浏览器 | 本目录手写 SSE（`meta` / `part` / `done`） | `server/index.mjs` |
+| 渲染 | `@ui-sdk-a2ui/vue` 的 `<A2uiSurface>` + 本仓库组件 | `src/scenarios/a2ui-chat/ChatView.vue` |
+| 界面动作回传 | `createA2ui({ onAction })` → `POST /api/action` | `chat.ts` |
+| agent 函数往返（双向 RPC） | `createA2ui({ onOutbound })` → `POST /api/agent-function` | `chat.ts` / `server/functions.mjs` |
+
+一处关键设计：**会话持有一份 `RendererState` 活整场**（`server/conversation.mjs`）。
+模型第二轮回 `updateDataModel` 时，解析器要能查到上一轮那张 surface，否则按协议就该拒。
+这就是"界面能原地更新"的技术前提，也是 chat 型 agent（每轮新 state）和 canvas 型 agent 的分界。
+
+## 端点
+
+| 方法 | 路径 | 作用 |
+| --- | --- | --- |
+| GET | `/api/health` | 模型与 catalog 概况；`scripts/dev.mjs` 靠它判断后端就绪 |
+| POST | `/api/chat` | SSE：一句话 → 文本 part + A2UI part |
+| POST | `/api/action` | SSE：界面动作 → 模型回写 |
+| POST | `/api/agent-function` | JSON：`callAgentFunction` → `agentFunctionResponse` 的答案 |
+
+每轮都重新协商 catalog：宿主可能中途 `addCatalog()`，而 catalog 集合一变，会话里的 surface 就得重建。
+
+## 两套 catalog，和一份必须共享的声明
+
+- **主 catalog**：官方 basic（18 组件 / 14 函数）派生，多一个只在 agent 侧实现的 `queryBudget`。
+- **自建 catalog** `https://ui-sdk.example/catalogs/chat.json`：`StatGrid` / `OptionChips` 两个宿主组件，
+  文档由渲染器通过 `inlineCatalogs` 送过去（basic 那份 40KB 不重发，agent 自带）。
+
+`shared/chat-catalog.mjs`（组件 schema）和 `shared/agent-functions.mjs`（agent 函数声明）是两边的**同一份**来源。
+后者容易被忽略：派生 catalog 沿用 basic 的 id，agent 侧激活的是它自己那份，少一个声明，
+模型输出里绑了这个函数的整块就会被 `Unrecognized function` 拒掉——本地能复现（差旅报销场景）。
+
+## 为什么不用 AI SDK / 不引 Express
+
+- 这一层要交给 `@a2ui/agent` 的是**模型原始文本**。中间任何"message part"抽象都会改变段边界，
+  而流式解析器的行为正是要验的东西——夹具不能把被测对象盖住。手写 ~40 行 fetch + SSE 足够，
+  将来产品化要迁移的话，迁移点被 `server/model.mjs` 挡住。
+- 4 条路由没有中间件需求，而 SSE 恰恰是框架最容易"帮你缓冲"的地方。原生 `http` + `X-Accel-Buffering: no` 最省心。
+
+## 界面上能验什么
+
+- 三句建议：「帮我做个差旅报销单」「我要请假三天」「看看本周经营数据」。
+- 填表 → 提交 → 状态行由模型 `updateDataModel` 原地改（turn 尾部会写"更新数据 N 处"，同一字段的渐进增长只算一处）。
+- 「查部门预算」按钮走 `callAgentFunction` → `/api/agent-function` → `agentFunctionResponse`，值回到界面。
+- 右侧检查器：「导出能力声明」看字节数与被跳过的内联份数；Trace 面板看每一轮/每次动作/每次函数调用的原始 payload。
+- 切模型对照：同一个提示词，不同模型对"要不要出界面、出几张"的判断差别很大。
+
+## 自测覆盖了什么
+
+- `server/pipeline.test.ts`（node 环境）：catalog 协商、提示词生成、脚本模型输出被解析成 A2UI 消息、
+  动作轮只发 `updateDataModel`、多 catalog 并存、surfaceId 唯一、坏块不炸整轮（`afterRejectedBlock: "continue"` 产 `ErrorPart`）。
+- `src/scenarios/a2ui-chat/chat.test.ts`（jsdom）：假传输 + **真渲染器 + 真 Vue 挂载**，
+  验"文本块 + surface 锚点"的顺序、组件真的渲染到 DOM、渐进更新只计一处、错误块只提示不清界面。
+
+## 已知边界
+
+- 会话在进程内存里（TTL 30 分钟），重启后端即丢；跨进程部署要换存储。
+- `store.getRendererCapabilities({ includeInlineCatalogs: true })` 会把 basic 的 40KB 也内联进来，
+  前端在 `rendererCapabilities()` 里自己剥掉。这属于包侧该修的点，已记入 beta.4 候选。
