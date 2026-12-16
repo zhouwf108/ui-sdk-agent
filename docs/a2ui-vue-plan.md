@@ -81,6 +81,11 @@
 
 - Nuxt 模块（对齐 `@ui-sdk/vue/nuxt` 的自动导入体验）
 - 与 driver 的可选集成：`action` 上挂 `policy` / `confirm`
+- `getRendererCapabilities({ includeInlineCatalogs: true })` 会把 **basic catalog 的 ~40KB** 一起内联。
+  合规 agent 本来就自带这份，重发只烧 token（`@a2ui/agent` 的 `resolveCatalogs` 收到后还会 warning +
+  丢掉重复的那份）。`apps/agent-playground` 现在是在宿主侧自己剥掉再发（`rendererCapabilities()`），
+  说明这道口该由包来收：`includeInlineCatalogs` 只带**非内置**的 catalog，或另给一个
+  `includeCatalogs: [...]` 白名单。
 - ~~v0.9.1 兼容分支~~ → **不做**（2026-12-16 决定，理由见 `docs/a2ui-beta3-plan.md` §3）
 
 #### 已在 `0.1.0-beta.2` 完成
