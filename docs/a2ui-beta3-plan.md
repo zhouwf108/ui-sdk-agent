@@ -1,0 +1,115 @@
+# A2UI `0.1.0-beta.3` 计划
+
+> 立项日期：2026-12-16　｜　分支：`develop`　｜　上一版：`0.1.0-beta.2`（已发布，七包 + driver 各打 tag）
+
+## 0. 起点事实
+
+| 项 | 状态 |
+| --- | --- |
+| 本仓库七包 | `@ui-sdk-a2ui/{core,vue,react,svelte,solid,angular,web}@0.1.0-beta.2` 已发布 |
+| 上游 `@ui-sdk/*` | `0.1.0-beta.25`（registry 上仍是最新，无 beta.26，本版**不跟上游**） |
+| `@a2ui/web_core` | 我们钉 `^0.17.0`；官方已发 **0.18.0**（2026-12-12） |
+| `@a2ui/agent` | 0.4.0（agent 侧，非本仓库依赖，只做兼容性说明） |
+| A2UI 协议 | `v1.0` 为 `current`，`versions.json` 无 v1.1 |
+
+## 1. 主题
+
+beta.2 是「能力协商 + 宿主钩子」的一版，把协议里的欠账补齐了。beta.3 只做两件事：
+
+1. **跟上游**：把唯一的硬依赖 `@a2ui/web_core` 从 0.17 升到 0.18，吃掉它对数字字符串格式化函数的真实修复。
+2. **打通自定义 catalog**：让「18 个 basic 之外，业务自己扩展的组件」真的能走完 `组件定义 → catalog JSON → 能力声明 → agent 认识` 这条链。这是 a2ui 在业务系统里（请假单、订单这类动态表单）唯一还没闭环的地方。
+
+其余一律不做，理由见 §3。
+
+## 2. 范围
+
+### B1 上游 `@a2ui/web_core` 0.18.0 升级
+
+| 编号 | 任务 | 验收 |
+| --- | --- | --- |
+| B1.1 | `a2ui-core` 依赖 `^0.17.0` → `^0.18.0`，跑通 typecheck + 全部包测试 | 七包 + 六 demo 全绿，无 `any` 逃逸 |
+| B1.2 | BREAKING·`ExpressionParser` 要求 UAX #31 标识符：确认 catalog 里 14 个函数名与参数名合法（`formatCurrency` / `formatDate` 这类 camelCase 属合法标识符），并在 README/llms.txt 写一句「自定义函数名不能用 `my-fn`、`a.b`」 | 有一条断言 catalog 内全部函数名/参数名通过 UAX #31 的测试 |
+| B1.3 | BREAKING·`GenericBinder` 要求 `valid === true` 严格布尔：我们 catalog **只声明 schema、implementations 全来自 web_core basic catalog**，不自带 validator，因此判定为无影响——但要把这个判定写成测试，而不是结论 | 测试断言 `required` / `regex` 的返回值 `{ valid }` 是严格布尔 |
+| B1.4 | BREAKING·`ChoicePicker` 不再 `width:100%`：只作用于官方自带自定义元素，六端用 `@ui-sdk/*` 部件 → 无影响；用六端 demo 视觉回归确认 | 六端 demo 的 ChoicePicker 在多选/单选下宽度不变 |
+| B1.5 | 新增的 `@a2ui/web_core/universal/host`：**评估后不采用** `bindHostAccessibility`。理由：它的契约绑定官方元素类型，我们的无障碍从 `@ui-sdk` 部件属性出发（`ariaAttributesOf`），换过去等于引入一层官方元素模型 | 在 `a2ui-web` 的 README 写清「为什么不用官方 host 契约」 |
+| B1.6 | 收益用例：`TextField(variant:"number")` 写进 dataModel 的是字符串，0.18 修好了 `numeric` / `formatNumber` / `formatCurrency` 对数字字符串的处理 | 新增一条端到端测试：number 输入 → `formatCurrency(@amount)` 不再抛错 |
+| B1.7 | 升级后 `Catalog.fromJson()` 接受 `@catalogId` / `@metadata` / `@accessibility` / `@checks` mixin 键 | 测试用 0.18 加载 `a2ui-core/src/catalog/ui-sdk.v1.json`，18 组件、`toJson()` 可回环 |
+
+风险点只有一个：升级可能连带暴露 web_core 内部行为差异，所以 **B1 要单独一次提交，并且六端全量复验（测试 + demo build）通过后再进 B2**。
+
+### B2 自定义 catalog 闭环
+
+现状：`defineA2uiComponent()` 只登记「组件名 → 框架实现」，`Catalog.derive()` 只能改 id，`addCatalog()` 只接受已经构造好的 `Catalog`。于是业务方要扩展组件时，得**手写一份 v1.0 catalog JSON**，且要自己保证它和注册表里的组件名一致——没有任何工具帮忙，也没有任何用例证明这份 catalog 能被 agent 侧认识。
+
+| 编号 | 任务 | 验收 |
+| --- | --- | --- |
+| B2.1 | 新增 `packages/a2ui-core/src/catalog-build.ts`：`defineCatalog({ id, components, functions })` → 产出与 `ui-sdk.v1.json` 同构的 v1.0 catalog，带 `toJson()` / `toCatalog()` | 单元测试：定义 2 个组件 + 1 个函数，`toJson()` 结构与内置 catalog 同构，`toCatalog()` 可 `Catalog.fromJson()` 往返 |
+| B2.2 | `definition.schema`：`defineA2uiComponent` 增加可选的组件 `schema`（JSON Schema 片段），`catalogFromRegistry(registry)` 把它收集成 catalog；**缺 schema 的组件直接报错**（静默跳过会让 agent 收到一个不完整的 catalog） | 缺 schema 抛 `TypeError`，带 schema 时正确产出 |
+| B2.3 | 一致性校验 `assertCatalogMatchesRegistry({ catalog, registry })`：双向比对组件名集合，供宿主在启动时自检 | 多一个/少一个都给出可读报错的测试 |
+| B2.4 | 能力声明闭环：`getRendererCapabilities({ includeInlineCatalogs: true })` 的输出里带上自定义 catalog，并用 `@a2ui/agent@0.4.0` 在测试里真的消费一次 | 测试把能力声明喂给 agent 的 catalog 解析，自定义组件名可见 |
+| B2.5 | 六端接线：`defineA2uiComponent` 的 `schema` 字段六端签名一致（core 定义，六端只填 `component`）；vue demo 加一个「自定义 catalog + 自定义业务组件」的可运行场景 | vue demo 能渲染出自定义组件，且 `addCatalog` 后能力声明包含它 |
+| B2.6 | 其余五端只加注册测试，不做 demo 场景（避免六份业务示例各自漂移） | 每端一条「注册自定义组件后能渲染」的测试 |
+
+**范围红线**：`defineCatalog` 只接受调用方显式写出的 JSON Schema 片段，**不做 TS 类型 → JSON Schema 推导**。一旦开始推导，就是在自制 DSL，报错栈和 schema 兼容性都会失控，和当初拒绝「组件模板 DSL」是同一个理由。
+
+### B3 七端一致性（需你拍板，可切到 beta.4）
+
+**问题**：七端各自的 `render.test.ts` 是同一份 payload 逐端手抄的，期望值也是「照着这一端当时的行为」写的。所以某一端把 `weight` 映射错、漏实现一个 prop，这一端的测试照样过，其它六端根本没跑到那段代码。**没有任何断言在说「七端对同一份 payload 应该给出同一个结果」**。
+
+名字层面已经有守（每端 `index.test.ts` 断言注册表 18 个组件名 === catalog 组件名），缺的是**属性与状态**层面。
+
+分两档，成本差一个数量级：
+
+| 档位 | 做法 | 能抓 | 成本 |
+| --- | --- | --- | --- |
+| **B3-lite** | 共享契约表（每组件支持哪些 prop、枚举取值），七端从注册表/实现读出来跟表比对 | 某端少实现一个 prop、枚举取值不一致 | S |
+| **B3-full** | `a2ui-core` 放 golden（payload + 归一化输出：`{component, variant, weight, text, aria-label, invalid}` 树），七端各写一个 normalize runner 比对 | 上面全部 + 状态/校验/a11y 传递不一致 | L（六端 mount 方式差异各要一份适配） |
+
+两档都**抓不到**纯视觉差异（颜色、聚焦描边——那是 `@ui-sdk/*` 部件各自的 CSS），那类靠六端 demo 目测，不替代人工过目。
+
+**建议**：beta.3 只做 **B3-lite**，B3-full 留到接口冻结、有真实用户时再做。
+
+### B4 文档与发版
+
+| 编号 | 任务 |
+| --- | --- |
+| B4.1 | 七份 `CHANGELOG.md` 写 `0.1.0-beta.3` 小节 |
+| B4.2 | 七份 `docs/llms.txt` 补 `defineCatalog` / `catalogFromRegistry` / `assertCatalogMatchesRegistry` 与 0.18 的函数名约束 |
+| B4.3 | `docs/a2ui-vue-plan.md` §2.2/§2.3 标注「v0.9.1 兼容：不做」（本次决定） |
+| B4.4 | 七包 `0.1.0-beta.3` + 六 demo 同版本；开发分支依赖保持 `workspace:*`，只在发布提交里 bump 到真实版本号 |
+
+## 3. 本版不做
+
+| 项 | 理由 |
+| --- | --- |
+| **v0.9.1 兼容** | 2026-12-16 决定：没有真实对接方，双版本解析会污染所有解析路径。真需要时单独开分支版本 |
+| 内置 Markdown | 官方 0.18 已把 Markdown 做成宿主级注册表（`setMarkdownRenderer`），说明「宿主提供」是官方口径；我们只写文档说明怎么接 |
+| Nuxt 模块 | 体验类，等有 Nuxt 用户再说 |
+| Devtools / 消息回放 | 属调试工具，不是库能力 |
+| driver `policy` / `confirm` 集成 | `@ui-sdk-agent/driver` 是「agent 操作真实页面」的能力，a2ui 是「agent 描述页面」；两者串起来要先定官方 `user_initiated_functions` 提案的口径，不抢跑 |
+| 跟上游 `@ui-sdk/*` | 无新版本，本版不动 |
+
+## 4. 顺序与里程碑
+
+1. **M1**：B1 全绿（`a2ui-core` 依赖升级 + B1.2~B1.7 测试 + 六端复验）→ 一次提交
+2. **M2**：B2.1~B2.3（core API + 校验）→ 一次提交
+3. **M3**：B2.4~B2.6（能力闭环 + 六端接线 + vue demo 场景）→ 按主题拆提交
+4. **M4**：B3（若拍板做）
+5. **M5**：B4 文档 + 版本 bump → 发布
+
+每完成一个里程碑都要过 `pnpm -r --if-present typecheck` + 包测试 + 六端 demo build，不攒到最后一起来。
+
+## 5. 规模估计
+
+| 项 | 规模 | 说明 |
+| --- | --- | --- |
+| B1 | S~M | 依赖升级本身小，成本在六端复验与三条 breaking 的判定测试 |
+| B2 | M~L | 新 API 不大，成本在「和内置 catalog 同构」的细节与六端接线 |
+| B3 | S（lite）/ L（full） | lite 只比契约表；full 的成本全在六端 DOM 归一化 |
+| B4 | S | 七份文档 + 版本 |
+
+## 6. 风险
+
+- **B2 滑向自制 DSL**：已用红线约束（只收显式 schema，不推导）。
+- **0.18 带来行为差异**：B1 单独提交 + 六端全量复验，出问题可整块回退。
+- **B3 拖期**：预设「可切 beta.4」的出口，不让一致性矩阵卡住发布。

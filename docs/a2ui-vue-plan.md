@@ -68,7 +68,7 @@
 
 | 项目 | 原因 | 何时考虑 |
 | --- | --- | --- |
-| v0.9 / v0.9.1 兼容 | 1.0 是 `@` 前缀的破坏性变更，双版本会污染所有解析路径 | v0.3，若需对接 Gemini Enterprise（仍 0.9.1） |
+| v0.9 / v0.9.1 兼容 | 1.0 是 `@` 前缀的破坏性变更，双版本会污染所有解析路径 | 不做（2026-12-16 决定，见 `docs/a2ui-beta3-plan.md` §3） |
 | agent 侧生成器 / Express DSL | 官方 SDK 已覆盖，且需要 Python/TS 服务端 | 永不（不属于本包） |
 | Markdown 渲染（`Text`） | 引入 `markdown-it` 会强制所有用户承担体积；A2UI 只要求"尽力渲染" | 由宿主通过 `renderText` 钩子提供 |
 | 图标库（`Icon`） | 不绑定 lucide；basic catalog 的 `Icon` 本身支持 `svgPath` | 内置 64 个枚举的 path（见 §3） |
@@ -81,7 +81,7 @@
 
 - Nuxt 模块（对齐 `@ui-sdk/vue/nuxt` 的自动导入体验）
 - 与 driver 的可选集成：`action` 上挂 `policy` / `confirm`
-- v0.9.1 兼容分支
+- ~~v0.9.1 兼容分支~~ → **不做**（2026-12-16 决定，理由见 `docs/a2ui-beta3-plan.md` §3）
 
 #### 已在 `0.1.0-beta.2` 完成
 
@@ -118,16 +118,18 @@
 
 | 类型 | 包 | 版本 | 理由 |
 | --- | --- | --- | --- |
-| **dependency** | `@a2ui/web_core` | `^0.17.0` | 协议解析、schema 校验、dataModel、函数求值、消息处理。**注意包版本 0.17 ≠ 协议版本 1.0** |
+| **dependency** | `@a2ui/web_core` | `^0.18.0` | 协议解析、schema 校验、dataModel、函数求值、消息处理。**注意包版本 0.18 ≠ 协议版本 1.0** |
 | peer | `@ui-sdk/vue` | `^0.1.0-beta.25` | 全部 UI 部件 |
 | peer | `@ui-sdk/core` | `^0.1.0-beta.25` | `@ui-sdk/vue` 的 peer，宿主需同装 |
 | peer | `vue` | `>=3.5` | 与 `@ui-sdk/vue` 保持一致 |
 
-`@a2ui/web_core` 是唯一硬依赖。它已在 npm 上发布 0.17.0，导出 `./v1_0`、`./catalog`、`./processing`、`./resolution`、`./reactivity`、`./rpc` 等子入口。
+`@a2ui/web_core` 是唯一硬依赖。`0.1.0-beta.3` 起钉 `^0.18.0`（0.18 修了 `numeric` / `formatNumber` /
+`formatCurrency` 对数字字符串的处理，并新增 Lit-free 的 `./universal/host` 入口），
+导出 `./v1_0`、`./catalog`、`./processing`、`./resolution`、`./reactivity`、`./rpc` 等子入口。
 
 ### 传递依赖与体积（需要在 README 里写明）
 
-`@a2ui/web_core@0.17.0` 自带：`lit`、`zod`、`@lit/context`、`validate-color`、`zod-to-json-schema`、`@preact/signals-core`。
+`@a2ui/web_core@0.18.0` 自带：`lit`、`zod`、`@lit/context`、`validate-color`、`zod-to-json-schema`、`@preact/signals-core`。
 
 影响：即使用户只要 Vue 渲染器，也会把 Lit 拉进依赖树。缓解办法：
 
@@ -336,7 +338,7 @@ packages/a2ui-vue/             # 只做 Vue 适配
     "@ui-sdk/vue": ">=0.1.0-beta.25 <0.2",
     "vue": ">=3.5"
   },
-  "dependencies": { "@a2ui/web_core": "^0.17.0" },
+  "dependencies": { "@a2ui/web_core": "^0.18.0" },
   "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" }
 }
 ```
