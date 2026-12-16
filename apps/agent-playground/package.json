@@ -1,0 +1,37 @@
+{
+  "name": "@ui-sdk-example/agent-playground",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "agent 能力试验台：A2UI 对话渲染、driver 桥接、模型对照，共用一条运行记录。",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:web": "vite",
+    "dev:server": "node --env-file-if-exists=.env.local server/index.mjs",
+    "build": "vue-tsc -b && vite build",
+    "typecheck": "vue-tsc -b",
+    "test": "vitest run",
+    "preview": "vite preview",
+    "predev": "pnpm -w build:a2ui vue core",
+    "prebuild": "pnpm -w build:a2ui vue core",
+    "pretest": "pnpm -w build:a2ui vue core"
+  },
+  "dependencies": {
+    "@a2ui/agent": "0.4.0",
+    "@ui-sdk-a2ui/core": "workspace:*",
+    "@ui-sdk-a2ui/vue": "workspace:*",
+    "@ui-sdk/core": "0.1.0-beta.25",
+    "@ui-sdk/vue": "0.1.0-beta.25",
+    "vue": "^3.5.46"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@vitejs/plugin-vue": "^6.0.11",
+    "@vue/tsconfig": "^0.9.1",
+    "jsdom": "^28.1.0",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.3.14"
+  }
+}
