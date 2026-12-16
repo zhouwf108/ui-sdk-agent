@@ -11,7 +11,7 @@ import { UI_SDK_CATALOG_ID, defineCatalog } from "@ui-sdk-a2ui/core"
 import { chatCatalogSpec } from "../shared/chat-catalog.mjs"
 import { negotiateCatalogs } from "./catalogs.mjs"
 import { Conversations, surfaceInventory } from "./conversation.mjs"
-import { scriptedModel } from "./scenarios.mjs"
+import { scriptedModel, turnOutput } from "./scenarios.mjs"
 import { runTurn } from "./turn.mjs"
 
 const chat = defineCatalog(chatCatalogSpec)
@@ -81,6 +81,64 @@ describe("服务端管线", () => {
 
     expect(events.at(-1)?.event).toBe("done")
     expect(session.surfaces.has("expense-1")).toBe(true)
+  })
+
+  it("文字是边收边发的：同一段散文分成多个 text part", async () => {
+    const { catalogs, session, events, send } = connected()
+
+    await runTurn({
+      session,
+      catalogs,
+      model: scriptedModel(),
+      modelName: "scripted",
+      turn: { kind: "chat", text: "帮我做个差旅报销单" },
+      send,
+    })
+
+    const text = parts(events).filter((part) => part.kind === "text")
+    // 脚本模型按 28 字一片吐，散文因此会被拆成多条 —— 这正是真模型在浏览器里的表现。
+    expect(text.length).toBeGreaterThan(1)
+    expect(text.map((part) => String(part.text)).join("")).toContain("差旅报销")
+  })
+
+  it("界面块闭合前就报字节进度：那十几秒在界面上不该是静止的", async () => {
+    const { catalogs, session, events, send } = connected()
+    const raw = turnOutput({ kind: "chat", text: "帮我做个差旅报销单", sequence: 1 })
+    const open = "<a2ui-json>\n"
+    const bodyStart = raw.indexOf(open) + open.length
+    const body = raw.slice(bodyStart)
+
+    const model = {
+      ...scriptedModel(),
+      async *stream() {
+        // 先一小段散文 + 开标签，然后按 120 字切块内容：块内每次 feed 都没有 part 可发，
+        // 因为 `createSurface` 要整条闭合、整树校验通过才下发。
+        yield raw.slice(0, bodyStart)
+        for (let i = 0; i < body.length; i += 120) yield body.slice(i, i + 120)
+      },
+    }
+
+    await runTurn({
+      session,
+      catalogs,
+      model: model as never,
+      modelName: "custom",
+      turn: { kind: "chat", text: "帮我做个差旅报销单" },
+      send,
+    })
+
+    const progress = events
+      .filter((item) => item.event === "progress")
+      .map((item) => item.data as { kind: string; bytes: number })
+    expect(progress.length).toBeGreaterThan(0)
+    expect(progress[0].kind).toBe("building")
+    expect(progress[0].bytes).toBeGreaterThan(0)
+
+    // 进度必须早于界面到达：前端正是靠这个先后把"等待首字"换成"正在写界面"。
+    const firstProgress = events.findIndex((item) => item.event === "progress")
+    const firstA2ui = events.findIndex((item) => item.event === "part" && (item.data as { kind: string }).kind === "a2ui")
+    expect(firstA2ui).toBeGreaterThan(-1)
+    expect(firstProgress).toBeLessThan(firstA2ui)
   })
 
   it("动作回来时改已有界面：不新建 surface，只发 updateDataModel", async () => {

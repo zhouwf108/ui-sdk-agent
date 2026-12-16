@@ -6,7 +6,7 @@
  *   prompt    @a2ui/agent 的 A2uiRequestProcessor.promptSnippet（catalog schema → 提示词）
  *   模型      server/model.mjs（原始文本，不解析）
  *   解析      processor.openStream()（`<a2ui-json>` → AgentToRendererMessage，逐块校验）
- *   发送      本文件（SSE，事件里只有 text / a2ui / error 三种 part）
+ *   发送      本文件（SSE，事件里只有 text / a2ui / error 三种 part，外加一条不计入正文的 progress）
  *
  * 注意解析器绑的是**会话级 RendererState**：模型回 `updateDataModel` 时，它要能查到
  * 上一轮那张 surface，否则按协议就该拒。这也是"界面能原地更新"的技术前提。
@@ -29,6 +29,14 @@ const ROLE = `你是嵌在业务系统里的界面 agent。回答用中文，简
 交互：
 - 按钮用 action.event 派发事件，需要把用户填的值带回服务端时用 { "@path": "/字段" }；
 - 不要在文字里重复界面已经显示的内容。`
+
+/**
+ * 界面块里的进度上报间隔。
+ *
+ * 250ms 是"看得出在动"和"别把 SSE 刷成噪音"之间的折中：一张界面的生成通常十几秒，
+ * 这个频率下最多几十条事件。
+ */
+const PROGRESS_INTERVAL_MS = 250
 
 /**
  * @param {object} options
@@ -66,6 +74,7 @@ export async function runTurn({ session, catalogs, model, modelName, turn, send,
 
   let raw = ""
   let aborted = false
+  let lastProgressAt = 0
 
   const flush = (parts) => {
     for (const part of parts) {
@@ -97,7 +106,22 @@ export async function runTurn({ session, catalogs, model, modelName, turn, send,
         break
       }
       raw += chunk
-      flush(stream.feed(chunk))
+      const arrived = stream.feed(chunk)
+      flush(arrived)
+      // 块里的沉默要变成可见的活动。
+      //
+      // `createSurface` 在协议里是原子的：重复创建即报错，所以解析器必须等这一条消息
+      // 整条闭合、并通过整树校验才下发。一张 4 KB 的界面就是十几秒没有任何 part ——
+      // 界面看起来像卡死，其实模型一直在写。这里按节流报一次"收到多少字节"。
+      //
+      // `updateComponents` / `updateDataModel` 不受此限（它们是"会增长"的消息，边写边发），
+      // 所以改已有界面本来就是流式的，只有第一次建界面会静默。
+      //
+      // 刚下发过 part 的这一帧不报：否则界面已经出现、进度条又冒一下，看着像回退。
+      if (arrived.length === 0 && stream.isInBlock && Date.now() - lastProgressAt >= PROGRESS_INTERVAL_MS) {
+        lastProgressAt = Date.now()
+        send("progress", { kind: "building", bytes: raw.length })
+      }
     }
     if (!aborted) flush(stream.close())
   } catch (error) {

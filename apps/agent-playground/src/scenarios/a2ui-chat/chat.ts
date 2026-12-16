@@ -43,6 +43,16 @@ export interface Turn {
    * 改一个字段会显示成"2 次"，而界面上只动了一处。
    */
   updatedPaths: string[]
+  /** 这一轮开始的本机时间（只有 assistant 轮记）：界面靠它显示"已经等了多久"。 */
+  startedAt?: number
+  /**
+   * 模型正在写界面块时，已收到的响应字节数；0 表示不在块里。
+   *
+   * 为什么需要它：`createSurface` 是原子的（重复创建即错），解析器要等整条消息闭合、
+   * 整树校验通过才下发 —— 一张 4 KB 的界面就有十几秒没有任何 part。没有这条心跳，
+   * 那段时间界面完全是静止的，看起来像"没有流式输出"。
+   */
+  buildingBytes?: number
 }
 
 export const turns = reactive<Turn[]>([])
@@ -205,6 +215,8 @@ function pushAssistant(): Turn {
     status: "streaming",
     updates: 0,
     updatedPaths: [],
+    startedAt: Date.now(),
+    buildingBytes: 0,
   }
   turns.push(turn)
   return turn
@@ -252,11 +264,20 @@ function applyEvent(event: string, data: unknown, turn: Turn): void {
   if (event === "done") {
     const done = data as DoneEvent
     turn.status = done.ok ? "done" : "error"
+    turn.buildingBytes = 0
     return
   }
 
   if (event !== "part") return
   const part = data as PartEvent
+
+  if (part.kind === "building") {
+    turn.buildingBytes = part.bytes
+    return
+  }
+
+  // 出了块（文字继续，或界面已下发）就不再显示"正在生成界面"。
+  turn.buildingBytes = 0
 
   if (part.kind === "text") {
     appendText(turn, part.text)

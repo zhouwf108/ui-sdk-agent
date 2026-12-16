@@ -53,7 +53,7 @@ AGENT_LLM_MODELS=qwen4-max,glm-5.4,kimi-k3.1-pro
 | 提示词（catalog schema → 系统提示） | `@a2ui/agent` 的 `A2uiRequestProcessor.promptSnippet` | `server/turn.mjs` |
 | 模型调用（只要原始文本） | 本目录 `server/model.mjs`（OpenAI 兼容 SSE / 脚本模型） | 同上 |
 | 流式解析 + 逐条校验 | `@a2ui/agent` 的 `openStream()`（`<a2ui-json>` → 消息） | 同上 |
-| 下发浏览器 | 本目录手写 SSE（`meta` / `part` / `done`） | `server/index.mjs` |
+| 下发浏览器 | 本目录手写 SSE（`meta` / `part` / `progress` / `done`） | `server/index.mjs` |
 | 渲染 | `@ui-sdk-a2ui/vue` 的 `<A2uiSurface>` + 本仓库组件 | `src/scenarios/a2ui-chat/ChatView.vue` |
 | 界面动作回传 | `createA2ui({ onAction })` → `POST /api/action` | `chat.ts` |
 | agent 函数往返（双向 RPC） | `createA2ui({ onOutbound })` → `toWireMessage()` → `POST /api/agent-function` | `chat.ts` / `server/functions.mjs` |
@@ -62,12 +62,28 @@ AGENT_LLM_MODELS=qwen4-max,glm-5.4,kimi-k3.1-pro
 模型第二轮回 `updateDataModel` 时，解析器要能查到上一轮那张 surface，否则按协议就该拒。
 这就是"界面能原地更新"的技术前提，也是 chat 型 agent（每轮新 state）和 canvas 型 agent 的分界。
 
+### 流式的"看得见"与"看不见"
+
+文字是真流式的：模型每吐一段，这里就多一条 `text` part，界面逐字追加（`server/pipeline.test.ts`
+里有一条测试专门钉住"同一段散文被拆成多个 part"）。
+
+但**第一次建界面那一段是静默的**，这不是 bug：`createSurface` 在协议里是原子的
+（同一 surfaceId 重复创建即报错），所以解析器要等整条消息闭合、整树校验通过才下发。
+一张 4 KB 的界面就是十几秒没有一个 part —— 观感上像卡死。
+
+为此服务端在块内每 250 ms 发一条 `progress`（`{ kind: "building", bytes }`，不在正文里），
+前端据此把三个点换成"模型正在写界面 · 已收到 4.1 KB"；首字没来之前则显示一个走动的秒数，
+因为 catalog prompt 有 40 多 KB，首字常要 5–12 秒。
+
+`updateComponents` / `updateDataModel` 不受这个限制——它们是"会增长"的消息，边写边发，
+所以**改已有界面本来就是流式的**，只有第一次建界面会静默。
+
 ## 端点
 
 | 方法 | 路径 | 作用 |
 | --- | --- | --- |
 | GET | `/api/health` | 模型与 catalog 概况；`scripts/dev.mjs` 靠它判断后端就绪 |
-| POST | `/api/chat` | SSE：一句话 → 文本 part + A2UI part |
+| POST | `/api/chat` | SSE：一句话 → 文本 part + A2UI part（块内另有 `progress` 心跳） |
 | POST | `/api/action` | SSE：界面动作 → 模型回写 |
 | POST | `/api/agent-function` | JSON：协议原文的 `callAgentFunction` 信封（`callFunction["@call"]`）→ `{ value }` / `{ error }`；前端把它包成 `agentFunctionResponse` 结掉挂起的调用 |
 

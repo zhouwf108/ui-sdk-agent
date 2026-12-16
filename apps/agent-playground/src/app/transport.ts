@@ -19,6 +19,8 @@ export interface MetaEvent {
 export type PartEvent =
   | { kind: "text"; text: string }
   | { kind: "a2ui"; messages: unknown[] }
+  /** 模型正在 `<a2ui-json>` 块里写界面：不含正文，只是"收到多少字节"的心跳。 */
+  | { kind: "building"; bytes: number }
   | { kind: "error"; code: string; message: string }
 
 export interface DoneEvent {

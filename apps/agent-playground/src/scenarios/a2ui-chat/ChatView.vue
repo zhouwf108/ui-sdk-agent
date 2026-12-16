@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from "vue"
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
 import { A2uiSurface } from "@ui-sdk-a2ui/vue"
 import { GREETING, busy, sendMessage, turns } from "./chat"
+import type { Turn } from "./chat"
 
 const draft = ref("")
 const scroller = ref<HTMLElement | null>(null)
@@ -15,6 +16,48 @@ const streamingLength = computed(() => {
   const text = last.blocks.find((block) => block.type === "text")
   return text?.type === "text" ? text.text.length : 0
 })
+
+/**
+ * 走动的时钟，只在本轮生成期间开着。
+ *
+ * 用途是把"模型首个字还没来"的那几秒（catalog prompt 有 40 多 KB，首字常要 5–10 秒）
+ * 显示成一个在涨的数字，否则界面只有三个点，分不清是慢还是断了。
+ * 生成结束后停掉，避免空转重渲染整列消息。
+ */
+const now = ref(Date.now())
+let ticker: ReturnType<typeof setInterval> | undefined
+
+watch(
+  busy,
+  (running) => {
+    if (running) {
+      now.value = Date.now()
+      ticker ??= setInterval(() => (now.value = Date.now()), 200)
+      return
+    }
+    if (ticker) clearInterval(ticker)
+    ticker = undefined
+  },
+  { immediate: true },
+)
+
+onBeforeUnmount(() => {
+  if (ticker) clearInterval(ticker)
+})
+
+/** 生成中那行提示的文案：块里报字节数，块外报已经等了多久。 */
+function activityText(turn: Turn): string {
+  if (turn.buildingBytes) {
+    return `模型正在写界面 · 已收到 ${(turn.buildingBytes / 1024).toFixed(1)} KB`
+  }
+  const waited = Math.max(0, (now.value - (turn.startedAt ?? now.value)) / 1000)
+  return `等待模型首个响应 · ${waited.toFixed(1)}s`
+}
+
+/** 什么时候显示这行：还没有任何内容，或者模型正憋着一张界面。 */
+function showsActivity(turn: Turn): boolean {
+  return turn.status === "streaming" && (turn.blocks.length === 0 || Boolean(turn.buildingBytes))
+}
 
 function scrollToBottom(): void {
   void nextTick(() => {
@@ -78,8 +121,9 @@ function kb(bytes?: number): string {
             <p v-else class="notice" :data-tone="block.tone">{{ block.text }}</p>
           </template>
 
-          <p v-if="turn.status === 'streaming' && turn.blocks.length === 0" class="thinking">
+          <p v-if="showsActivity(turn)" class="activity">
             <span class="dot" /><span class="dot" /><span class="dot" />
+            <span class="activity-text">{{ activityText(turn) }}</span>
           </p>
 
           <p v-if="turn.status === 'done' && turn.model" class="turn-meta">
@@ -241,12 +285,19 @@ function kb(bytes?: number): string {
   font-variant-numeric: tabular-nums;
 }
 
-.thinking {
+.activity {
   display: flex;
   gap: 4px;
   align-items: center;
   margin: 0;
   height: 18px;
+  font-size: 12px;
+  color: #9ca3af;
+  font-variant-numeric: tabular-nums;
+}
+
+.activity-text {
+  margin-left: 4px;
 }
 
 .dot {
