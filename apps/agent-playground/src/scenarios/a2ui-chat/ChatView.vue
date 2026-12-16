@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
 import { A2uiSurface } from "@ui-sdk-a2ui/vue"
+import { useTypewriter } from "../../app/typewriter"
+import type { TypingTail } from "../../app/typewriter"
 import { GREETING, busy, sendMessage, turns } from "./chat"
 import type { Turn } from "./chat"
 
@@ -8,6 +10,23 @@ const draft = ref("")
 const scroller = ref<HTMLElement | null>(null)
 
 const suggestions = ["帮我做个差旅报销单", "我要请假三天", "看看本周经营数据"]
+
+/**
+ * 打字机盯的那一段：本轮里最后一块文字。
+ *
+ * 只有"正在生成 + 最后一块是文字"才逐字显示；界面消息之前的文字、以及已完成的轮次一律整段，
+ * 因为那些内容早就到齐了，再慢慢打只会拖慢阅读。
+ */
+const typingTail = computed<TypingTail | null>(() => {
+  const last = turns[turns.length - 1]
+  if (!last || last.status !== "streaming") return null
+  const index = last.blocks.length - 1
+  const block = last.blocks[index]
+  if (block?.type !== "text") return null
+  return { key: `${last.id}#${index}`, turnId: last.id, length: block.text.length }
+})
+
+const typing = useTypewriter(() => typingTail.value)
 
 /** 最后一条 assistant 的文本长度：流式追加时靠它触发滚动。 */
 const streamingLength = computed(() => {
@@ -26,37 +45,79 @@ const streamingLength = computed(() => {
  */
 const now = ref(Date.now())
 let ticker: ReturnType<typeof setInterval> | undefined
+let frame = 0
+let lastFrameAt = 0
+
+function pump(timestamp: number): void {
+  frame = requestAnimationFrame(pump)
+  // 首帧没有上一帧，按 16ms 估一个，免得一次吐一大段。
+  const dt = lastFrameAt ? timestamp - lastFrameAt : 16
+  lastFrameAt = timestamp
+  typing.advance(dt)
+}
+
+function startLoops(): void {
+  now.value = Date.now()
+  ticker ??= setInterval(() => (now.value = Date.now()), 200)
+  if (typeof requestAnimationFrame === "function") {
+    lastFrameAt = 0
+    frame = requestAnimationFrame(pump)
+  }
+}
+
+function stopLoops(): void {
+  if (ticker) clearInterval(ticker)
+  ticker = undefined
+  if (frame) cancelAnimationFrame(frame)
+  frame = 0
+}
 
 watch(
   busy,
   (running) => {
-    if (running) {
-      now.value = Date.now()
-      ticker ??= setInterval(() => (now.value = Date.now()), 200)
-      return
-    }
-    if (ticker) clearInterval(ticker)
-    ticker = undefined
+    if (running) startLoops()
+    else stopLoops()
   },
   { immediate: true },
 )
 
-onBeforeUnmount(() => {
-  if (ticker) clearInterval(ticker)
-})
+onBeforeUnmount(stopLoops)
 
-/** 生成中那行提示的文案：块里报字节数，块外报已经等了多久。 */
+/** 这一段文字现在该显示多少字（只有正在打的那段会被截断）。 */
+function blockText(turn: Turn, index: number, text: string): string {
+  return typing.textOf(`${turn.id}#${index}`, text)
+}
+
+/** 是否是正在打的那一段：用来在末尾挂一个闪动的光标。 */
+function isTypingBlock(turn: Turn, index: number): boolean {
+  return typingTail.value?.key === `${turn.id}#${index}`
+}
+
+/** 生成中那行提示的文案：块里报字节数，块外报等了多久。 */
 function activityText(turn: Turn): string {
   if (turn.buildingBytes) {
     return `模型正在写界面 · 已收到 ${(turn.buildingBytes / 1024).toFixed(1)} KB`
   }
-  const waited = Math.max(0, (now.value - (turn.startedAt ?? now.value)) / 1000)
-  return `等待模型首个响应 · ${waited.toFixed(1)}s`
+  if (turn.blocks.length === 0) {
+    const waited = Math.max(0, (now.value - (turn.startedAt ?? now.value)) / 1000)
+    return `等待模型首个响应 · ${waited.toFixed(1)}s`
+  }
+  const quiet = Math.max(0, (now.value - (turn.lastPartAt ?? turn.startedAt ?? now.value)) / 1000)
+  return `等待模型的下一段内容 · ${quiet.toFixed(1)}s`
 }
 
-/** 什么时候显示这行：还没有任何内容，或者模型正憋着一张界面。 */
+/**
+ * 什么时候显示这行。
+ *
+ * 关键的一条：有内容之后，只有"既没有新内容、打字也追平了"才算安静。否则正常逐字显示
+ * 会被说成卡住 —— 而实测模型经常先给一句话、再默写 9 秒界面，那段才是真正需要提示的。
+ */
 function showsActivity(turn: Turn): boolean {
-  return turn.status === "streaming" && (turn.blocks.length === 0 || Boolean(turn.buildingBytes))
+  if (turn.status !== "streaming") return false
+  if (turn.buildingBytes) return true
+  if (turn.blocks.length === 0) return true
+  if (typing.isRevealing(turn.id)) return false
+  return now.value - (turn.lastPartAt ?? 0) > 700
 }
 
 function scrollToBottom(): void {
@@ -66,8 +127,23 @@ function scrollToBottom(): void {
   })
 }
 
+/**
+ * 打字期间跟着往下滚，但只在用户本来就贴着底部时才跟。
+ *
+ * 每帧都读 `scrollHeight` 会有布局开销，所以不做 `nextTick`、直接读当前值：
+ * 用户往上翻历史时，这里什么都不做，不会把人拽回底部。
+ */
+function followTyping(): void {
+  const element = scroller.value
+  if (!element) return
+  const distance = element.scrollHeight - element.scrollTop - element.clientHeight
+  if (distance > 160) return
+  element.scrollTop = element.scrollHeight
+}
+
 watch(() => turns.length, scrollToBottom)
 watch(streamingLength, scrollToBottom)
+watch(() => typing.shown.value, followTyping)
 
 function submit(): void {
   const text = draft.value.trim()
@@ -114,7 +190,10 @@ function kb(bytes?: number): string {
 
         <div v-else class="bubble assistant">
           <template v-for="(block, index) in turn.blocks" :key="index">
-            <p v-if="block.type === 'text'" class="answer">{{ block.text }}</p>
+            <p v-if="block.type === 'text'" class="answer">{{ blockText(turn, index, block.text) }}<span
+                v-if="isTypingBlock(turn, index)"
+                class="caret"
+              /></p>
             <div v-else-if="block.type === 'surface'" class="surface">
               <A2uiSurface :surface-id="block.surfaceId" />
             </div>
@@ -165,7 +244,6 @@ function kb(bytes?: number): string {
   display: flex;
   flex-direction: column;
   gap: 18px;
-  scroll-behavior: smooth;
 }
 
 .empty {
@@ -246,6 +324,28 @@ function kb(bytes?: number): string {
 .answer {
   margin: 0;
   white-space: pre-wrap;
+}
+
+/* 正在逐字显示的那段末尾的光标：让"还在写"这件事在字与字之间也看得出来。 */
+.caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.15em;
+  background: #4f46e5;
+  animation: caret-blink 1s steps(1) infinite;
+}
+
+@keyframes caret-blink {
+  0%,
+  50% {
+    opacity: 1;
+  }
+  50.01%,
+  100% {
+    opacity: 0;
+  }
 }
 
 .surface {

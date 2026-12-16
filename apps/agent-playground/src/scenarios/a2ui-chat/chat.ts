@@ -53,6 +53,13 @@ export interface Turn {
    * 那段时间界面完全是静止的，看起来像"没有流式输出"。
    */
   buildingBytes?: number
+  /**
+   * 最后一次从服务端收到内容的时刻。
+   *
+   * 实测模型会先给一句散文、再花 9 秒默写界面、最后把余下几句一次交来。中间那段既不该
+   * 假装在打字，也不该什么都不说 —— 界面靠这个时间戳判断"安静了多久"。
+   */
+  lastPartAt?: number
 }
 
 export const turns = reactive<Turn[]>([])
@@ -208,7 +215,10 @@ export function handleError(issue: A2uiIssue): void {
 /* ── 内部 ───────────────────────────────────────────────────────────── */
 
 function pushAssistant(): Turn {
-  const turn: Turn = {
+  // 必须建成 reactive 再推入：`turns.push(raw)` 之后数组里存的是原始对象，
+  // 而后面所有 `turn.status = ...` / `turn.blocks.push(...)` 都发生在这个对象上。
+  // 改原始对象不会触发依赖收集，`computed` 会一直拿着旧值（界面看着"卡住"就是这个）。
+  const turn = reactive<Turn>({
     id: nextTurnId(),
     role: "assistant",
     blocks: [],
@@ -217,7 +227,8 @@ function pushAssistant(): Turn {
     updatedPaths: [],
     startedAt: Date.now(),
     buildingBytes: 0,
-  }
+    lastPartAt: Date.now(),
+  })
   turns.push(turn)
   return turn
 }
@@ -270,6 +281,7 @@ function applyEvent(event: string, data: unknown, turn: Turn): void {
 
   if (event !== "part") return
   const part = data as PartEvent
+  turn.lastPartAt = Date.now()
 
   if (part.kind === "building") {
     turn.buildingBytes = part.bytes

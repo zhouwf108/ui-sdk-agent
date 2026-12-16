@@ -92,6 +92,41 @@ describe("对话闭环", () => {
     expect(host.textContent).toContain("上海 3 天 · 差旅报销")
   })
 
+  it("生成中只露出已打出的字并挂光标，不会把一批到达的字整段贴上去", async () => {
+    // 上游一次给了 20 多字，但请求还没结束：这正是"一批一起到"的那一刻。
+    // 所以这里手动控制 `postStream` 什么时候 resolve，而不是直接给 `done`。
+    const full = "这一句会逐字出现，不该一次贴上来。"
+    let release = (): void => {}
+    postStream.mockImplementation(
+      (_path: string, _body: unknown, onEvent: (event: string, data: unknown) => void) =>
+        new Promise<void>((resolve) => {
+          onEvent("part", { kind: "text", text: full })
+          release = resolve
+        }),
+    )
+
+    const running = sendMessage("随便说点")
+    try {
+      await nextTick()
+
+      const answer = host.querySelector(".answer") as HTMLElement
+      expect(answer, "没有渲染出文字块").toBeTruthy()
+      expect(answer.querySelector(".caret"), "生成中应该有光标").toBeTruthy()
+      expect(answer.textContent!.length).toBeLessThan(full.length)
+    } finally {
+      // 断言失败也要把请求收尾，否则 `busy` 一直为真，后面每条用例都跑不动。
+      release()
+      await running
+    }
+
+    await nextTick()
+
+    // 这一轮结束后不再截断，光标也撤掉 —— 已完成的内容不该继续慢慢打。
+    const settled = host.querySelector(".answer") as HTMLElement
+    expect(settled.textContent).toBe(full)
+    expect(settled.querySelector(".caret")).toBeNull()
+  })
+
   it("同一个字段的渐进更新只算一处，界面停在最后一个值", async () => {
     script([
       { event: "part", data: { kind: "a2ui", messages: [surface] } },
