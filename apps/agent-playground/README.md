@@ -13,8 +13,11 @@
 pnpm dev:agent          # 后端 5181 + 前端 5180，串行起（后端健康检查通过才起前端）
 pnpm dev:agent:server   # 只起后端
 pnpm build:agent        # vue-tsc + vite build
-pnpm test:agent         # 9 条自测（服务端管线 6 + 前端闭环 3）
+pnpm test:agent         # 16 条自测（服务端管线 6 + agent 函数 5 + 前端闭环 5）
 ```
+
+两个端口都得空着。起之前 `scripts/dev.mjs` 会先探端口，被占时直接说清楚再退出
+（最常见成因：上次的 dev 进程没退干净）。用别的端口：`AGENT_PLAYGROUND_PORT=5182`。
 
 `.env.local` 配真实模型（这个文件被根 `.gitignore` 的 `*.local` 忽略，不要提交）：
 

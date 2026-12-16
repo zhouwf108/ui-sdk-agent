@@ -233,6 +233,21 @@ server.on("clientError", (_error, socket) => {
   socket.end("HTTP/1.1 400 Bad Request\r\n\r\n")
 })
 
+/**
+ * 端口被占时给一句人话，别让 `EADDRINUSE` 裸着往上冒。
+ *
+ * 这个仓库里最常见的成因是"上一次的 dev 进程没退干净"——此时若不说明，前端只会看到
+ * 一堆 `ECONNREFUSED 127.0.0.1:5181`，很难联想到"其实连的是别人"。
+ */
+server.on("error", (error) => {
+  if (error.code === "EADDRINUSE") {
+    log(`端口 ${PORT} 已被占用：可能是上一次的 agent 服务没退。结束它，或设 AGENT_PLAYGROUND_PORT 换一个端口。`)
+  } else {
+    log(`服务启动失败：${error.message}`)
+  }
+  process.exit(1)
+})
+
 server.listen(PORT, HOST, () => {
   log(`监听 http://${HOST}:${PORT}`)
 })
