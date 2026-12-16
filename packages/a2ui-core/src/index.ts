@@ -45,6 +45,8 @@ export type {
   A2uiCatalogSpec,
   A2uiDefinedCatalog,
 } from "./catalog-build"
+export { CONTRACT_COMMON_PROPS, assertComponentContract, componentContract } from "./contract"
+export type { A2uiComponentContract } from "./contract"
 export { accessibilityOf, ariaAttributesOf, validationOf } from "./validation"
 export type { ValidationView } from "./validation"
 export {
