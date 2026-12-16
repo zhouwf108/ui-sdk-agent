@@ -14,9 +14,16 @@
 
 | Import | Contents |
 | --- | --- |
-| `@ui-sdk-a2ui/core` | store, registry, binding/validation/children helpers, outbound, errors, capability negotiation, host hook types |
+| `@ui-sdk-a2ui/core` | store, registry, binding/validation/children helpers, outbound, errors, capability negotiation, custom catalog builders, host hook types |
 | `@ui-sdk-a2ui/core/catalog` | `createUiSdkCatalog`, `uiSdkCatalog`, `uiSdkCatalogJson`, `UI_SDK_CATALOG_ID` |
 | `@ui-sdk-a2ui/core/catalog.json` | basic catalog as JSON, for the agent side |
+
+Custom catalogs: `defineCatalog({ id, components, functions })` assembles a 1.0 catalog document
+(`toJson()`) and a `Catalog` instance (`toCatalog()`); `catalogFromRegistry(registry, { id })` builds
+one from `defineA2uiComponent({ name, component, schema })` entries and throws if a `schema` is
+missing; `assertCatalogMatchesRegistry(catalog, registry)` is the startup self-check. Properties are
+explicit JSON Schema — no TS type derivation — and `$ref` only accepts `common_types.json#/$defs/<name>`
+(unresolved refs are silently `any` upstream, so we check them here).
 
 ## Minimal use
 

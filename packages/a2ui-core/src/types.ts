@@ -54,6 +54,20 @@ export interface A2uiChildRef {
 }
 
 /**
+ * 组件的 catalog 声明片段。`catalogFromRegistry()` 用它拼 1.0 catalog 文档。
+ *
+ * 只接受显式 JSON Schema：不做 TS 类型 → schema 的推导（理由见 `catalog-build.ts`）。
+ */
+export interface A2uiComponentSchema {
+  description?: string
+  /** 组件自身属性，**不含** `component`（由 `defineCatalog` 注入）。 */
+  properties?: Record<string, unknown>
+  /** 除 `component` 之外必填的属性名。 */
+  required?: readonly string[]
+  unevaluatedProperties?: boolean
+}
+
+/**
  * 组件定义。`component` 在 core 里是 `unknown`：core 不认识任何框架组件，
  * 由 `a2ui-vue` / 将来的 `a2ui-react` 各自解释。
  */
@@ -66,6 +80,8 @@ export interface A2uiComponentDefinition {
   description?: string
   allowedParents?: readonly string[]
   allowedChildren?: readonly string[]
+  /** 要参与 `catalogFromRegistry()` 生成 catalog 时必须提供。 */
+  schema?: A2uiComponentSchema
 }
 
 export type Unsubscribe = () => void

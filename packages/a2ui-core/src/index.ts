@@ -10,6 +10,7 @@ export type {
   A2uiAction,
   A2uiChildRef,
   A2uiComponentDefinition,
+  A2uiComponentSchema,
   A2uiMessage,
   A2uiProps,
   A2uiPropValue,
@@ -33,6 +34,17 @@ export type {
 } from "./outbound"
 
 export { ComponentRegistry, defineA2uiComponent } from "./registry"
+export {
+  assertCatalogMatchesRegistry,
+  catalogFromRegistry,
+  defineCatalog,
+} from "./catalog-build"
+export type {
+  A2uiCatalogComponentSpec,
+  A2uiCatalogFunctionSpec,
+  A2uiCatalogSpec,
+  A2uiDefinedCatalog,
+} from "./catalog-build"
 export { accessibilityOf, ariaAttributesOf, validationOf } from "./validation"
 export type { ValidationView } from "./validation"
 export {

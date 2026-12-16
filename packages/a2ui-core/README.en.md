@@ -68,6 +68,48 @@ const snapshot = store.getRendererDataModel() // only surfaces created with send
 - **Function and argument names in a catalog must be UAX #31 identifiers**: `my_fn` works, `my-fn` /
   `a.b` do not. Since `@a2ui/web_core@0.18.0`, `Catalog.fromJson()` rejects the latter outright.
 
+## Custom catalogs
+
+Beyond the 18 basic components, business components are declared with `defineCatalog()`: properties are
+written as explicit JSON Schema, and the package only assembles protocol boilerplate (a component's
+`component: { const }`, a function's `@call` + `args` envelope) before handing the document to web_core
+for validation and `$defs` / union generation.
+
+```ts
+import { defineCatalog } from "@ui-sdk-a2ui/core"
+
+const hr = defineCatalog({
+  id: "https://example.com/catalogs/hr.json",
+  instructions: "Use CostCenterPicker for cost centers.",
+  components: [
+    {
+      name: "CostCenterPicker",
+      properties: {
+        label: { type: "string" },
+        value: { $ref: "common_types.json#/$defs/DynamicString" },
+      },
+      required: ["label"],
+    },
+  ],
+})
+
+store.addCatalog(hr.toCatalog()) // the renderer now knows the component
+store.getRendererCapabilities({ includeInlineCatalogs: true }) // the agent learns it from here
+hr.toJson() // write to a file or put it in the prompt
+```
+
+Four hard rules:
+
+1. **No TS type → schema derivation.** Properties are explicit JSON Schema; `$ref` accepts only
+   `common_types.json#/$defs/<name>` (local `#/$defs/...` is unsupported — inline the schema instead).
+2. `$ref` is checked statically here because web_core is **lenient** with unresolved refs: a typo in a
+   def name survives `Catalog.fromJson()`, `component.schema`, `validationSchema` and even a real
+   render, with the property silently becoming `any`.
+3. Component, function and argument names must be UAX #31 identifiers (`my_fn`, not `my-fn`).
+4. Catalog and registry must match: `catalogFromRegistry(registry, { id })` builds a catalog from
+   `defineA2uiComponent()` entries that carry a `schema` (members without one throw and are named);
+   `assertCatalogMatchesRegistry()` is the startup self-check, naming anything extra on either side.
+
 ## Host render hooks
 
 `renderText` for `Text` and `renderMediaFallback` for media are **not protocol fields**: they are

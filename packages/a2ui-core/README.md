@@ -67,6 +67,47 @@ const snapshot = store.getRendererDataModel() // 只有 sendDataModel 为真的 
 - **catalog 里的函数名与参数名必须是 UAX #31 标识符**：`my_fn` 可以，`my-fn` / `a.b` 不行。
   `@a2ui/web_core@0.18.0` 起 `Catalog.fromJson()` 会直接拒绝后者，写自定义 catalog 时别踩。
 
+## 自定义 catalog
+
+18 个 basic 组件之外，业务组件用 `defineCatalog()` 声明：属性显式写成 JSON Schema，包只负责拼
+协议样板（组件的 `component: { const }`、函数的 `@call` + `args` 信封），拼完交给 web_core
+校验并按协议补 `$defs` 与联合类型。
+
+```ts
+import { defineCatalog } from "@ui-sdk-a2ui/core"
+
+const hr = defineCatalog({
+  id: "https://example.com/catalogs/hr.json",
+  instructions: "Use CostCenterPicker for cost centers.",
+  components: [
+    {
+      name: "CostCenterPicker",
+      properties: {
+        label: { type: "string" },
+        value: { $ref: "common_types.json#/$defs/DynamicString" },
+      },
+      required: ["label"],
+    },
+  ],
+})
+
+store.addCatalog(hr.toCatalog()) // 渲染侧从此认这个组件
+store.getRendererCapabilities({ includeInlineCatalogs: true }) // agent 侧从这里认识它
+hr.toJson() // 写文件或塞进 prompt
+```
+
+四条硬规矩：
+
+1. **不做 TS 类型 → schema 推导**。属性一律显式写 JSON Schema；`$ref` 只接受
+   `common_types.json#/$defs/<name>`，本地 `#/$defs/...` 不支持（直接内联）。
+2. `$ref` 由本包静态校验。原因是 web_core 对解析不到的 `$ref` **宽容**：实测写成不存在的
+   def 名，`Catalog.fromJson()`、`component.schema`、`validationSchema` 乃至真渲染一遍都不报错，
+   属性会静悄悄变成 any。
+3. 组件名 / 函数名 / 参数名必须是 UAX #31 标识符（`my_fn`，不是 `my-fn`）。
+4. 注册表与 catalog 必须一致：`catalogFromRegistry(registry, { id })` 从带 `schema` 的
+   `defineA2uiComponent()` 生成 catalog（缺 schema 抛错并点名）；`assertCatalogMatchesRegistry()`
+   做启动自检，两侧多一个少一个都会点名。
+
 ## 宿主渲染钩子
 
 `Text` 的 `renderText` 与媒体的 `renderMediaFallback` **不是协议字段**：它们是宿主级开关，
