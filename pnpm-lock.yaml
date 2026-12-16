@@ -411,6 +411,9 @@ importers:
         specifier: ^0.18.0
         version: 0.18.0
     devDependencies:
+      '@a2ui/agent':
+        specifier: 0.4.0
+        version: 0.4.0
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.11
@@ -655,6 +658,9 @@ importers:
         version: 5.1.2(@types/node@22.20.7)(jsdom@28.1.0)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0))
 
 packages:
+
+  '@a2ui/agent@0.4.0':
+    resolution: {integrity: sha512-KZ0uPXnsCUwpZpDDxAQIDZI6KnP2RKNogQjgn+jmYiHP8WN+pxgc8IjgxaoQW68pFtGd0Ft4tDVG3bCYkg0MCQ==}
 
   '@a2ui/web_core@0.18.0':
     resolution: {integrity: sha512-XI8RDE73v3y2PrIlJBbpwWEoi2tlqgrlsJpK0vt/OkK3YTnymerp42N/N47sXLU9S1nDWO/m02UK8npnr91ibQ==}
@@ -2039,6 +2045,9 @@ packages:
     resolution: {integrity: sha512-4Dj6M28JB+oAH8kFkTLUo+a2jwOFkuqb3yucU0CANcRRUbxS0cP0nZYCGjcc3BNXwRIsUVmDGgzawme7zvJHvg==}
     engines: {node: '>=12'}
 
+  antlr4ng@3.0.16:
+    resolution: {integrity: sha512-DQuJkC7kX3xunfF4K2KsWTSvoxxslv+FQp/WHQZTJSsH2Ec3QfFmrxC3Nky2ok9yglXn6nHM4zUaVDxcN5f6kA==}
+
   aria-query@5.1.3:
     resolution: {integrity: sha512-R5iJ5lkuHybztUfuOAznmboyjWq8O6sqNqtK7CLOqdydi54VNbORp49mb14KbWgG1QD3JFO9hJdZ+y4KutfdOQ==}
 
@@ -3295,6 +3304,11 @@ packages:
 
 snapshots:
 
+  '@a2ui/agent@0.4.0':
+    dependencies:
+      '@a2ui/web_core': 0.18.0
+      antlr4ng: 3.0.16
+
   '@a2ui/web_core@0.18.0':
     dependencies:
       '@lit/context': 1.1.6
@@ -4461,6 +4475,8 @@ snapshots:
   ansi-styles@5.2.0: {}
 
   ansi-styles@6.2.3: {}
+
+  antlr4ng@3.0.16: {}
 
   aria-query@5.1.3:
     dependencies:
