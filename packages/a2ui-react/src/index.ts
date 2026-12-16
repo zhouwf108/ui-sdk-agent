@@ -15,6 +15,19 @@ export type { A2uiRenderer, CreateA2uiOptions } from "./install"
 export type { A2uiSurfaceProps } from "./A2uiSurface"
 
 export { defineA2uiComponent, ComponentRegistry } from "@ui-sdk-a2ui/core"
+export {
+  assertCatalogMatchesRegistry,
+  catalogFromRegistry,
+  defineCatalog,
+} from "@ui-sdk-a2ui/core"
+export type {
+  A2uiCatalogComponentSpec,
+  A2uiCatalogFunctionSpec,
+  A2uiCatalogSpec,
+  A2uiDefinedCatalog,
+} from "@ui-sdk-a2ui/core"
+/** 自定义组件实现拿到的节点类型，写自定义组件时不必再绕到 `@ui-sdk-a2ui/core`。 */
+export type { ComponentNode } from "@ui-sdk-a2ui/core"
 export { A2uiSurfaceStore } from "@ui-sdk-a2ui/core"
 export type { A2uiProcessOptions, A2uiSurfaceStoreOptions } from "@ui-sdk-a2ui/core"
 
