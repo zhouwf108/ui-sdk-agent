@@ -2,8 +2,8 @@
 import { onScopeDispose, ref } from "vue"
 import { createAgent } from "@ui-sdk/vue/agent"
 import { A2uiSurface, uiSdkCatalog } from "@ui-sdk-a2ui/vue"
-import { actionLog, a2ui, errorLog, outboundLog } from "./a2ui"
-import { demoSurfaces, extraMetric } from "./demo/surfaces"
+import { actionLog, a2ui, errorLog, outboundLog, rendererCapabilities } from "./a2ui"
+import { allSurfaces, extraMetric } from "./demo/surfaces"
 
 const agent = createAgent()
 
@@ -22,7 +22,7 @@ function show(title: string, value: unknown): void {
 /** 宿主视角读 dataModel：提交前检查表单就是这么做的。 */
 function readAll(): void {
   const dump: Record<string, unknown> = {}
-  for (const surface of demoSurfaces) dump[surface.id] = a2ui.store.readData(surface.id, "/")
+  for (const surface of allSurfaces) dump[surface.id] = a2ui.store.readData(surface.id, "/")
   show("dataModel", dump)
 }
 
@@ -61,7 +61,7 @@ function addMetric(): void {
 
 /** 重置回初始 dataModel（逐字段写回，顺便验证受控值能被外部覆盖）。 */
 function resetSurface(surfaceId: string, title: string): void {
-  const surface = demoSurfaces.find((item) => item.id === surfaceId)
+  const surface = allSurfaces.find((item) => item.id === surfaceId)
   if (!surface) return
   a2ui.process(
     Object.entries(surface.dataModel).map(([key, value]) => ({
@@ -76,9 +76,14 @@ function resetForm(): void {
   resetSurface("checkout", "reset")
 }
 
+/** 渲染器报给 agent 的能力声明：自定义 catalog 就在这里。 */
+function showCapabilities(): void {
+  show("renderer capabilities", rendererCapabilities())
+}
+
 /** 只清掉 agent 回写的结果，保留输入框里的客户号。 */
 function resetCustomer(): void {
-  const surface = demoSurfaces.find((item) => item.id === "rpc")
+  const surface = allSurfaces.find((item) => item.id === "rpc")
   if (!surface) return
   for (const key of ["customerName", "customerTier"]) {
     a2ui.process([
@@ -117,7 +122,7 @@ onScopeDispose(stopReset)
 
     <main class="layout">
       <section class="surfaces">
-        <article v-for="surface in demoSurfaces" :key="surface.id" class="panel">
+        <article v-for="surface in allSurfaces" :key="surface.id" class="panel">
           <header class="panel-head">
             <div>
               <h2>{{ surface.title }} <code>{{ surface.id }}</code></h2>
@@ -140,6 +145,19 @@ onScopeDispose(stopReset)
             <li>双向 RPC：<code>action.functionCall</code> → <code>callAgentFunction</code> → <code>agentFunctionResponse</code>，下面「出站消息」面板显示的是真正发出去的 wire 信封。</li>
             <li>页面不引入 Tailwind，也不改渲染器内部样式。</li>
           </ul>
+        </section>
+
+        <section class="card">
+          <header class="card-head">
+            <h3>自定义 catalog</h3>
+            <button type="button" class="ghost" @click="showCapabilities">导出能力声明</button>
+          </header>
+          <p class="muted">
+            第 5 块 surface 用自己的 catalogId：<code>LogisticsBoard</code> / <code>ShipmentTracker</code> /
+            <code>PriorityPicker</code> 都是宿主自建的组件。它们经 <code>addCatalog</code> 进入
+            <code>supportedCatalogIds</code>，完整文档随 <code>inlineCatalogs</code> 发给 agent ——
+            远端模型不需要本地文件，靠这份声明就知道能生成什么。
+          </p>
         </section>
 
         <section class="card">

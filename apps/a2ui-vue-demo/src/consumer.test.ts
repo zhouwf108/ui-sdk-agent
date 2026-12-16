@@ -5,6 +5,8 @@ import { createAgent } from "@ui-sdk/vue/agent"
 import { A2uiSurface, createA2ui, toWireMessage } from "@ui-sdk-a2ui/vue"
 import type { A2uiAction, A2uiOutboundMessage } from "@ui-sdk-a2ui/vue"
 import { demoCatalog } from "./demo/catalog"
+import { BIZ_CATALOG_ID, bizCatalog, bizComponents } from "./demo/biz/catalog"
+import { bizSurface } from "./demo/biz/surface"
 import { createSurfaceMessages, demoSurfaces } from "./demo/surfaces"
 
 /**
@@ -223,5 +225,86 @@ describe("消费者冒烟：包的公开入口 + 本项目的 Vite 配置", () =
     expect(result.ok).toBe(true)
     expect(a2ui.store.readData("checkout", "/email")).toBe("agent@example.com")
     expect(a2ui.store.readData("checkout", "/agree")).toBe(true)
+  })
+})
+
+/**
+ * 自定义 catalog 的消费者视角。
+ *
+ * 这一段刻意不复用 `mountAll()`：它验证的是「宿主把自建组件和自建 catalog 装进来」这条路，
+ * 与 basic catalog 那四块 surface 无关（那块仍然只应该用 18 个标准组件）。
+ */
+function mountBiz() {
+  const actions: A2uiAction[] = []
+  const errors: { code: string; message: string }[] = []
+  const a2ui = createA2ui({
+    catalogs: [demoCatalog],
+    components: bizComponents,
+    onAction: (action) => {
+      actions.push(action)
+    },
+    onError: (issue) => {
+      errors.push(issue)
+    },
+  })
+  // 必须在 createSurface 之前进 store，否则整条消息会因 catalogId 未知被拒。
+  a2ui.store.addCatalog(bizCatalog.toCatalog())
+
+  const Biz = defineComponent({
+    name: "Biz",
+    setup: () => () => h(A2uiSurface, { surfaceId: bizSurface.id }),
+  })
+  const view = render(Biz, { global: { plugins: [a2ui] } })
+  a2ui.process(createSurfaceMessages(bizSurface))
+  return { a2ui, view, actions, errors }
+}
+
+describe("消费者冒烟：自定义 catalog + 自建业务组件", () => {
+  it("业务 surface 渲染自己的组件，能力声明里带上这份 catalog", async () => {
+    const { a2ui, view, errors } = mountBiz()
+    await nextTick()
+
+    expect(errors).toEqual([])
+    const tracker = view.container.querySelector('[data-a2ui-component="ShipmentTracker"]')
+    expect(tracker?.textContent).toContain("SF-7788-2026")
+    expect(tracker?.textContent).toContain("运输中")
+
+    const capabilities = a2ui.store.getRendererCapabilities({ includeInlineCatalogs: true })
+    expect(capabilities["1.0"].supportedCatalogIds).toContain(BIZ_CATALOG_ID)
+    const inline = (capabilities["1.0"].inlineCatalogs ?? []) as {
+      catalogId?: string
+      components?: Record<string, unknown>
+    }[]
+    const biz = inline.find((entry) => entry.catalogId === BIZ_CATALOG_ID)
+    expect(Object.keys(biz?.components ?? {})).toEqual(["LogisticsBoard", "ShipmentTracker", "PriorityPicker"])
+
+    a2ui.store.dispose()
+  })
+
+  it("自建组件的 action 与标准 Button 走同一条出站链路", async () => {
+    const { a2ui, view, actions } = mountBiz()
+    await nextTick()
+
+    await fireEvent.click(view.getByRole("button", { name: "查看物流详情" }))
+    await nextTick()
+
+    expect(actions).toHaveLength(1)
+    expect(actions[0]).toMatchObject({
+      name: "track-shipment",
+      surfaceId: "biz",
+      context: { orderNo: "SF-7788-2026", priority: "normal" },
+    })
+    a2ui.store.dispose()
+  })
+
+  it("自建组件的 set() 写回 dataModel", async () => {
+    const { a2ui, view } = mountBiz()
+    await nextTick()
+
+    await fireEvent.click(view.getByRole("button", { name: "加急" }))
+    await nextTick()
+
+    expect(a2ui.store.readData("biz", "/priority")).toBe("urgent")
+    a2ui.store.dispose()
   })
 })

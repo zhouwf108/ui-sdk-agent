@@ -1,4 +1,5 @@
 import { UI_SDK_CATALOG_ID } from "@ui-sdk-a2ui/vue"
+import { bizSurface } from "./biz/surface"
 
 /** 一份 A2UI 组件 JSON。故意用宽松类型：它来自 agent，不是宿主手写的强类型模型。 */
 export type A2uiNodeJson = Record<string, unknown>
@@ -9,6 +10,11 @@ export interface DemoSurface {
   summary: string
   /** 高亮这一屏覆盖到的 A2UI 组件名，方便对照 catalog。 */
   covers: string[]
+  /**
+   * 这块 surface 用的 catalog。不传就是 basic catalog；
+   * 自定义 catalog 的业务 surface 必须写自己那个，否则组件名不在白名单里会被整条拒绝。
+   */
+  catalogId?: string
   dataModel: Record<string, unknown>
   components: A2uiNodeJson[]
 }
@@ -20,7 +26,7 @@ export function createSurfaceMessages(surface: DemoSurface): unknown[] {
       version: "1.0",
       createSurface: {
         surfaceId: surface.id,
-        catalogId: UI_SDK_CATALOG_ID,
+        catalogId: surface.catalogId ?? UI_SDK_CATALOG_ID,
         dataModel: structuredClone(surface.dataModel),
         components: surface.components,
       },
@@ -555,3 +561,11 @@ export const extraMetric = {
   value: 1,
   total: 1,
 }
+
+/**
+ * 页面实际投递的全部 surface：四块 basic catalog 的，加一块自定义 catalog 的。
+ *
+ * `demoSurfaces` 保持只含 basic 那四块：消费者测试用它来断言「18 个组件都覆盖到了」，
+ * 掺进业务 surface 会让那条断言失真。
+ */
+export const allSurfaces: DemoSurface[] = [...demoSurfaces, bizSurface]
