@@ -5,7 +5,9 @@
 > Adapters (`@ui-sdk-a2ui/vue`, later react / svelte) only write templates on top of it.
 
 - Protocol: A2UI 1.0 (`@`-prefixed binding keys, `catalogId` = basic catalog)
-- Dependency: @a2ui/web_core ^0.17.0 (package version 0.17, not the protocol version 1.0)
+- Dependency: @a2ui/web_core ^0.18.0 (package version 0.18, not the protocol version 1.0)
+- Catalog authoring: function and argument names must be UAX #31 identifiers (`my_fn`, not `my-fn`
+  or `a.b`); `Catalog.fromJson()` rejects the rest since web_core 0.18
 - Hard rule: `src/**` may not import `vue` or reference `.vue` (guarded by a source-scanning test)
 
 ## Entries

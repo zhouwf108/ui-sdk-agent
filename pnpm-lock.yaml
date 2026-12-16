@@ -408,8 +408,8 @@ importers:
   packages/a2ui-core:
     dependencies:
       '@a2ui/web_core':
-        specifier: ^0.17.0
-        version: 0.17.0
+        specifier: ^0.18.0
+        version: 0.18.0
     devDependencies:
       '@types/node':
         specifier: ^26.6.6
@@ -656,8 +656,8 @@ importers:
 
 packages:
 
-  '@a2ui/web_core@0.17.0':
-    resolution: {integrity: sha512-L6csYlyQk5G3JKaYzA1nppDkEk98t0JItB+cHZ6JcQP6+TXpY4nArxXN9i7DMxS1EGeOUx8cgbdjMbWePbCehw==}
+  '@a2ui/web_core@0.18.0':
+    resolution: {integrity: sha512-XI8RDE73v3y2PrIlJBbpwWEoi2tlqgrlsJpK0vt/OkK3YTnymerp42N/N47sXLU9S1nDWO/m02UK8npnr91ibQ==}
 
   '@acemir/cssom@0.9.33':
     resolution: {integrity: sha512-52IMmrBsIsDZLp/KFM+KmaMLJ8GTj113K+iFGFCoOjstZSZbsAxMJE8KYtwao7bz1LsEG810ts1m5wvkVEqPlg==}
@@ -3295,7 +3295,7 @@ packages:
 
 snapshots:
 
-  '@a2ui/web_core@0.17.0':
+  '@a2ui/web_core@0.18.0':
     dependencies:
       '@lit/context': 1.1.6
       '@preact/signals-core': 1.14.5

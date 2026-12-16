@@ -2,7 +2,7 @@
  * 唯一接触 `@a2ui/web_core` 的地方。
  *
  * 这里只 re-export 本包实际用到的入口，不 import 根入口，便于摇树；
- * web_core 的包版本（0.17）与协议版本（1.0）不是一回事，升级时只改这一个文件。
+ * web_core 的包版本（0.18）与协议版本（1.0）不是一回事，升级时只改这一个文件。
  */
 export {
   MessageProcessor,

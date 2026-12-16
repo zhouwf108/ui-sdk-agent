@@ -65,6 +65,8 @@ const snapshot = store.getRendererDataModel() // only surfaces created with send
 - `store.addCatalog(catalog)` adds a catalog at runtime. Two boundaries: surfaces that already exist keep
   the catalogs they were created with, and registering the same id again throws `A2uiCatalogError`.
   Change a definition with `uiSdkCatalog.derive({ catalogId })` instead (a derived catalog does not inherit instructions).
+- **Function and argument names in a catalog must be UAX #31 identifiers**: `my_fn` works, `my-fn` /
+  `a.b` do not. Since `@a2ui/web_core@0.18.0`, `Catalog.fromJson()` rejects the latter outright.
 
 ## Host render hooks
 

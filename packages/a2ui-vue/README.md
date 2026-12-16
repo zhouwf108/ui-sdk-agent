@@ -298,7 +298,7 @@ A2UI 1.0 已移除 `theme`，这本来就是渲染方的职责。
 ## 依赖说明
 
 硬依赖分两层：本包依赖 `@ui-sdk-a2ui/core`（协议层），core 再依赖
-`@a2ui/web_core`（包版本 0.17，对应协议 1.0）。
+`@a2ui/web_core`（包版本 0.18，对应协议 1.0）。
 web_core 自带 `lit` / `zod` / `@preact/signals-core` 等传递依赖：core 只 import 用得到的子入口，
 并声明 `sideEffects: false`，宿主 bundler 可以摇掉未用部分。
 `packages/a2ui-core/src/adapter.ts` 是唯一接触 web_core 的文件，升级只改这一处。

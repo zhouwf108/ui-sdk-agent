@@ -64,6 +64,8 @@ const snapshot = store.getRendererDataModel() // 只有 sendDataModel 为真的 
 - 运行时追加 catalog 用 `store.addCatalog(catalog)`。两条边界：已建好的 surface 仍用它创建时那批
   catalog；同一个 id 再注册会抛 `A2uiCatalogError`。要改定义就用
   `uiSdkCatalog.derive({ catalogId })` 换个 id（`derive` 不继承 instructions）。
+- **catalog 里的函数名与参数名必须是 UAX #31 标识符**：`my_fn` 可以，`my-fn` / `a.b` 不行。
+  `@a2ui/web_core@0.18.0` 起 `Catalog.fromJson()` 会直接拒绝后者，写自定义 catalog 时别踩。
 
 ## 宿主渲染钩子
 

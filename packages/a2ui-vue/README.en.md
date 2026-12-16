@@ -211,7 +211,7 @@ on the container instead. `display: contents` keeps the wrapper out of layout.
 ## Dependencies
 
 Dependencies come in two layers: this package depends on `@ui-sdk-a2ui/core` (protocol layer),
-which in turn depends on `@a2ui/web_core` (package version 0.17, protocol 1.0). web_core brings `lit`,
+which in turn depends on `@a2ui/web_core` (package version 0.18, protocol 1.0). web_core brings `lit`,
 `zod` and `@preact/signals-core` transitively: core imports only the sub-entries it uses and
 declares `sideEffects: false`, so a host bundler can shake the rest out.
 `packages/a2ui-core/src/adapter.ts` is the only file that touches web_core; upgrading means editing
