@@ -69,6 +69,18 @@ beta.2 是「能力协商 + 宿主钩子」的一版，把协议里的欠账补�
 
 **建议**：beta.3 只做 **B3-lite**，B3-full 留到接口冻结、有真实用户时再做。
 
+**已定（2026-12-16）**：只做 B3-lite，落地如下。
+
+- `packages/a2ui-core/src/contract.ts` 提供 `componentContract`（组件名 → `props` / `enums` / `required`）与
+  `assertComponentContract()`。表**不手抄**：从 `uiSdkCatalog.toJson()` 推导，展开 `allOf` / `oneOf` 与
+  `common_types.json#/$defs/...`。上游 basic catalog 一变，表跟着变。
+- `CONTRACT_COMMON_PROPS` 圈出由 core helper 处理的属性（`weight` / `child` / `children` /
+  `align` / `justify` / `direction` / `@checks`），适配器只声明自己真正读的那一层。
+- 六个适配器各有一条 `contract.test.ts`：声明表与 `componentContract` 双向比对，
+  漏声明、多声明、把通用属性也写进来、组件集合对不上，四种都会点名并抛错。
+- 明确抓不到的东西（写在测试文件头里，避免后来者误判覆盖面）：
+  「属性接上了但映射错」需要 B3-full 的 golden 比对；颜色/聚焦描边属于 `@ui-sdk/*` 的 CSS，只能人工过目。
+
 ### B4 文档与发版
 
 | 编号 | 任务 |
@@ -94,7 +106,7 @@ beta.2 是「能力协商 + 宿主钩子」的一版，把协议里的欠账补�
 1. **M1**：B1 全绿（`a2ui-core` 依赖升级 + B1.2~B1.7 测试 + 六端复验）→ 一次提交
 2. **M2**：B2.1~B2.3（core API + 校验）→ 一次提交
 3. **M3**：B2.4~B2.6（能力闭环 + 六端接线 + vue demo 场景）→ 按主题拆提交
-4. **M4**：B3（若拍板做）
+4. **M4**：B3-lite（已完成，2026-12-16 拍板）
 5. **M5**：B4 文档 + 版本 bump → 发布
 
 每完成一个里程碑都要过 `pnpm -r --if-present typecheck` + 包测试 + 六端 demo build，不攒到最后一起来。
