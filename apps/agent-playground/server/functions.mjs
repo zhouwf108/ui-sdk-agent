@@ -47,16 +47,23 @@ export const AGENT_FUNCTIONS = {
 }
 
 /**
- * @param {{ "@call"?: string } & Record<string, unknown>} call
+ * 执行一次 `callAgentFunction`。
+ *
+ * 入参是**协议原文**的那个信封体：`{ surfaceId, functionCallId, callFunction: { "@call", args } }`
+ * —— 渲染器的出站消息在包里已经被归一成 `{ name, args }`，宿主用 `toWireMessage()` 还原，
+ * 于是 agent 侧拿到的和 A2UI 1.0 定义的完全一致，换成远端 agent 时不用改这里。
+ *
+ * @param {Record<string, unknown>} body `message.callAgentFunction`
  * @returns {{ value?: unknown, error?: { code: string, message: string } }}
  */
-export function runAgentFunction(call) {
-  const name = typeof call?.["@call"] === "string" ? call["@call"] : ""
+export function runAgentFunction(body) {
+  const callFunction = body?.callFunction && typeof body.callFunction === "object" ? body.callFunction : {}
+  const name = typeof callFunction["@call"] === "string" ? callFunction["@call"] : ""
   const implementation = AGENT_FUNCTIONS[name]
   if (!implementation) {
     return { error: { code: "UNKNOWN_FUNCTION", message: `agent 侧没有实现函数 ${name || "(空)"}` } }
   }
-  const args = call.args && typeof call.args === "object" ? call.args : {}
+  const args = callFunction.args && typeof callFunction.args === "object" ? callFunction.args : {}
   try {
     return { value: implementation(args) }
   } catch (error) {

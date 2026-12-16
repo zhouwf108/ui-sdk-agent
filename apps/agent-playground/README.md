@@ -28,6 +28,19 @@ AGENT_LLM_MODELS=qwen4-max,glm-5.4,kimi-k3.1-pro
 所以整条链路在离线、CI、截图时都能跑，结果还确定。前端下拉里的模型列表来自 `/api/health`，
 `AGENT_LLM_MODELS` 的第一项是默认值。
 
+## 样式从哪来
+
+`src/style.css` 头两行是必须的：
+
+```css
+@import "@ui-sdk/core/layer.css";
+@import "@ui-sdk/core/web.css" layer(components);
+```
+
+`@ui-sdk/vue` 的部件只出**结构**（`data-slot` 那一套），颜色、边框、间距、聚焦态全在 `web.css` 里。
+漏掉这两行，`TextField` / `Button` / `DateTimeInput` 会退化成原生控件的样子 —— 看上去就像"没用 ui-sdk 的组件"，
+其实组件都在，只是没穿衣服。`layer.css` 先声明 `ui-sdk` 层，本文件里未分层的手写样式才压得住它。
+
 ## 一条消息的旅程
 
 | 阶段 | 谁提供 | 在哪 |
@@ -40,7 +53,7 @@ AGENT_LLM_MODELS=qwen4-max,glm-5.4,kimi-k3.1-pro
 | 下发浏览器 | 本目录手写 SSE（`meta` / `part` / `done`） | `server/index.mjs` |
 | 渲染 | `@ui-sdk-a2ui/vue` 的 `<A2uiSurface>` + 本仓库组件 | `src/scenarios/a2ui-chat/ChatView.vue` |
 | 界面动作回传 | `createA2ui({ onAction })` → `POST /api/action` | `chat.ts` |
-| agent 函数往返（双向 RPC） | `createA2ui({ onOutbound })` → `POST /api/agent-function` | `chat.ts` / `server/functions.mjs` |
+| agent 函数往返（双向 RPC） | `createA2ui({ onOutbound })` → `toWireMessage()` → `POST /api/agent-function` | `chat.ts` / `server/functions.mjs` |
 
 一处关键设计：**会话持有一份 `RendererState` 活整场**（`server/conversation.mjs`）。
 模型第二轮回 `updateDataModel` 时，解析器要能查到上一轮那张 surface，否则按协议就该拒。
@@ -53,7 +66,7 @@ AGENT_LLM_MODELS=qwen4-max,glm-5.4,kimi-k3.1-pro
 | GET | `/api/health` | 模型与 catalog 概况；`scripts/dev.mjs` 靠它判断后端就绪 |
 | POST | `/api/chat` | SSE：一句话 → 文本 part + A2UI part |
 | POST | `/api/action` | SSE：界面动作 → 模型回写 |
-| POST | `/api/agent-function` | JSON：`callAgentFunction` → `agentFunctionResponse` 的答案 |
+| POST | `/api/agent-function` | JSON：协议原文的 `callAgentFunction` 信封（`callFunction["@call"]`）→ `{ value }` / `{ error }`；前端把它包成 `agentFunctionResponse` 结掉挂起的调用 |
 
 每轮都重新协商 catalog：宿主可能中途 `addCatalog()`，而 catalog 集合一变，会话里的 surface 就得重建。
 

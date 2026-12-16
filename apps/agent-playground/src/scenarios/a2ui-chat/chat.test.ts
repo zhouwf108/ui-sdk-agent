@@ -11,7 +11,7 @@ import { createApp, nextTick, type App } from "vue"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { UI_SDK_CATALOG_ID } from "@ui-sdk-a2ui/vue"
 import { a2ui } from "./a2ui"
-import { resetConversation, sendMessage, turns } from "./chat"
+import { handleOutbound, resetConversation, sendMessage, turns } from "./chat"
 import ChatView from "./ChatView.vue"
 
 /** `vi.mock` 的工厂在导入时就会跑，所以假函数得先用 `vi.hoisted` 抬上来。 */
@@ -119,8 +119,7 @@ describe("对话闭环", () => {
     expect(host.textContent).toContain("已提交 · EXP-2026-0417")
   })
 
-  it("模型写坏一块：红字提示，界面照常留着上一轮", async () => {
-    script([
+  it("模型写坏一块：红字提示，界面照常留着上一轮", async () => {    script([
       { event: "part", data: { kind: "a2ui", messages: [surface] } },
       { event: "part", data: { kind: "error", code: "VALIDATION_ERROR", message: "Unknown component type 'Foo'" } },
       { event: "done", data: { ok: true, surfaces: ["chat-1"] } },
@@ -133,5 +132,74 @@ describe("对话闭环", () => {
     expect(assistant.blocks.some((block) => block.type === "notice")).toBe(true)
     expect(host.textContent).toContain("VALIDATION_ERROR")
     expect(a2ui.store.surfaceIds).toEqual(["chat-1"])
+  })
+})
+
+describe("双向 RPC", () => {
+  it("callAgentFunction 转发出去的是协议原文，不是包内归一化的 { name, args }", async () => {
+    const fetchMock = vi.fn(async () => ({
+      json: async () => ({ value: { city: "上海", total: 60_000, used: 30_000, available: 30_000 } }),
+    }))
+    vi.stubGlobal("fetch", fetchMock)
+    const processed = vi.spyOn(a2ui, "process")
+
+    // 出站消息是 `@ui-sdk-a2ui/core` 归一过的那一份：函数名在 `call.name` 上。
+    await handleOutbound({
+      type: "callAgentFunction",
+      surfaceId: "chat-1",
+      functionCallId: "f-1",
+      call: { name: "queryBudget", args: { city: "上海" } },
+    })
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, { body: string }]
+    expect(url).toBe("/api/agent-function")
+    const body = JSON.parse(init.body) as Record<string, any>
+    // 发给 agent 的必须是 1.0 的信封：`callFunction["@call"]`。这里写平铺的 `@call`，
+    // 服务端就会把函数名读成空，表现是「UNKNOWN_FUNCTION (空)」。
+    expect(body.message.callAgentFunction).toMatchObject({
+      surfaceId: "chat-1",
+      functionCallId: "f-1",
+      callFunction: { "@call": "queryBudget", args: { city: "上海" } },
+    })
+
+    // 回执用同一个 functionCallId 结掉挂起调用。
+    expect(processed).toHaveBeenCalledWith([
+      {
+        version: "1.0",
+        agentFunctionResponse: {
+          functionCallId: "f-1",
+          value: { city: "上海", total: 60_000, used: 30_000, available: 30_000 },
+        },
+      },
+    ])
+
+    processed.mockRestore()
+    vi.unstubAllGlobals()
+  })
+
+  it("服务端失败时把 error 原样结回挂起调用", async () => {
+    const fetchMock = vi.fn(async () => ({
+      json: async () => ({ error: { code: "UNKNOWN_FUNCTION", message: "agent 侧没有实现函数 noSuch" } }),
+    }))
+    vi.stubGlobal("fetch", fetchMock)
+    const processed = vi.spyOn(a2ui, "process")
+
+    await handleOutbound({
+      type: "callAgentFunction",
+      surfaceId: "chat-1",
+      functionCallId: "f-2",
+      call: { name: "noSuch", args: {} },
+    })
+
+    expect(processed).toHaveBeenCalledWith([
+      {
+        version: "1.0",
+        agentFunctionResponse: { functionCallId: "f-2", error: { code: "UNKNOWN_FUNCTION", message: "agent 侧没有实现函数 noSuch" } },
+      },
+    ])
+
+    processed.mockRestore()
+    vi.unstubAllGlobals()
   })
 })

@@ -9,7 +9,7 @@
  * 输入框焦点、滚动位置、dataModel 绑定全都会抖。
  */
 import { reactive, ref } from "vue"
-import { UI_SDK_CATALOG_ID } from "@ui-sdk-a2ui/vue"
+import { UI_SDK_CATALOG_ID, toWireMessage } from "@ui-sdk-a2ui/vue"
 import type { A2uiAction, A2uiAgentFunctionCall, A2uiIssue } from "@ui-sdk-a2ui/vue"
 import { selectedModel } from "../../app/model"
 import { traceFinish, traceStart } from "../../app/trace"
@@ -148,22 +148,21 @@ export async function handleAction(action: A2uiAction): Promise<void> {
  *
  * 走的是 A2UI 的双向 RPC：渲染器挂起一个调用，agent 用同一 `functionCallId` 回
  * `agentFunctionResponse`，挂起的 action 才拿到值。
+ *
+ * 注意出站消息**已经被本包归一化过**：`call.call` 是 `{ name, args, catalogId? }`，
+ * 不是协议里的 `callFunction["@call"]`。发给 agent 时用 `toWireMessage()` 还原成协议原文，
+ * 这样服务端（以及将来真接一个远端 agent）看到的就是 A2UI 1.0 的信封。
  */
 export async function handleOutbound(message: { type?: string } & Record<string, unknown>): Promise<void> {
   if (message.type !== "callAgentFunction") return
   const call = message as unknown as A2uiAgentFunctionCall
-  const entry = traceStart(
-    "agent-function",
-    String((call.call as unknown as Record<string, unknown>)?.["@call"] ?? "call"),
-    `surfaceId=${call.surfaceId}`,
-    call,
-  )
+  const entry = traceStart("agent-function", call.call.name || "(未命名)", `surfaceId=${call.surfaceId}`, call)
 
   try {
     const response = await fetch("/api/agent-function", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ conversationId: conversationId.value, call: call.call }),
+      body: JSON.stringify({ conversationId: conversationId.value, message: toWireMessage(call) }),
     })
     const result = (await response.json()) as { value?: unknown; error?: { code: string; message: string } }
 
@@ -183,11 +182,11 @@ export async function handleOutbound(message: { type?: string } & Record<string,
       result,
     )
   } catch (error) {
-    const message_ = error instanceof Error ? error.message : String(error)
+    const reason = error instanceof Error ? error.message : String(error)
     a2ui.process([
-      { version: "1.0", agentFunctionResponse: { functionCallId: call.functionCallId, error: { code: "NETWORK", message: message_ } } },
+      { version: "1.0", agentFunctionResponse: { functionCallId: call.functionCallId, error: { code: "NETWORK", message: reason } } },
     ])
-    traceFinish(entry, "error", message_)
+    traceFinish(entry, "error", reason)
   }
 }
 

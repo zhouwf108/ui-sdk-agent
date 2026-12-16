@@ -208,8 +208,10 @@ const server = createServer(async (request, response) => {
   }
 
   if (url.pathname === "/api/agent-function") {
-    const result = runAgentFunction(payload.call ?? {})
-    log(`function · ${String(payload.call?.["@call"] ?? "")} · ${result.error ? "失败" : "成功"}`)
+    // 前端发来的是协议原文（`toWireMessage()` 的结果），这里只取需要的那一段。
+    const body = payload.message?.callAgentFunction ?? {}
+    const result = runAgentFunction(body)
+    log(`function · ${String(body.callFunction?.["@call"] ?? "")} · ${result.error ? "失败" : "成功"}`)
     sendJson(response, 200, result)
     return
   }
