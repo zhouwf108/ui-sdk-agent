@@ -14,7 +14,7 @@
 
 | Import | Contents |
 | --- | --- |
-| `@ui-sdk-a2ui/core` | store, registry, binding/validation/children helpers, outbound, errors, capability negotiation, custom catalog builders, host hook types |
+| `@ui-sdk-a2ui/core` | store, registry, binding/validation/children helpers, outbound, errors, capability negotiation, custom catalog builders, adapter contract table, host hook types |
 | `@ui-sdk-a2ui/core/catalog` | `createUiSdkCatalog`, `uiSdkCatalog`, `uiSdkCatalogJson`, `UI_SDK_CATALOG_ID` |
 | `@ui-sdk-a2ui/core/catalog.json` | basic catalog as JSON, for the agent side |
 
@@ -24,6 +24,13 @@ one from `defineA2uiComponent({ name, component, schema })` entries and throws i
 missing; `assertCatalogMatchesRegistry(catalog, registry)` is the startup self-check. Properties are
 explicit JSON Schema — no TS type derivation — and `$ref` only accepts `common_types.json#/$defs/<name>`
 (unresolved refs are silently `any` upstream, so we check them here).
+
+Adapter contract (B3-lite): `componentContract` maps a component name to `{ props, enums, required }`,
+derived from the parsed basic catalog (expanded through `allOf` / `oneOf` / `$ref`), and
+`CONTRACT_COMMON_PROPS` lists what core handles for every adapter (`weight`, `child`, `children`,
+`align`, `justify`, `direction`, `@checks`). `assertComponentContract(adapter, mapped, names)` checks an
+adapter's own prop table both ways; each adapter ships one such test. It catches a dropped or renamed
+prop, not a wrong mapping — that needs golden payload comparison (not implemented yet).
 
 ## Minimal use
 

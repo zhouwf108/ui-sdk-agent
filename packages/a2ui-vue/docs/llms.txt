@@ -42,7 +42,9 @@ Without the plugin: `a2ui.mount("main", el)` returns an unmount function.
 | `createA2ui(options)` | `{ store, registry, install, process, processAsync, mount }` |
 | `A2uiSurface` | Renders one surface by `surfaceId` |
 | `A2uiSurfaceStore` | MessageProcessor + one NodeResolver per surface, subscription-based changes |
-| `defineA2uiComponent({ name, component })` | Declare a custom catalog component |
+| `defineA2uiComponent({ name, component, schema })` | Declare a custom catalog component; `schema` is an explicit JSON Schema fragment |
+| `defineCatalog(spec)` / `catalogFromRegistry(registry, spec)` / `assertCatalogMatchesRegistry(catalog, registry)` | Custom catalog closed loop: 1.0 document (`toJson()`) + `Catalog` (`toCatalog()`); then `store.addCatalog()` puts it in the renderer capabilities |
+| `ComponentNode` | The node type every A2UI component receives as its `node` prop |
 | `useA2uiNode(() => props.node)` | Component-side view: `values`, `attrs`, `dataAttrs`, `ariaAttrs`, `weightStyle`, `child`, `children`, `set`, `valid`, `errors` |
 | `useSurfaceRoot(surfaceId)` | Subscribe to a surface root |
 | `uiSdkCatalog` / `uiSdkCatalogJson()` / `UI_SDK_CATALOG_ID` | Catalog for renderer and agent side (`catalog.json` subpath for files) |

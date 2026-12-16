@@ -44,7 +44,9 @@ SSR is supported: the first render reads props and the data model synchronously.
 | `createA2ui(options)` | `{ store, registry, Provider, process, processAsync, mount }` |
 | `A2uiSurface` | Renders one surface by `surfaceId`; props `surfaceId`, `onAction`, `placeholder` |
 | `A2uiSurfaceStore` | MessageProcessor + one NodeResolver per surface, subscription-based changes |
-| `defineA2uiComponent({ name, component })` | Declare a custom catalog component |
+| `defineA2uiComponent({ name, component, schema })` | Declare a custom catalog component; `schema` is an explicit JSON Schema fragment |
+| `defineCatalog(spec)` / `catalogFromRegistry(registry, spec)` / `assertCatalogMatchesRegistry(catalog, registry)` | Custom catalog closed loop: 1.0 document (`toJson()`) + `Catalog` (`toCatalog()`); then `store.addCatalog()` puts it in the renderer capabilities |
+| `ComponentNode` | The node type every A2UI component receives as its `node` prop |
 | `useA2uiNode(node)` | Component-side view: `values`, `attrs`, `dataAttrs`, `ariaAttrs`, `weightStyle`, `child`, `children`, `set`, `valid`, `errors` |
 | `useSurfaceRoot(surfaceId)` / `useA2uiContext()` / `useA2uiDepth()` | Hooks |
 | `uiSdkCatalog` / `uiSdkCatalogJson()` / `UI_SDK_CATALOG_ID` | Catalog for renderer and agent side (`catalog.json` subpath for files) |

@@ -49,7 +49,9 @@ registration throws `A2uiRenderError`.
 | `mount(surfaceId, el)` | Appends `div[data-a2ui-surface][data-surface-id]` into `el`; returns a real unmount function |
 | `createSurface(surfaceId)` | Returns the same element detached, with `destroy()` |
 | `A2uiSurface` / `A2uiSurfaceElement` / `ComponentHost` | DOM equivalents of the React components |
-| `defineA2uiComponent({ name, component })` | Declare a custom catalog component; `component` is `(ctx) => Element` |
+| `defineA2uiComponent({ name, component, schema })` | Declare a custom catalog component; `component` is `(ctx) => Element`, `schema` an explicit JSON Schema fragment |
+| `defineCatalog(spec)` / `catalogFromRegistry(registry, spec)` / `assertCatalogMatchesRegistry(catalog, registry)` | Custom catalog closed loop: 1.0 document (`toJson()`) + `Catalog` (`toCatalog()`); then `store.addCatalog()` puts it in the renderer capabilities |
+| `ComponentNode` | The node type every A2UI component receives |
 | `NodeRuntime` | Per-node runtime implementing `A2uiComponentContext` (one props subscription per node) |
 | `A2uiSurfaceStore` | MessageProcessor + one NodeResolver per surface, subscription-based changes |
 | `uiSdkCatalog` / `uiSdkCatalogJson()` / `UI_SDK_CATALOG_ID` | Catalog for renderer and agent side (`./catalog` subpath) |

@@ -53,6 +53,9 @@ export class App {}
 | `ComponentHost` | `<a2ui-node [node]>`; dynamic `createComponent`, real component instances |
 | `useA2uiNode(node)` / `useSurfaceRoot(id)` | Signal view: `values`, `attrs`, `dataAttrs`, `ariaAttrs`, `weightStyle`, `child`, `children`, `set`, `valid`, `errors` |
 | `uiSdkCatalog` / `uiSdkCatalogJson()` / `UI_SDK_CATALOG_ID` | Catalog for renderer and agent side |
+| `defineA2uiComponent({ name, component, schema })` | Declare a custom catalog component: an Angular component with a `node` input; `schema` is an explicit JSON Schema fragment |
+| `defineCatalog(spec)` / `catalogFromRegistry(registry, spec)` / `assertCatalogMatchesRegistry(catalog, registry)` | Custom catalog closed loop: 1.0 document (`toJson()`) + `Catalog` (`toCatalog()`); then `store.addCatalog()` puts it in the renderer capabilities |
+| `ComponentNode` | The node type every A2UI component receives as its `node` input |
 | `toWireMessage(message)` | Renderer-to-agent envelope for `onOutbound` payloads |
 | `ICON_NAMES` / `iconPathOf` / `isSafeMediaUrl` | Icon table and media scheme allowlist |
 

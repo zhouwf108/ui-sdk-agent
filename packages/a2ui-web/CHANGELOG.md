@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.0-beta.3
+
+- 跟随 `@ui-sdk-a2ui/core` 0.1.0-beta.3：`@a2ui/web_core` 升到 0.18，本包渲染代码无需改动
+- 公开导出 `defineCatalog` / `catalogFromRegistry` / `assertCatalogMatchesRegistry`、
+  `A2uiCatalog*` 类型与 `ComponentNode`：写自定义组件与自定义 catalog 不必再直接依赖 core
+- 新增自定义 catalog 接线测试：按自定义 `catalogId` 渲染注册表里的自建组件，以及 `schema`
+  经 `catalogFromRegistry` 还原后与注册表双向自检
+- 新增 `contract.test.ts`：本包读的属性与 core 的 `componentContract` 双向比对，
+  上游 basic catalog 新增属性、或本包漏接一个属性都会在测试里点名
+
 ## 0.1.0-beta.2
 
 - 新增宿主渲染钩子（非协议）：`createA2ui({ renderText, renderMediaFallback })` 返回
