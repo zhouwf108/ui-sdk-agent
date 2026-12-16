@@ -73,6 +73,58 @@ describe("A2uiSurfaceStore", () => {
     store.dispose()
   })
 
+  it("缺 value 的 updateDataModel 半成品被丢掉，不会清空数据模型", () => {
+    const errors: unknown[] = []
+    const { store } = surface(
+      [
+        { id: "root", component: "Column", children: ["title", "name"] },
+        { id: "title", component: "Text", text: { "@path": "/dict/name" } },
+        {
+          id: "name",
+          component: "TextField",
+          label: "字典名称",
+          value: { "@path": "/dict/name" },
+          // 用户那 6 条 EXPRESSION_ERROR 就来自这种字段：数据模型被清空后，
+          // `{"@path":"/dict/name"}` 解析成 undefined，zod 报 path: ["value"] Required。
+          "@checks": [
+            {
+              condition: { "@call": "required", args: { value: { "@path": "/dict/name" } } },
+              message: "请填写字典名称",
+            },
+          ],
+        },
+      ],
+      { dict: { name: "用户性别" }, items: [{ label: "a" }] },
+    )
+    store.subscribeErrors((issue) => errors.push(issue))
+
+    const title = () =>
+      textOf((readNodeProps(peekValue(store.getRoot("main")!.props)).values.children as ComponentNode[])[0])
+    expect(title()).toBe("用户性别")
+
+    // 流式解析器最早发的那一帧：只有 surfaceId，没有 value。照 web_core 的语义
+    // （无 path = 整份数据模型）套上去会把根设成 undefined —— 表单被清空、所有 `@path`
+    // 绑定取不到值、`@checks` 里的 required / regex 随后报 EXPRESSION_ERROR。
+    store.process([{ version: "1.0", updateDataModel: { surfaceId: "main" } }])
+    expect(store.readData("main", "/dict/name")).toBe("用户性别")
+    expect(title()).toBe("用户性别")
+    expect(errors).toEqual([])
+
+    // 列表更新要整份写（协议路径是 RFC 6901 指针，没有 JSON Patch 的 `-`）。
+    store.process([
+      {
+        version: "1.0",
+        updateDataModel: { surfaceId: "main", path: "/items", value: [{ label: "a" }, { label: "b" }] },
+      },
+    ])
+    expect(store.readData("main", "/items")).toEqual([{ label: "a" }, { label: "b" }])
+
+    // 真用了 `-` 会明确报错，而不是静默丢一行 —— 模型写错时能看见。
+    store.process([{ version: "1.0", updateDataModel: { surfaceId: "main", path: "/items/-", value: { label: "c" } } }])
+    expect(errors.length).toBeGreaterThan(0)
+    store.dispose()
+  })
+
   it("action 闭包带上 name / context / sourceComponentId / surfaceId", async () => {
     const { store, actions } = surface(
       [

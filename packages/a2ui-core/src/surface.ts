@@ -145,8 +145,10 @@ export class A2uiSurfaceStore {
       this.emitError({ code: "DISPOSED", message: "A2uiSurfaceStore has been disposed" })
       return
     }
+    const inbound = withoutIncompleteDataModel(messages)
+    if (inbound === undefined) return
     try {
-      this.processor.processMessages(messages as ProcessableMessagePayload, this.executionContext(options))
+      this.processor.processMessages(inbound as ProcessableMessagePayload, this.executionContext(options))
     } catch (error) {
       this.emitError(toA2uiIssue(error))
     }
@@ -163,8 +165,10 @@ export class A2uiSurfaceStore {
       this.emitError({ code: "DISPOSED", message: "A2uiSurfaceStore has been disposed" })
       return
     }
+    const inbound = withoutIncompleteDataModel(messages)
+    if (inbound === undefined) return
     try {
-      await this.processor.processMessagesAsync(messages as ProcessableMessagePayload, this.executionContext(options))
+      await this.processor.processMessagesAsync(inbound as ProcessableMessagePayload, this.executionContext(options))
     } catch (error) {
       this.emitError(toA2uiIssue(error))
     }
@@ -445,6 +449,36 @@ export class A2uiSurfaceStore {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null
+}
+
+/**
+ * 丢掉流式解析器吐出的半成品 `updateDataModel`。
+ *
+ * 为什么会遇到：协议把 `updateDataModel` 当作"会增长"的消息，agent 端解析器在它还没写完时
+ * 就发一帧（`@a2ui/agent` 的 `DirectJsonResponseStream` 就是这么做的），最早那一帧只有
+ * `version + surfaceId`。而按协议 `value` 是必填（`required: ["surfaceId", "value"]`），
+ * 这一帧并不是合法消息。
+ *
+ * 照 web_core 的语义套上去会很糟：缺 `path` 表示"整份数据模型"，于是根被设成 `undefined`
+ * —— 表现是表单被清空、所有 `@path` 绑定取不到值、`@checks` 里的 `required` / `regex`
+ * 收到 `value: undefined` 后抛 EXPRESSION_ERROR（`Validation failed for function 'required':
+ * [{ path: ["value"] }]`）。
+ *
+ * 同一段数据后面必然还会以完整形态再来一次，所以丢掉这一帧不影响最终状态。
+ * `value: null` 是协议里合法的"删除该键"，用 `hasOwnProperty` 判断才不会误杀。
+ *
+ * 返回 `undefined` 表示"整条都要丢"（单条消息时）。
+ */
+function withoutIncompleteDataModel(messages: unknown): unknown {
+  if (Array.isArray(messages)) return messages.filter((message) => !isIncompleteDataModel(message))
+  return isIncompleteDataModel(messages) ? undefined : messages
+}
+
+function isIncompleteDataModel(message: unknown): boolean {
+  if (!isRecord(message)) return false
+  const body = message.updateDataModel
+  if (!isRecord(body)) return false
+  return !Object.prototype.hasOwnProperty.call(body, "value")
 }
 
 function isThenable(value: unknown): value is Promise<void> {

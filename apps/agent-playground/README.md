@@ -89,6 +89,17 @@ AGENT_LLM_MODELS=qwen4-max,glm-5.4,kimi-k3.1-pro
 所以 assistant 轮必须先 `reactive()` 再推入；打字机也不能按"记得的 key"判断是否截断，
 否则第一帧就会把整段露出来。
 
+还有一个协议层面的陷阱值得记住：`updateDataModel` 在流式下会**先来一帧只有 `surfaceId` 的**
+（`value` 在协议里是必填，所以那一帧其实不合法，是解析器"边写边发"的中间态）。渲染器若照
+"无 `path` = 整份数据模型"套上去，会把根设成 `undefined` —— 表单被清空、所有 `@path` 绑定
+都取不到值、`@checks` 里的 `required` / `regex` 收到 `value: undefined` 后报
+`EXPRESSION_ERROR`。`@ui-sdk-a2ui/core` 现在会直接丢掉这种帧（`withoutIncompleteDataModel`），
+后面完整的那一帧照常生效。
+
+另外模型很容易把列表追加写成 `path: "/items/-"`（那是 JSON Patch 的语法）。A2UI 的路径是
+RFC 6901 指针，`-` 会被渲染器以 `non-numeric segment` 拒掉 —— 正确写法是整份写回
+`path: "/items"` + 完整数组，这条规则已经写进系统提示。
+
 ## 端点
 
 | 方法 | 路径 | 作用 |
