@@ -141,6 +141,50 @@ describe("服务端管线", () => {
     expect(firstProgress).toBeLessThan(firstA2ui)
   })
 
+  it("增长中的 updateDataModel 只交最终值：空帧不会到达渲染器", async () => {
+    const { catalogs, session, events, send } = connected()
+    await runTurn({
+      session,
+      catalogs,
+      model: scriptedModel(),
+      modelName: "scripted",
+      turn: { kind: "chat", text: "帮我做个差旅报销单" },
+      send,
+    })
+
+    // 一条 updateDataModel 按块喂：`value` 先从 `{}` 长到两个键，解析器会为每一截发一帧。
+    const raw = [
+      "<a2ui-json>",
+      JSON.stringify([
+        {
+          version: "1.0",
+          updateDataModel: { surfaceId: "expense-1", value: { status: "EXP-2026-0417", amount: "1280" } },
+        },
+      ]),
+      "</a2ui-json>",
+    ].join("\n")
+    const model = {
+      ...scriptedModel(),
+      async *stream() {
+        for (let i = 0; i < raw.length; i += 18) yield raw.slice(i, i + 18)
+      },
+    }
+
+    events.length = 0
+    await runTurn({
+      session,
+      catalogs,
+      model: model as never,
+      modelName: "custom",
+      turn: { kind: "action", action: { surfaceId: "expense-1", name: "submit-expense" } },
+      send,
+    })
+
+    const updated = messages(events).filter((message) => message.updateDataModel)
+    expect(updated).toHaveLength(1)
+    expect(updated[0].updateDataModel.value).toEqual({ status: "EXP-2026-0417", amount: "1280" })
+  })
+
   it("动作回来时改已有界面：不新建 surface，只发 updateDataModel", async () => {
     const { catalogs, session, events, send } = connected()
     const model = scriptedModel()
@@ -166,15 +210,14 @@ describe("服务端管线", () => {
 
     const out = messages(events)
     expect(out.some((message) => message.createSurface)).toBe(false)
-    // 一个 `updateDataModel` 在流式解析里会到两次：值还在增长时先发一次，块闭合时再发一次
-    // （见 `DirectJsonResponseStream` 对 growing 消息的处理）。这里验的是"每一份都指向同一处、
-    // 最后一份是完整值"，而不是份数。
+    // 同一块里的 `updateDataModel` 只在块闭合时发最终一份：解析器其实会在值每长一截时
+    // 发一帧（`DirectJsonResponseStream` 对 growing 消息的处理），但中间帧到了渲染器那边
+    // 就是"数据模型被清空又逐键长回"，`@checks` 会在空帧上报 EXPRESSION_ERROR。
+    // 份数是这条规则的判据：多一份就说明缓冲没生效。
     const updated = out.filter((message) => message.updateDataModel)
-    expect(updated.length).toBeGreaterThan(0)
-    for (const message of updated) {
-      expect(message.updateDataModel).toMatchObject({ surfaceId: "expense-1", path: "/status" })
-    }
-    expect(String(updated.at(-1)!.updateDataModel.value)).toContain("EXP-2026-0417")
+    expect(updated).toHaveLength(1)
+    expect(updated[0].updateDataModel).toMatchObject({ surfaceId: "expense-1", path: "/status" })
+    expect(String(updated[0].updateDataModel.value)).toContain("EXP-2026-0417")
   })
 
   it("自建 catalog 的场景真的产出了自建组件，且 surface 用的就是那个 catalogId", async () => {

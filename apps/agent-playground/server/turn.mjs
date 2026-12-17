@@ -26,6 +26,10 @@ const ROLE = `你是嵌在业务系统里的界面 agent。回答用中文，简
 - 已有的 surface 不要重建，用 updateDataModel / updateComponents 改它，下面会列出当前有哪些；
 - 组件名只能来自提示词里给出的 catalog，不要发明。
 
+排版：
+- 协议没有 gap / padding / style / className 这类字段，行距与卡片内边距由渲染器统一兜底，
+  不要发明这些属性；要分组就用 Card，要分隔就用 Divider 或标题层级。
+
 交互：
 - 按钮用 action.event 派发事件，需要把用户填的值带回服务端时用 { "@path": "/字段" }；
 - 不要在文字里重复界面已经显示的内容。
@@ -33,7 +37,9 @@ const ROLE = `你是嵌在业务系统里的界面 agent。回答用中文，简
 数据：
 - @path 是 RFC 6901 JSON 指针（/dict/name、/items/0/label）；
 - 改列表要整份写回：{"updateDataModel":{"surfaceId":"x","path":"/items","value":[旧项..., 新项]}}；
-  /items/- 这种 JSON Patch 的追加写法协议不支持，会被渲染器拒掉。`
+  /items/- 这种 JSON Patch 的追加写法协议不支持，会被渲染器拒掉。
+- @checks 引用的字段必须在数据模型里先有值（哪怕空字符串 / 空数组）。改已有界面的结构时，
+  同一个块里先发 updateDataModel 把新字段初始化，再发 updateComponents 引用它们。`
 
 /**
  * 界面块里的进度上报间隔。
@@ -81,18 +87,49 @@ export async function runTurn({ session, catalogs, model, modelName, turn, send,
   let aborted = false
   let lastProgressAt = 0
 
+  /**
+   * 这一块里还没发出去的 `updateDataModel`，按 `surfaceId + path` 只留最后一版。
+   *
+   * 为什么攒着：`updateDataModel` 也是"会增长"的消息，解析器会在值每长一截时发一帧。
+   * 一帧 `{"value":{}}` 就等于把整份数据模型清空，随后再逐键长回来 —— 渲染器那边
+   * `@checks` 里的 `required` / `regex` 会在空帧上收到 `undefined`，报一串
+   * `EXPRESSION_ERROR`（`path: ["value"] Required`），而最终数据其实是好的。
+   *
+   * 攒到块闭合只发最终值，中间态就不会到达渲染器；`updateComponents` 不受影响，
+   * 界面结构照样边写边长。数据是"填值"，晚几百毫秒没有观感损失。
+   */
+  const pendingData = new Map()
+  const flushData = () => {
+    if (pendingData.size === 0) return
+    const messages = [...pendingData.values()]
+    pendingData.clear()
+    send("part", { kind: "a2ui", messages })
+  }
+
   const flush = (parts) => {
     for (const part of parts) {
       if (part.type === "text") {
+        // 文字出现在界面之后，说明块已经闭合：先把攒着的最终数据交出去。
+        flushData()
         if (part.text) send("part", { kind: "text", text: part.text })
         continue
       }
       if (part.type === "a2ui") {
-        noteSurfaces(session, part.a2ui)
-        send("part", { kind: "a2ui", messages: part.a2ui })
+        const dataModel = part.a2ui.filter((message) => message.updateDataModel)
+        const rest = part.a2ui.filter((message) => !message.updateDataModel)
+        if (rest.length > 0) {
+          flushData()
+          noteSurfaces(session, rest)
+          send("part", { kind: "a2ui", messages: rest })
+        }
+        for (const message of dataModel) {
+          const body = message.updateDataModel
+          pendingData.set(`${body.surfaceId ?? ""}\u0000${body.path ?? ""}`, message)
+        }
         continue
       }
       // ErrorPart：模型某一块写坏了。整轮不中断，界面上显示一条红字即可。
+      flushData()
       send("part", {
         kind: "error",
         code: part.error?.code ?? "PARSE_ERROR",
@@ -128,7 +165,11 @@ export async function runTurn({ session, catalogs, model, modelName, turn, send,
         send("progress", { kind: "building", bytes: raw.length })
       }
     }
-    if (!aborted) flush(stream.close())
+    if (!aborted) {
+      flush(stream.close())
+      // 块闭合后没有文字跟着来：把最后一份数据交出去，再结束这一轮。
+      flushData()
+    }
   } catch (error) {
     send("part", {
       kind: "error",

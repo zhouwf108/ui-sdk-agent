@@ -11,7 +11,7 @@ import { createApp, nextTick, type App } from "vue"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { UI_SDK_CATALOG_ID } from "@ui-sdk-a2ui/vue"
 import { a2ui } from "./a2ui"
-import { handleOutbound, resetConversation, sendMessage, turns } from "./chat"
+import { handleError, handleOutbound, issues, resetConversation, sendMessage, turns } from "./chat"
 import ChatView from "./ChatView.vue"
 
 /** `vi.mock` 的工厂在导入时就会跑，所以假函数得先用 `vi.hoisted` 抬上来。 */
@@ -154,7 +154,8 @@ describe("对话闭环", () => {
     expect(host.textContent).toContain("已提交 · EXP-2026-0417")
   })
 
-  it("模型写坏一块：红字提示，界面照常留着上一轮", async () => {    script([
+  it("模型写坏一块：红字提示，界面照常留着上一轮", async () => {
+    script([
       { event: "part", data: { kind: "a2ui", messages: [surface] } },
       { event: "part", data: { kind: "error", code: "VALIDATION_ERROR", message: "Unknown component type 'Foo'" } },
       { event: "done", data: { ok: true, surfaces: ["chat-1"] } },
@@ -167,6 +168,18 @@ describe("对话闭环", () => {
     expect(assistant.blocks.some((block) => block.type === "notice")).toBe(true)
     expect(host.textContent).toContain("VALIDATION_ERROR")
     expect(a2ui.store.surfaceIds).toEqual(["chat-1"])
+  })
+
+  it("同一条渲染错误只占一条：流式里每帧重报的 `@checks` 不会刷满面板", () => {
+    const issue = { code: "EXPRESSION_ERROR", message: "Validation failed for function 'required'", surfaceId: "chat-1" }
+    handleError(issue)
+    handleError({ ...issue })
+    expect(issues).toHaveLength(1)
+
+    // 不同的码或不同的 surface 是另一件事，各自留一条。
+    handleError({ ...issue, code: "INTEGRITY_ERROR" })
+    handleError({ ...issue, surfaceId: "chat-2" })
+    expect(issues).toHaveLength(3)
   })
 })
 

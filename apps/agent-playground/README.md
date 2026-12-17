@@ -75,8 +75,21 @@ AGENT_LLM_MODELS=qwen4-max,glm-5.4,kimi-k3.1-pro
 前端据此把三个点换成"模型正在写界面 · 已收到 4.1 KB"；首字没来之前则显示一个走动的秒数，
 因为 catalog prompt 有 40 多 KB，首字常要 5–12 秒。
 
-`updateComponents` / `updateDataModel` 不受这个限制——它们是"会增长"的消息，边写边发，
-所以**改已有界面本来就是流式的**，只有第一次建界面会静默。
+`updateComponents` 不受这个限制——它是"会增长"的消息，边写边发，所以**改已有界面本来就是
+流式的**，只有第一次建界面会静默。`updateDataModel` 同样是"会增长"的，但服务端只把**块闭合前
+的最后一份**发给渲染器（`server/turn.mjs` 的 `pendingData`）：数据是"填值"，晚几百毫秒没有
+观感损失，而中间那几帧会让表单先被清空再逐键长回来。
+
+但"会增长"也意味着中间帧必然不完整：先生成的 `root` 会引用还没生成的子组件，改结构时也会
+把旧组件留在原处（协议没有任何消息能删除单个组件）。渲染器默认逐帧按整树严格校验，这种帧
+会被整帧丢弃 —— 表现是"表单一直不更新，直到最后一条一起出现"，控制台还会刷一串
+`INTEGRITY_ERROR`（`Dangling reference` / `Orphaned component` / `is not reachable from root`，
+每条重复两遍是因为组级通道和 surface 通道都订阅了）。
+
+现在渲染器按官方 `@a2ui/agent` 的 `RendererState` 那样分两步：`a2ui.ts` 打开 `deferTopology`
+（投递阶段放宽引用、根和可达性，未知组件仍然拒绝），`chat.ts` 在 `done` 时调
+`store.checkTopology(surfaces)` 按整树严格复检。所以中间帧立刻生效、界面边写边长，
+真正的悬空引用和"新增了却接不上的组件"仍然会在收尾时报出来。
 
 顺带一个反例值得记住：截图里 DevTools 的 EventStream 面板能看到时间列——6 条文字在 237ms 内
 一起到达，接着静默 9.5 秒（在写界面块），然后表单和余下 7 条文字在 260ms 内一起到达。

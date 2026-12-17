@@ -65,6 +65,11 @@ const mainCatalog = createUiSdkCatalog({ agentFunctions: AGENT_FUNCTION_DECLARAT
 export const a2ui = createA2ui({
   catalogs: [mainCatalog],
   components: [statGrid, optionChips],
+  // 流式 agent 的 `updateComponents` 会随模型吐字不断变长：先生成的 `root` 会引用还没
+  // 生成的子组件，改结构时也会把旧组件留在原处（协议没有删除单个组件的消息）。
+  // 逐条按整树严格校验会把中间那几十帧整帧丢弃，界面要等到最后一条才出现。
+  // 打开后中间帧照常应用，收尾时 `chat.ts` 用 `checkTopology()` 复检一次。
+  deferTopology: true,
   // 用箭头包一层，而不是直接传引用：`chat.ts` 与这里互相 import（它要用 a2ui 发消息），
   // 包一层就把读取推迟到真正触发时，绕开循环依赖的初始化顺序问题。
   onAction: (action) => handleAction(action),

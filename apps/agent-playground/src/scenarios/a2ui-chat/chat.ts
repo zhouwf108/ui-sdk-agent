@@ -208,8 +208,17 @@ export async function handleOutbound(message: { type?: string } & Record<string,
 }
 
 export function handleError(issue: A2uiIssue): void {
+  // 同一条错误在流式里会被反复报：每来一帧，`@checks` 就重新求值一次，数据没就绪时
+  // 每次都报同一句。面板上只留一条（并挪到最前），否则 20 条的容量全被一句话占满。
+  const key = issueKey(issue)
+  const existing = issues.findIndex((item) => issueKey(item) === key)
+  if (existing >= 0) issues.splice(existing, 1)
   issues.unshift(issue)
   if (issues.length > 20) issues.pop()
+}
+
+function issueKey(issue: A2uiIssue): string {
+  return `${issue.code}\u0000${issue.surfaceId ?? ""}\u0000${issue.message}`
 }
 
 /* ── 内部 ───────────────────────────────────────────────────────────── */
@@ -276,6 +285,9 @@ function applyEvent(event: string, data: unknown, turn: Turn): void {
     const done = data as DoneEvent
     turn.status = done.ok ? "done" : "error"
     turn.buildingBytes = 0
+    // 收尾校验：中间帧按"进行中"的规则应用（悬空引用、孤儿都不拦），
+    // 块闭合后按整树严格复检一次 —— 真正的拓扑问题在这里报，不会漏。
+    a2ui.store.checkTopology(done.surfaces)
     return
   }
 
