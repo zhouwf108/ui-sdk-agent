@@ -125,7 +125,8 @@ export function imageVariantStyle(variant: unknown): Record<string, string> | un
     case "largeFeature":
       return { "max-height": size(100, "large-feature-size") }
     case "header":
-      return { width: "100%", height: size(50, "header-size") }
+      // 官方只给高度；宽度交给父容器 / 宿主（这里设死 100% 的话，宿主想收窄只能 `!important`）。
+      return { height: size(50, "header-size") }
     default:
       return undefined
   }

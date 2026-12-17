@@ -176,7 +176,7 @@ so switching frameworks never changes spacing:
 | `errorSlotStyle()` | `min-height` of the field error slot, one line of body text | follows `--ui-font-size` / `--ui-line-height` |
 | `buttonStyle(variant)` | `borderless` only: no fill, no border, no padding, text in `--ui-primary` | `--a2ui-button-borderless-{padding,border-width,background,color}` |
 | `captionStyle()` | `Text` `variant: "caption"` and media descriptions: one size down, muted | `--a2ui-text-caption-{font-size,color}` |
-| `imageVariantStyle(variant)` | the six `Image` shapes (icon / avatar / smallFeature / largeFeature / header) | `--a2ui-image-{icon,avatar,small-feature,large-feature,header}-size` |
+| `imageVariantStyle(variant)` | the six `Image` shapes (icon / avatar / smallFeature / largeFeature / header); `header` sets height only, width stays with the host | `--a2ui-image-{icon,avatar,small-feature,large-feature,header}-size` |
 | `videoStyle()` | `Video` `display: block`, full width, auto height | `--a2ui-video-width` |
 | `chipsGroupStyle()` | `ChoicePicker` `chips` container: wrap, gaps between chips | `--a2ui-choicepicker-gap` |
 | `chipStyle()` | one chip: undo the segmented join, radius back to the base token | `--a2ui-choicepicker-chip-border-radius` |
