@@ -6,9 +6,18 @@ import { peekValue } from "./adapter"
 import type { ComponentNode } from "./adapter"
 import { readNodeProps } from "./binding"
 import { UI_SDK_CATALOG_ID, uiSdkCatalog, uiSdkCatalogJson } from "./catalog/catalog"
-import { cardStyle, errorSlotStyle } from "./defaults"
+import {
+  buttonStyle,
+  captionStyle,
+  cardStyle,
+  chipStyle,
+  chipsGroupStyle,
+  errorSlotStyle,
+  imageVariantStyle,
+  videoStyle,
+} from "./defaults"
 import { ICON_NAMES, ICON_PATHS, iconPathOf } from "./icons"
-import { listStyle, stackStyle } from "./layout"
+import { listStyle, stackStyle, withWeight } from "./layout"
 import { A2uiSurfaceStore } from "./surface"
 import type { A2uiAction } from "./types"
 
@@ -419,6 +428,76 @@ describe("最小几何（协议表达不出来的部分）", () => {
     const style = errorSlotStyle()
     expect(style["min-height"]).toContain("var(--ui-font-size")
     expect(style["min-height"]).toContain("var(--ui-line-height")
+  })
+
+  it("Column 撑满一行，List 不继承这个宽度", () => {
+    expect(stackStyle({}, "column").width).toContain("var(--a2ui-column-width")
+    expect(stackStyle({}, "row").width).toBeUndefined()
+    expect(listStyle({ direction: "vertical" }).width).toBeUndefined()
+    expect(listStyle({ direction: "horizontal" }).width).toBeUndefined()
+  })
+
+  it("带 weight 的 Column 不铺满：铺满会让 flex 按 basis 等比收缩，比例失效", () => {
+    // Row 里两个 weight 2:1 的 Column，若各自 `width: 100%`，剩余空间为负，
+    // 走 flex-shrink 按 basis 等比收缩 → 渲染成 1:1。
+    expect(stackStyle({ weight: 2 }, "column").width).toBeUndefined()
+    expect(withWeight(stackStyle({ weight: 2 }, "column"), 2)["flex-grow"]).toBe("2")
+    // 非数字（绑定未解析、字符串）按无 weight 处理。
+    expect(stackStyle({ weight: "2" }, "column").width).toContain("var(--a2ui-column-width")
+  })
+
+  it("borderless 由渲染器补最小几何，其余变体交给部件", () => {
+    const borderless = buttonStyle("borderless")
+    expect(borderless?.background).toContain("var(--a2ui-button-borderless-background")
+    expect(borderless?.padding).toContain("var(--a2ui-button-borderless-padding")
+    // 描边必须是长写：`border` 简写带 `var()` 时部分 CSSOM 会丢掉整条内联样式。
+    expect(borderless?.["border-width"]).toContain("var(--a2ui-button-borderless-border-width")
+    expect(borderless?.border).toBeUndefined()
+    expect(borderless?.color).toContain("var(--ui-primary")
+    // default / primary 不入侵：primary 走部件自己的 data-variant="solid"。
+    expect(buttonStyle("default")).toBeUndefined()
+    expect(buttonStyle("primary")).toBeUndefined()
+    expect(buttonStyle(undefined)).toBeUndefined()
+  })
+
+  it("caption 与底座的小字同档，颜色取次要文字色", () => {
+    const style = captionStyle()
+    expect(style["font-size"]).toContain("var(--ui-font-size")
+    expect(style.color).toContain("var(--ui-muted-foreground")
+  })
+
+  it("Image 六个 variant 都有尺寸，mediumFeature 不入侵", () => {
+    expect(imageVariantStyle("icon")?.width).toContain("var(--a2ui-image-icon-size")
+    expect(imageVariantStyle("avatar")?.width).toContain("var(--a2ui-image-avatar-size")
+    expect(imageVariantStyle("avatar")?.["border-radius"]).toBe("50%")
+    expect(imageVariantStyle("smallFeature")?.["max-width"]).toContain("var(--a2ui-image-small-feature-size")
+    expect(imageVariantStyle("largeFeature")?.["max-height"]).toContain("var(--a2ui-image-large-feature-size")
+    expect(imageVariantStyle("header")?.height).toContain("var(--a2ui-image-header-size")
+    // 尺寸锚在 4px 栅格上，宿主换 --ui-spacing 时整族一起走。
+    expect(imageVariantStyle("avatar")?.width).toContain("var(--ui-spacing")
+    expect(imageVariantStyle("mediumFeature")).toBeUndefined()
+    expect(imageVariantStyle("nonsense")).toBeUndefined()
+  })
+
+  it("Video 撑满容器并去掉基线缝", () => {
+    const style = videoStyle()
+    expect(style.width).toContain("var(--a2ui-video-width")
+    expect(style.display).toBe("block")
+    expect(style["max-width"]).toBe("100%")
+  })
+
+  it("chips 只补换行与间距，外观仍归底座的 Toggle", () => {
+    const group = chipsGroupStyle()
+    expect(group["flex-wrap"]).toBe("wrap")
+    expect(group.gap).toContain("var(--a2ui-chips-gap")
+    // 分段控件为拼接留的 1px 起始内边距会让换行后的首块错位。
+    expect(group["padding-inline-start"]).toBe("0")
+    const chip = chipStyle()
+    expect(chip["margin-inline-start"]).toBe("0")
+    expect(chip["border-radius"]).toContain("var(--ui-radius")
+    // 颜色与选中态不在这里描述：那是 [data-slot="toggle"][data-pressed] 的职责。
+    expect(chip.background).toBeUndefined()
+    expect(chip.color).toBeUndefined()
   })
 })
 

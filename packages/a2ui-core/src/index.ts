@@ -75,7 +75,18 @@ export {
   writeBack,
 } from "./inputs"
 export type { CancelableDetails, Setter } from "./inputs"
-export { STACK_GAP, cardStyle, errorSlotStyle, stackGap } from "./defaults"
+export {
+  STACK_GAP,
+  buttonStyle,
+  captionStyle,
+  cardStyle,
+  chipStyle,
+  chipsGroupStyle,
+  errorSlotStyle,
+  imageVariantStyle,
+  stackGap,
+  videoStyle,
+} from "./defaults"
 export {
   alignItems,
   camelStyle,

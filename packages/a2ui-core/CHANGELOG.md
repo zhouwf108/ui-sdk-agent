@@ -13,6 +13,22 @@
   4px 栅格 × 3。一块界面里并排字段要紧凑、纵向字段组要松、列表项又走另一种节奏，一个
   `--a2ui-gap` 只能三选一；形状与官方 Lit 参考实现一致（它也是按容器分变量的）。默认值不变，
   仍是 12px
+- 新增 `buttonStyle(variant)` / `captionStyle()` / `imageVariantStyle(variant)` / `videoStyle()` /
+  `chipsGroupStyle()` / `chipStyle()` 六份最小几何，补齐「协议写了却不生效」的字段。判据是
+  **@ui-sdk 部件有没有这个能力**：`Button` 的 `default` / `primary` 仍交给部件，只有 `borderless`
+  无对应形态（`@ui-sdk/core` 的 `web.css` 只有 `solid` / `destructive`，没有 `ghost`，映射到
+  `ghost` 是空操作）才由渲染器补无底无框 + `--ui-primary` 文字色；`Text` 的 `caption` 补一号小字
+  + `--ui-muted-foreground`；`Image` 的六个形态（icon 24 / avatar 40 圆形 / smallFeature 100 /
+  largeFeature 400 / header 200）按 4px 栅格给尺寸；`Video` 补 `display: block` + 满宽；
+  `ChoicePicker` 的 `chips` 改用底座的 `ToggleGroup`（官方参考实现同样是 `role="group"` +
+  `button[aria-pressed]`），只补换行与块间间距。底色、字体、选中态、hover 一律不写
+- `Column` 补 `width: 100%`：默认的 `align-items: stretch` 只在有确定宽度时生效，而 `Column` 作为
+  `Card` / 对话气泡的子节点时宽度由内容撑开，长文本与满宽输入框会挤成一条。带 `weight` 时不给 ——
+  `width: 100%` 让每项的 flex-basis 都是满宽、剩余空间为负，走的是按 basis 等比收缩而不是
+  `flex-grow`，`Row` 里两个 `weight: 2` / `1` 的列会渲染成 1:1
+- `borderless` / `Card` 的描边改用 `border-width` 长写。实测（Svelte 端）：`border` 简写里带
+  `var()` 时 Chromium 的 CSSOM 会把**整条内联样式属性**丢弃 —— 不只是描边，`padding` 与
+  `background` 一起消失，`style` 变成 `null`
 - 新增 `deferTopology` 与 `store.checkTopology(surfaceIds?)`，接流式 agent 用。`updateComponents`
   随模型吐字逐帧变长时，中间态必然引用还没生成的子组件、也会把旧组件留在原处；逐帧按整树严格
   校验会把中间帧整帧丢弃。打开后投递阶段按官方 `@a2ui/agent` 的 `IN_PROGRESS_VALIDATION` 应用

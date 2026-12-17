@@ -43,6 +43,11 @@ export function flexDirection(value: unknown, fallback: "row" | "column"): "row"
   return fallback
 }
 
+/** `weight` 是有限数字才算比例（`@path` 绑定解包后可能为空）。 */
+function hasWeightValue(value: unknown): boolean {
+  return typeof value === "number" && Number.isFinite(value)
+}
+
 /** Row / Column 的布局样式。 */
 export function stackStyle(values: A2uiProps, direction: "row" | "column"): Record<string, string> {
   const style: Record<string, string> = {
@@ -51,6 +56,13 @@ export function stackStyle(values: A2uiProps, direction: "row" | "column"): Reco
     // 协议没有 gap 这类属性，不给就只能一个挨一个；
     // `--a2ui-row-gap` / `--a2ui-column-gap` 分档，`--a2ui-gap` 统一改，设 0 即全关。
     gap: stackGap(direction),
+  }
+  // `Column` 是纵向的"整行容器"，铺满父容器宽度，否则放进 `Row` 里的一列只有内容宽，
+  // 多列表单会塌成一条；`Row` 不给 —— 它按内容排布。
+  // 带 `weight` 时**不能**给：`width: 100%` 让每一项的 flex-basis 都是满宽，剩余空间为负，
+  // 走的是按 basis 等比收缩而不是 `flex-grow`，2:1 会渲染成 1:1。
+  if (direction === "column" && !hasWeightValue(values.weight)) {
+    style.width = "var(--a2ui-column-width, 100%)"
   }
   const justify = justifyContent(values.justify)
   const align = alignItems(values.align)
@@ -65,6 +77,8 @@ export function listStyle(values: A2uiProps): Record<string, string> {
   const style = stackStyle(values, direction)
   // 列表有自己的节奏：`--a2ui-list-gap` 单独一档，不跟着 Row / Column 走。
   style.gap = stackGap("list")
+  // 列表的宽度由内容与父容器决定（官方也不给），不要继承 Column 的 100%。
+  delete style.width
   style["overflow-x"] = direction === "row" ? "auto" : "hidden"
   style["overflow-y"] = direction === "column" ? "auto" : "hidden"
   return style
@@ -80,7 +94,7 @@ export function withWeight(
   style: Record<string, string>,
   weight: number | null | undefined,
 ): Record<string, string> {
-  if (typeof weight !== "number" || !Number.isFinite(weight)) return style
+  if (!hasWeightValue(weight)) return style
   return { ...style, "flex-grow": String(weight) }
 }
 
