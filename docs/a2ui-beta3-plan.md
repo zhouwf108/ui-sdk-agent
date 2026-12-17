@@ -21,6 +21,8 @@ beta.2 是「能力协商 + 宿主钩子」的一版，把协议里的欠账补�
 
 其余一律不做，理由见 §3。
 
+此后又追加了两批，都是真实对话里暴露出来的、不修就没法用的问题：**B5 流式投递的拓扑校验**（逐帧变长的 `updateComponents` 被整帧丢弃、同一条错误报两遍）与 **B6 最小几何默认值**（协议没有 `gap` / `padding`，生成出来的表单行行紧贴、校验提示一出现就跳）。
+
 ## 2. 范围
 
 ### B1 上游 `@a2ui/web_core` 0.18.0 升级
@@ -80,6 +82,30 @@ beta.2 是「能力协商 + 宿主钩子」的一版，把协议里的欠账补�
   漏声明、多声明、把通用属性也写进来、组件集合对不上，四种都会点名并抛错。
 - 明确抓不到的东西（写在测试文件头里，避免后来者误判覆盖面）：
   「属性接上了但映射错」需要 B3-full 的 golden 比对；颜色/聚焦描边属于 `@ui-sdk/*` 的 CSS，只能人工过目。
+
+### B5 流式投递（追加，2026-12-16）
+
+现象：接真模型后，界面块要等整块结束才出现；界面上刷几十条重复红字。
+
+| 编号 | 任务 | 验收 |
+| --- | --- | --- |
+| B5.1 | `store.deferTopology()` + `store.checkTopology(surfaceIds?)`：投递阶段按官方 `@a2ui/agent` 的 `IN_PROGRESS_VALIDATION` 应用（未知组件仍拒绝），块闭合后按整树严格复检；孤儿只查「自上次检查以来新增或替换」的组件 | 逐帧投递一张会不断变长的表单，中间帧不再整帧丢弃；块结束后仍有悬空引用则报错 |
+| B5.2 | 错误去重：组级 `onError` 已经转发每个 surface 的 `onError`，surface 那条重复订阅删掉 | 一条错误只回调一次 |
+| B5.3 | 丢掉缺 `value` 的 `updateDataModel` 半成品帧：解析器在值没写完时会先发一帧只有 `surfaceId` 的消息，照「无 `path` = 整份数据模型」处理会把根设成 `undefined`，表单被清空 | 中间帧不改变数据模型，`@checks` 不再连锁报 `EXPRESSION_ERROR` |
+| B5.4 | 宿主侧缓冲：`agent-playground` 的 `server/turn.mjs` 用一个块内的 `pendingData` / `flushData`，把同一块的连续数据帧合并后再发 | 界面上是逐块长出来，不是整块闪现 |
+
+### B6 最小几何默认值（追加，2026-12-17）
+
+用户反馈「生成出来的表单排版不好看：行与行之间没有间隙，校验提示文本出现时高度抖动」。核对 A2UI 1.0 basic catalog：`Row` / `Column` / `List` 只有 `children` / `justify` / `align` / `direction` / `weight`，`Card` 只有 `child` / `weight` —— **没有 `gap`、`padding`**。也就是说模型无论怎么写都表达不出来，只能由渲染层兜底；只改一端会重现「各框架 demo 样式不一致」。
+
+| 编号 | 任务 | 验收 |
+| --- | --- | --- |
+| B6.1 | `packages/a2ui-core/src/defaults.ts`：`STACK_GAP`（`--a2ui-gap`，默认 12px）、`cardStyle()`（`--a2ui-card-*`，内边距 / 描边 / 圆角）、`errorSlotStyle()`（一行正文高）；`stackStyle` 带上 `gap` | core 三条单元测试 |
+| B6.2 | 六个适配器的 `Card` 接 `cardStyle()`，五个字段组件的错误提示改成常驻占位槽 | 七端各一条渲染测试：`gap` 含 `--a2ui-gap`、`Card` 样式含 `--a2ui-card-padding`、错误槽有 `min-height` 且无错时保留空行 |
+| B6.3 | `web` 端错误槽用 `visibility` 切换（上游 `hidden` 走 `display: none !important`，会把高度折叠） | 同上 |
+| B6.4 | 文档：七份 README 的「样式」章节列出默认值与变量、七份 CHANGELOG、core `docs/llms.txt`；`agent-playground` 的 system prompt 明确「协议没有 gap / padding，不要发明」 | 评审可读 |
+
+范围红线：只给「不给就不可用」的几何，**不含设计 token**。底色、字体、颜色、聚焦描边仍归宿主 CSS；每条都留 `--a2ui-*` 变量，宿主一行即可接管或关掉（`--a2ui-gap: 0`）。B3-full 那种「纯视觉一致性」依旧不在这里解决。
 
 ### B4 文档与发版
 
