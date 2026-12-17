@@ -8,6 +8,7 @@ import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { A2uiAttrs } from "../attrs"
 import { asBoolean, asStringList, asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
 import { weightStyle } from "@ui-sdk-a2ui/core"
+import { errorSlotStyle } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
 
 const VARIANTS = ["mutuallyExclusive", "multipleSelection"] as const
@@ -94,9 +95,11 @@ function optionsOf(raw: unknown): Choice[] {
       @if (visibleOptions().length === 0) {
         <span data-a2ui-empty hidden></span>
       }
-      @if (view.errors().length > 0) {
-        <div uiFieldError>{{ view.errors()[0] }}</div>
-      }
+      <div [style]="errorSlot">
+        @if (view.errors().length > 0) {
+          <div uiFieldError>{{ view.errors()[0] }}</div>
+        }
+      </div>
     </div>
   `,
 })
@@ -114,6 +117,9 @@ export class A2uiChoicePicker {
   protected readonly filterable = computed(() => asBoolean(this.view.values().filterable))
   protected readonly invalid = computed(() => invalidOf(this.view.valid()))
   protected readonly style = computed(() => weightStyle(this.view.weight()))
+
+  /** 常驻的错误槽：提示出现/消失时字段高度不变，同一行里的邻居不会被挤动。 */
+  protected readonly errorSlot = errorSlotStyle()
 
   protected readonly options = computed(() => optionsOf(this.view.values().options))
   protected readonly selected = computed(() => asStringList(this.view.values().value))

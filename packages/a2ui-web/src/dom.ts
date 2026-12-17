@@ -116,6 +116,18 @@ export function isHidden(el: Element): boolean {
   return el.hasAttribute("hidden")
 }
 
+/**
+ * 错误提示槽：元素常驻，只切文案与可见性。
+ *
+ * 这里不用 `hidden`：那个属性会把高度折成 0，`@checks` 实时求值时字段会跳一行，
+ * 同一行里用了 `align: center` 的邻居也会跟着重新居中。槽的高度由
+ * `errorSlotStyle()` 的 `min-height` 撑住，`visibility` 不参与布局。
+ */
+export function setErrorMessage(el: HTMLElement, message: string): void {
+  el.textContent = message
+  el.style.visibility = message ? "" : "hidden"
+}
+
 /** `unknown` → 字符串；`null` / `undefined` → 空串。 */
 export function textOf(value: unknown): string {
   if (value == null) return ""

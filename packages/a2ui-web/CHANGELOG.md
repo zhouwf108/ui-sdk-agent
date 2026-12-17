@@ -2,6 +2,10 @@
 
 ## 0.1.0-beta.3
 
+- 排版默认值改由 core 提供：`Row` / `Column` / `List` 的间距（`--a2ui-gap`，默认 12px）、`Card`
+  的内边距与描边（`--a2ui-card-*`），与其它适配器一致
+- 五个字段组件的错误提示改成常驻占位槽，用 `visibility` 而不是 `hidden` 切换（`hidden` 走
+  `display: none`，会把高度折叠，提示一出现字段照样跳）
 - 跟随 `@ui-sdk-a2ui/core` 0.1.0-beta.3：`@a2ui/web_core` 升到 0.18，本包渲染代码无需改动
 - 公开导出 `defineCatalog` / `catalogFromRegistry` / `assertCatalogMatchesRegistry`、
   `A2uiCatalog*` 类型与 `ComponentNode`：写自定义组件与自定义 catalog 不必再直接依赖 core

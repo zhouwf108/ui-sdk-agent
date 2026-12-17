@@ -3,6 +3,7 @@ import { Field, FieldError, FieldLabel } from "@ui-sdk/react/field"
 import { TimeInput } from "@ui-sdk/react/time-input"
 import { stringProp } from "@ui-sdk-a2ui/core"
 import { asBoolean, asText, invalidOf, isoBound, writeBack } from "@ui-sdk-a2ui/core"
+import { errorSlotStyle } from "../layout"
 import { useA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
 
@@ -51,7 +52,9 @@ export function A2uiDateTimeInput({ node }: A2uiNodeProps) {
         />
       )}
 
-      {errors.length > 0 ? <FieldError>{errors[0]}</FieldError> : null}
+      <div style={errorSlotStyle()}>
+        {errors.length > 0 ? <FieldError>{errors[0]}</FieldError> : null}
+      </div>
     </Field>
   )
 }

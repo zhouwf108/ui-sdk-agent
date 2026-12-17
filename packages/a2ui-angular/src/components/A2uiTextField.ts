@@ -9,6 +9,7 @@ import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { A2uiAttrs } from "../attrs"
 import { asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
 import { weightStyle } from "@ui-sdk-a2ui/core"
+import { errorSlotStyle } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
 
 const VARIANTS = ["shortText", "longText", "number", "obscured"] as const
@@ -80,9 +81,11 @@ const VARIANTS = ["shortText", "longText", "number", "obscured"] as const
         }
       }
 
-      @if (view.errors().length > 0) {
-        <div uiFieldError>{{ view.errors()[0] }}</div>
-      }
+      <div [style]="errorSlot">
+        @if (view.errors().length > 0) {
+          <div uiFieldError>{{ view.errors()[0] }}</div>
+        }
+      </div>
     </div>
   `,
 })
@@ -106,6 +109,9 @@ export class A2uiTextField {
   })
 
   protected readonly style = computed(() => weightStyle(this.view.weight()))
+
+  /** 常驻的错误槽：提示出现/消失时字段高度不变，同一行里的邻居不会被挤动。 */
+  protected readonly errorSlot = errorSlotStyle()
 
   protected readonly writeText = writeBack(this.view.set, "value", asText)
   protected readonly writeNumber = writeBack(this.view.set, "value", (next) => (next == null ? "" : String(next)))

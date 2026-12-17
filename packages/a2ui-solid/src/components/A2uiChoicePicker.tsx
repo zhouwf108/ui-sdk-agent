@@ -5,6 +5,7 @@ import { Input } from "@ui-sdk/solid/input"
 import { Radio, RadioGroup, RadioIndicator } from "@ui-sdk/solid/radio"
 import { enumProp, stringProp } from "@ui-sdk-a2ui/core"
 import { asBoolean, asStringList, asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
+import { errorSlotStyle } from "../layout"
 import { createA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
 
@@ -107,9 +108,11 @@ export function A2uiChoicePicker(props: A2uiNodeProps) {
       <Show when={visibleOptions().length === 0}>
         <span data-a2ui-empty="" hidden />
       </Show>
-      <Show when={view.errors().length > 0}>
-        <FieldError>{view.errors()[0]}</FieldError>
-      </Show>
+      <div style={errorSlotStyle()}>
+        <Show when={view.errors().length > 0}>
+          <FieldError>{view.errors()[0]}</FieldError>
+        </Show>
+      </div>
     </Field>
   )
 }

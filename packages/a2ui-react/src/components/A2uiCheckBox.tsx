@@ -2,6 +2,7 @@ import { Checkbox, CheckboxIndicator } from "@ui-sdk/react/checkbox"
 import { Field, FieldError, FieldLabel } from "@ui-sdk/react/field"
 import { stringProp } from "@ui-sdk-a2ui/core"
 import { asBoolean, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
+import { errorSlotStyle } from "../layout"
 import { useA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
 
@@ -20,7 +21,9 @@ export function A2uiCheckBox({ node }: A2uiNodeProps) {
         <CheckboxIndicator />
       </Checkbox>
       {label ? <FieldLabel>{label}</FieldLabel> : null}
-      {errors.length > 0 ? <FieldError>{errors[0]}</FieldError> : null}
+      <div style={errorSlotStyle()}>
+        {errors.length > 0 ? <FieldError>{errors[0]}</FieldError> : null}
+      </div>
     </Field>
   )
 }

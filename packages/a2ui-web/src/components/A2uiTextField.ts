@@ -1,4 +1,5 @@
 import { enumProp, stringProp } from "@ui-sdk-a2ui/core"
+import { errorSlotStyle } from "@ui-sdk-a2ui/core"
 import type {
   UiFieldElement,
   UiInputElement,
@@ -6,7 +7,7 @@ import type {
   UiPasswordInputElement,
   UiTextareaElement,
 } from "@ui-sdk/web/events"
-import { applyAttrs, applyStyle, setHidden, uiElement } from "../dom"
+import { applyAttrs, applyStyle, mergeStyle, setErrorMessage, setHidden, uiElement } from "../dom"
 import { asText, cancelable, eventValue, invalidOf, writeBack } from "../inputs"
 import type { A2uiComponentContext, A2uiComponentRenderer } from "../types"
 
@@ -29,6 +30,8 @@ export const A2uiTextField: A2uiComponentRenderer = (ctx) => {
   const root = uiElement<UiFieldElement>("ui-field")
   const label = uiElement("ui-field-label")
   const error = uiElement("ui-field-error")
+  // 错误槽常驻：只切文案，提示出现/消失时字段高度不变。
+  mergeStyle(error, errorSlotStyle())
   root.append(label, error)
 
   let variant: Variant | null = null
@@ -59,8 +62,7 @@ export const A2uiTextField: A2uiComponentRenderer = (ctx) => {
     }
     updateControl(control, next, { text, placeholder, ariaAttrs: view.ariaAttrs })
 
-    error.textContent = message
-    setHidden(error, !message)
+    setErrorMessage(error, message)
   }
 
   ctx.watch(apply)

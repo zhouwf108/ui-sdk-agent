@@ -5,6 +5,7 @@ import { PasswordInput, PasswordInputControl } from "@ui-sdk/react/password-inpu
 import { Textarea } from "@ui-sdk/react/textarea"
 import { enumProp, stringProp } from "@ui-sdk-a2ui/core"
 import { asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
+import { errorSlotStyle } from "../layout"
 import { useA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
 
@@ -54,7 +55,9 @@ export function A2uiTextField({ node }: A2uiNodeProps) {
         <Input {...inputAttrs} value={text} placeholder={placeholder} onValueChange={onText} />
       )}
 
-      {errors.length > 0 ? <FieldError>{errors[0]}</FieldError> : null}
+      <div style={errorSlotStyle()}>
+        {errors.length > 0 ? <FieldError>{errors[0]}</FieldError> : null}
+      </div>
     </Field>
   )
 }

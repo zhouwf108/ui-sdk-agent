@@ -3,6 +3,7 @@ import { Checkbox, CheckboxIndicator } from "@ui-sdk/solid/checkbox"
 import { Field, FieldError, FieldLabel } from "@ui-sdk/solid/field"
 import { stringProp } from "@ui-sdk-a2ui/core"
 import { asBoolean, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
+import { errorSlotStyle } from "../layout"
 import { createA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
 
@@ -21,9 +22,11 @@ export function A2uiCheckBox(props: A2uiNodeProps) {
         <CheckboxIndicator />
       </Checkbox>
       <Show when={label()}>{(name) => <FieldLabel>{name()}</FieldLabel>}</Show>
-      <Show when={view.errors().length > 0}>
-        <FieldError>{view.errors()[0]}</FieldError>
-      </Show>
+      <div style={errorSlotStyle()}>
+        <Show when={view.errors().length > 0}>
+          <FieldError>{view.errors()[0]}</FieldError>
+        </Show>
+      </div>
     </Field>
   )
 }

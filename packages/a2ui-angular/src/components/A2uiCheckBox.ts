@@ -6,6 +6,7 @@ import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { A2uiAttrs } from "../attrs"
 import { asBoolean, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
 import { weightStyle } from "@ui-sdk-a2ui/core"
+import { errorSlotStyle } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
 
 /** `Field` + `Checkbox`；`value` 是 `DynamicBoolean`，写回布尔而不是字符串。 */
@@ -21,9 +22,11 @@ import { useA2uiNode } from "../reactive"
       @if (label()) {
         <label uiFieldLabel>{{ label() }}</label>
       }
-      @if (view.errors().length > 0) {
-        <div uiFieldError>{{ view.errors()[0] }}</div>
-      }
+      <div [style]="errorSlot">
+        @if (view.errors().length > 0) {
+          <div uiFieldError>{{ view.errors()[0] }}</div>
+        }
+      </div>
     </div>
   `,
 })
@@ -36,6 +39,9 @@ export class A2uiCheckBox {
   protected readonly checked = computed(() => asBoolean(this.view.values().value))
   protected readonly invalid = computed(() => invalidOf(this.view.valid()))
   protected readonly style = computed(() => weightStyle(this.view.weight()))
+
+  /** 常驻的错误槽：提示出现/消失时字段高度不变，同一行里的邻居不会被挤动。 */
+  protected readonly errorSlot = errorSlotStyle()
 
   protected readonly writeChecked = writeBack(this.view.set, "value", (next) => next === true)
 }

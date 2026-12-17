@@ -1,11 +1,12 @@
 import { enumProp, stringProp } from "@ui-sdk-a2ui/core"
+import { errorSlotStyle } from "@ui-sdk-a2ui/core"
 import type {
   UiCheckboxGroupElement,
   UiFieldElement,
   UiInputElement,
   UiRadioGroupElement,
 } from "@ui-sdk/web/events"
-import { applyAttrs, applyStyle, setHidden, uiElement } from "../dom"
+import { applyAttrs, applyStyle, mergeStyle, setErrorMessage, setHidden, uiElement } from "../dom"
 import { asBoolean, asStringList, asText, cancelable, eventValue, invalidOf, writeBack } from "../inputs"
 import type { A2uiComponentContext, A2uiComponentRenderer } from "../types"
 
@@ -47,6 +48,8 @@ export const A2uiChoicePicker: A2uiComponentRenderer = (ctx) => {
   filter.append(filterInput)
   const empty = uiElement("span", { "data-a2ui-empty": "" })
   const error = uiElement("ui-field-error")
+  // 错误槽常驻：只切文案，提示出现/消失时字段高度不变。
+  mergeStyle(error, errorSlotStyle())
   root.append(label, filter, empty, error)
 
   let filterText = ""
@@ -136,8 +139,7 @@ export const A2uiChoicePicker: A2uiComponentRenderer = (ctx) => {
     }
 
     setHidden(empty, visible.length > 0)
-    error.textContent = message
-    setHidden(error, !message)
+    setErrorMessage(error, message)
   }
 
   ctx.watch(apply)

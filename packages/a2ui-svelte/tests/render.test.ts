@@ -180,4 +180,42 @@ describe("A2uiSurface 渲染", () => {
 
     a2ui.store.dispose()
   })
+
+  it("间距、卡片、错误槽都由渲染层兜底", async () => {
+    const { a2ui, view } = await mountSurface(
+      [
+        { id: "root", component: "Column", children: ["card"] },
+        { id: "card", component: "Card", child: "fields" },
+        { id: "fields", component: "Column", children: ["plain", "checked"] },
+        { id: "plain", component: "TextField", label: "名称", value: { "@path": "/name" } },
+        {
+          id: "checked",
+          component: "TextField",
+          label: "编码",
+          value: { "@path": "/code" },
+          "@checks": [
+            { condition: { "@call": "required", args: { value: { "@path": "/code" } } }, message: "必填" },
+          ],
+        },
+      ],
+      { name: "", code: "" },
+    )
+
+    const columns = view.container.querySelectorAll('[data-a2ui-component="Column"]')
+    for (const column of Array.from(columns) as HTMLElement[]) {
+      expect(column.style.gap).toContain("--a2ui-gap")
+    }
+
+    const card = view.container.querySelector('[data-a2ui-component="Card"]') as HTMLElement
+    const cardStyle = card.getAttribute("style") ?? ""
+    expect(cardStyle).toContain("--a2ui-card-padding")
+    expect(cardStyle).toContain("--a2ui-card-border-color")
+
+    const fields = card.querySelectorAll('[data-a2ui-component="TextField"]')
+    const slots = Array.from(fields).map((field) => field.lastElementChild as HTMLElement)
+    for (const slot of slots) expect(slot.style.minHeight).toContain("--ui-font-size")
+    expect(slots[0].textContent?.trim()).toBe("")
+    expect(slots[1].textContent?.trim()).toBe("必填")
+    a2ui.store.dispose()
+  })
 })

@@ -1,6 +1,7 @@
 import { stringProp } from "@ui-sdk-a2ui/core"
+import { errorSlotStyle } from "@ui-sdk-a2ui/core"
 import type { UiDateInputElement, UiFieldElement, UiTimeInputElement } from "@ui-sdk/web/events"
-import { applyAttrs, applyStyle, setHidden, uiElement } from "../dom"
+import { applyAttrs, applyStyle, mergeStyle, setErrorMessage, setHidden, uiElement } from "../dom"
 import { asBoolean, asText, cancelable, eventValue, invalidOf, isoBound, writeBack } from "../inputs"
 import type { A2uiComponentContext, A2uiComponentRenderer } from "../types"
 
@@ -18,6 +19,8 @@ export const A2uiDateTimeInput: A2uiComponentRenderer = (ctx) => {
   const root = uiElement<UiFieldElement>("ui-field")
   const label = uiElement("ui-field-label")
   const error = uiElement("ui-field-error")
+  // 错误槽常驻：只切文案，提示出现/消失时字段高度不变。
+  mergeStyle(error, errorSlotStyle())
   root.append(label, error)
 
   let mode: Mode | null = null
@@ -76,8 +79,7 @@ export const A2uiDateTimeInput: A2uiComponentRenderer = (ctx) => {
     const nextValue = current || null
     if (control.value !== nextValue) control.value = nextValue
 
-    error.textContent = message
-    setHidden(error, !message)
+    setErrorMessage(error, message)
   }
 
   ctx.watch(apply)

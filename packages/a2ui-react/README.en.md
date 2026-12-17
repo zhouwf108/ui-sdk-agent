@@ -144,8 +144,36 @@ const a2ui = createA2ui({
 
 No CSS is injected and Tailwind is not required. Layout uses minimal inline flex. Everything else
 targets `[data-a2ui-component="..."]` / `[data-a2ui-surface]`, or `@ui-sdk/core/web.css` for a
-default look. `Divider` and `Slider` carry minimal inline geometry because their parts are headless
-to the point of being unusable without it.
+default look.
+
+The minimal geometry the protocol cannot express comes from `@ui-sdk-a2ui/core`, so all six adapters
+share one default and switching frameworks does not change spacing. Every value is a fallback behind
+a CSS variable — one line in your stylesheet takes over or turns it off:
+
+| Where | Default | Variable | Why it cannot be omitted |
+| --- | --- | --- | --- |
+| `gap` on `Row` / `Column` / `List` | `calc(var(--ui-spacing, .25rem) * 3)` (12px) | `--a2ui-gap` | the protocol has `children` / `justify` / `align` but no gap; without it everything is flush |
+| `Card` padding | `calc(var(--ui-spacing, .25rem) * 4)` | `--a2ui-card-padding` | `Card` only has `child` / `weight`, otherwise it is indistinguishable from a `Column` |
+| `Card` border / radius | `1px solid var(--ui-border, rgba(0,0,0,.12))` / `var(--ui-radius, .5rem)` | `--a2ui-card-border-width` / `-style` / `-color`, `--a2ui-card-radius` | same; background is not geometry and stays with the host |
+| field error slot | one line of body text (`--ui-font-size × --ui-line-height`) | follows the ui-sdk font variables | `@checks` is evaluated live; with no reserved slot every message shifts the field and any `align: "center"` row |
+
+```css
+:root {
+  --a2ui-gap: 0.5rem;                  /* default 12px; set 0 to turn it off */
+  --a2ui-card-padding: 1rem;
+  --a2ui-card-border-color: #e5e7eb;
+}
+```
+
+Fallbacks are anchored to `@ui-sdk/core`'s `--ui-*` (4px grid, body font size, radius), so they hold
+with or without `web.css`; the border-colour fallback only applies when `web.css` is absent, otherwise
+`--ui-border` wins. Inline styles outrank web.css class selectors, so a host that wants full control
+needs equal or higher precedence (including `!important`).
+
+The error slot is **always present**: an empty line when there is no message, so the text swaps
+without changing height and neither the field nor an `align: "center"` row reflows. `Divider` and
+`Slider` still carry their own minimal geometry (`Separator` is unstyled by design; a headless track
+with no height has nowhere to drag), also overridable.
 
 ## Relationship to the Vue package
 

@@ -227,4 +227,48 @@ describe("A2uiSurface 渲染", () => {
     expect(view.container.querySelector("[data-a2ui-invalid-media]")).toBeTruthy()
     a2ui.store.dispose()
   })
+
+  it("协议表达不出来的几何由渲染层兜底：间距、卡片、错误槽", async () => {
+    const { a2ui, view } = mountSurface(
+      surfaceMessages(
+        [
+          { id: "root", component: "Column", children: ["card"] },
+          { id: "card", component: "Card", child: "fields" },
+          { id: "fields", component: "Column", children: ["plain", "checked"] },
+          { id: "plain", component: "TextField", label: "名称", value: { "@path": "/name" } },
+          {
+            id: "checked",
+            component: "TextField",
+            label: "编码",
+            value: { "@path": "/code" },
+            "@checks": [
+              { condition: { "@call": "required", args: { value: { "@path": "/code" } } }, message: "必填" },
+            ],
+          },
+        ],
+        { name: "", code: "" },
+      ),
+    )
+    await nextTick()
+
+    // Row / Column 没有 gap 属性，不给默认值字段就紧贴在一起。
+    const columns = view.container.querySelectorAll('[data-a2ui-component="Column"]')
+    for (const column of Array.from(columns) as HTMLElement[]) {
+      expect(column.style.gap).toContain("--a2ui-gap")
+    }
+
+    // Card 只有 child + weight，内边距与描边是渲染层补的。
+    const card = view.container.querySelector('[data-a2ui-component="Card"]') as HTMLElement
+    const cardStyle = card.getAttribute("style") ?? ""
+    expect(cardStyle).toContain("--a2ui-card-padding")
+    expect(cardStyle).toContain("--a2ui-card-border-color")
+
+    // 错误槽常驻：没报错的字段也留着槽（空文案），报错只往里填字，高度不变。
+    const fields = card.querySelectorAll('[data-a2ui-component="TextField"]')
+    const slots = Array.from(fields).map((field) => field.lastElementChild as HTMLElement)
+    for (const slot of slots) expect(slot.style.minHeight).toContain("--ui-font-size")
+    expect(slots[0].textContent?.trim()).toBe("")
+    expect(slots[1].textContent?.trim()).toBe("必填")
+    a2ui.store.dispose()
+  })
 })

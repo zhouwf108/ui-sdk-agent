@@ -126,8 +126,22 @@ The semantic rules match the other adapters:
   accessible name cannot live on it);
 - A2UI `weight` → `flex-grow`; validation errors use `<ui-field-error>`; an `obscured` password
   input carries `data-agent-secret`;
-- no hard-coded colors or fonts — visuals belong to the upstream elements and host CSS (only
-  `Divider` / `Slider` carry the minimum geometry that keeps them operable).
+- no hard-coded colors or fonts — visuals belong to the upstream elements and host CSS.
+
+The minimal geometry the protocol cannot express comes from `@ui-sdk-a2ui/core`, so all six adapters
+share one default and switching frameworks does not change spacing. Every value is a fallback behind
+a CSS variable:
+
+| Where | Default | Variable |
+| --- | --- | --- |
+| `gap` on `Row` / `Column` / `List` | `calc(var(--ui-spacing, .25rem) * 3)` (12px) | `--a2ui-gap` |
+| `Card` padding | `calc(var(--ui-spacing, .25rem) * 4)` | `--a2ui-card-padding` |
+| `Card` border / radius | `1px solid var(--ui-border, rgba(0,0,0,.12))` / `var(--ui-radius, .5rem)` | `--a2ui-card-border-{width,style,color}`, `--a2ui-card-radius` |
+| field error slot | one line of body text | follows `--ui-font-size` / `--ui-line-height` |
+
+The error slot is always present and toggled through `visibility`, not `hidden` (`display: none`
+would collapse the height), so a `@checks` message never reflows the field. `Divider` / `Slider`
+keep the minimum geometry that makes them operable.
 
 `Tabs` selection and `Modal` open state are **local view state**: the protocol has no field for
 either, so neither is written back to the data model. This version does not restore a default tab

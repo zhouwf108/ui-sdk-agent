@@ -1,6 +1,7 @@
 import { stringProp } from "@ui-sdk-a2ui/core"
+import { errorSlotStyle } from "@ui-sdk-a2ui/core"
 import type { UiCheckboxElement, UiFieldElement } from "@ui-sdk/web/events"
-import { applyAttrs, applyStyle, setHidden, uiElement } from "../dom"
+import { applyAttrs, applyStyle, mergeStyle, setErrorMessage, setHidden, uiElement } from "../dom"
 import { asBoolean, cancelable, eventValue, invalidOf, writeBack } from "../inputs"
 import type { A2uiComponentRenderer } from "../types"
 
@@ -11,6 +12,8 @@ export const A2uiCheckBox: A2uiComponentRenderer = (ctx) => {
   const indicator = uiElement("ui-checkbox-indicator")
   const label = uiElement("ui-field-label")
   const error = uiElement("ui-field-error")
+  // 错误槽常驻：只切文案，提示出现/消失时字段高度不变。
+  mergeStyle(error, errorSlotStyle())
   checkbox.append(indicator)
   // FieldLabel 放在控件之后：点标签切换勾选，这是 ui-sdk 在 Field 内约定的顺序。
   root.append(checkbox, label, error)
@@ -38,8 +41,7 @@ export const A2uiCheckBox: A2uiComponentRenderer = (ctx) => {
 
     label.textContent = labelText
     setHidden(label, !labelText)
-    error.textContent = message
-    setHidden(error, !message)
+    setErrorMessage(error, message)
   })
 
   return root

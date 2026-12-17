@@ -9,6 +9,7 @@ import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { enumProp, stringProp } from "@ui-sdk-a2ui/core"
 import { asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
+import { errorSlotStyle } from "../layout"
 
 const VARIANTS = ["shortText", "longText", "number", "obscured"] as const
 type Variant = (typeof VARIANTS)[number]
@@ -16,6 +17,9 @@ type Variant = (typeof VARIANTS)[number]
 const props = defineProps<{ node: ComponentNode }>()
 
 const { values, dataAttrs, ariaAttrs, weightStyle, set, valid, errors } = useA2uiNode(() => props.node)
+
+/** 常驻的错误槽：提示出现/消失时字段高度不变，同一行里的邻居不会被挤动。 */
+const errorSlot = errorSlotStyle()
 
 const variant = computed<Variant>(() => enumProp(values.value, "variant", VARIANTS, "shortText"))
 const label = computed(() => stringProp(values.value, "label"))
@@ -72,6 +76,8 @@ const onNumber = writeBack(set, "value", (next) => (next == null ? "" : String(n
       @value-change="onText"
     />
 
-    <FieldError v-if="errors.length">{{ errors[0] }}</FieldError>
+    <div :style="errorSlot">
+      <FieldError v-if="errors.length">{{ errors[0] }}</FieldError>
+    </div>
   </Field>
 </template>

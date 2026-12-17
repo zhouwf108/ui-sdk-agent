@@ -7,6 +7,7 @@
   import { enumProp, stringProp, type ComponentNode } from "@ui-sdk-a2ui/core"
   import { asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
   import { styleOf, useA2uiNode } from "../reactive.svelte"
+  import { errorSlotStyle } from "../layout"
 
   let { node }: { node: ComponentNode } = $props()
 
@@ -56,5 +57,7 @@
     <Input {...view.ariaAttrs} value={text} {placeholder} onValueChange={onText} />
   {/if}
 
-  {#if view.errors.length > 0}<FieldError>{view.errors[0]}</FieldError>{/if}
+  <div style={styleOf(errorSlotStyle())}>
+    {#if view.errors.length > 0}<FieldError>{view.errors[0]}</FieldError>{/if}
+  </div>
 </Field>

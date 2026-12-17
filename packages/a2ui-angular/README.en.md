@@ -95,8 +95,22 @@ props have no setter (`set()` returns `false`). `@checks` is evaluated by web_co
 ## Styling
 
 No CSS injected, no Tailwind required. Minimal inline flex for layout; style through
-`[data-a2ui-component]` / `[data-a2ui-surface]`, or import `@ui-sdk/core/web.css`. `Divider` and
-`Slider` carry minimal inline geometry because their upstream parts are headless.
+`[data-a2ui-component]` / `[data-a2ui-surface]`, or import `@ui-sdk/core/web.css`.
+
+The minimal geometry the protocol cannot express comes from `@ui-sdk-a2ui/core`, so all six adapters
+share one default and switching frameworks does not change spacing. Every value is a fallback behind
+a CSS variable:
+
+| Where | Default | Variable |
+| --- | --- | --- |
+| `gap` on `Row` / `Column` / `List` | `calc(var(--ui-spacing, .25rem) * 3)` (12px) | `--a2ui-gap` |
+| `Card` padding | `calc(var(--ui-spacing, .25rem) * 4)` | `--a2ui-card-padding` |
+| `Card` border / radius | `1px solid var(--ui-border, rgba(0,0,0,.12))` / `var(--ui-radius, .5rem)` | `--a2ui-card-border-{width,style,color}`, `--a2ui-card-radius` |
+| field error slot | one line of body text | follows `--ui-font-size` / `--ui-line-height` |
+
+`Divider` and `Slider` keep their own minimum because their upstream parts are headless. The error
+slot is always present (an empty line when there is no message), so a `@checks` message never reflows
+the field. Inline styles outrank web.css class selectors; override with equal or higher precedence.
 
 ## Host render hooks (not protocol)
 

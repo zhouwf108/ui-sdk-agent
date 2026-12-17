@@ -162,10 +162,21 @@ The host must have a single copy of Solid, or signals and owners split.
 
 ## Styling and safety
 
-No CSS is injected. Only two minimal inline geometries exist (an unstyled `Separator` would be
-invisible; a headless slider track without height would have no hit area). Media URLs go through a
-scheme allowlist (`http:` / `https:` / `data:image|video|audio` / relative), and `obscured`
-text fields carry `data-agent-secret`.
+No CSS is injected. The minimal geometry the protocol cannot express comes from `@ui-sdk-a2ui/core`,
+so all six adapters share one default and switching frameworks does not change spacing. Every value
+is a fallback behind a CSS variable:
+
+| Where | Default | Variable |
+| --- | --- | --- |
+| `gap` on `Row` / `Column` / `List` | `calc(var(--ui-spacing, .25rem) * 3)` (12px) | `--a2ui-gap` |
+| `Card` padding | `calc(var(--ui-spacing, .25rem) * 4)` | `--a2ui-card-padding` |
+| `Card` border / radius | `1px solid var(--ui-border, rgba(0,0,0,.12))` / `var(--ui-radius, .5rem)` | `--a2ui-card-border-{width,style,color}`, `--a2ui-card-radius` |
+| field error slot | one line of body text | follows `--ui-font-size` / `--ui-line-height` |
+
+`Divider` and `Slider` keep their own minimum (an unstyled `Separator` would be invisible; a headless
+slider track without height would have no hit area). The error slot is always present, so a `@checks`
+message never reflows the field. Media URLs go through a scheme allowlist (`http:` / `https:` /
+`data:image|video|audio` / relative), and `obscured` text fields carry `data-agent-secret`.
 
 ## Known toolchain notes
 

@@ -7,10 +7,14 @@ import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { stringProp } from "@ui-sdk-a2ui/core"
 import { asBoolean, asText, invalidOf, isoBound, writeBack } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
+import { errorSlotStyle } from "../layout"
 
 const props = defineProps<{ node: ComponentNode }>()
 
 const { values, dataAttrs, ariaAttrs, weightStyle, set, valid, errors } = useA2uiNode(() => props.node)
+
+/** 常驻的错误槽：提示出现/消失时字段高度不变，同一行里的邻居不会被挤动。 */
+const errorSlot = errorSlotStyle()
 
 const label = computed(() => stringProp(values.value, "label"))
 const withDate = computed(() => asBoolean(values.value.enableDate))
@@ -66,6 +70,8 @@ const onValue = writeBack(set, "value", (next) => (next == null ? "" : String(ne
       @value-change="onValue"
     />
 
-    <FieldError v-if="errors.length">{{ errors[0] }}</FieldError>
+    <div :style="errorSlot">
+      <FieldError v-if="errors.length">{{ errors[0] }}</FieldError>
+    </div>
   </Field>
 </template>

@@ -8,6 +8,7 @@ import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { enumProp, stringProp } from "@ui-sdk-a2ui/core"
 import { asBoolean, asStringList, asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
+import { errorSlotStyle } from "../layout"
 
 const VARIANTS = ["mutuallyExclusive", "multipleSelection"] as const
 const DISPLAY_STYLES = ["checkbox", "chips"] as const
@@ -15,6 +16,9 @@ const DISPLAY_STYLES = ["checkbox", "chips"] as const
 const props = defineProps<{ node: ComponentNode }>()
 
 const { values, dataAttrs, ariaAttrs, weightStyle, set, valid, errors } = useA2uiNode(() => props.node)
+
+/** 常驻的错误槽：提示出现/消失时字段高度不变，同一行里的邻居不会被挤动。 */
+const errorSlot = errorSlotStyle()
 
 const variant = computed(() => enumProp(values.value, "variant", VARIANTS, "mutuallyExclusive"))
 const displayStyle = computed(() => enumProp(values.value, "displayStyle", DISPLAY_STYLES, "checkbox"))
@@ -100,6 +104,8 @@ const onSingle = writeBack(set, "value", (next) => (typeof next === "string" ? [
 
     <span v-if="visibleOptions.length === 0" data-a2ui-empty hidden />
 
-    <FieldError v-if="errors.length">{{ errors[0] }}</FieldError>
+    <div :style="errorSlot">
+      <FieldError v-if="errors.length">{{ errors[0] }}</FieldError>
+    </div>
   </Field>
 </template>

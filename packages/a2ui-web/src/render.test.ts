@@ -215,6 +215,46 @@ describe("18 个 basic catalog 组件", () => {
 
     destroySurface(mounted)
   })
+
+  it("间距、卡片、错误槽都由渲染层兜底", () => {
+    const mounted = mountSurface(
+      [
+        { id: "root", component: "Column", children: ["card"] },
+        { id: "card", component: "Card", child: "fields" },
+        { id: "fields", component: "Column", children: ["plain", "checked"] },
+        { id: "plain", component: "TextField", label: "名称", value: { "@path": "/name" } },
+        {
+          id: "checked",
+          component: "TextField",
+          label: "编码",
+          value: { "@path": "/code" },
+          "@checks": [
+            { condition: { "@call": "required", args: { value: { "@path": "/code" } } }, message: "必填" },
+          ],
+        },
+      ],
+      { name: "", code: "" },
+    )
+
+    for (const column of Array.from(mounted.target.querySelectorAll('[data-a2ui-component="Column"]'))) {
+      expect((column as HTMLElement).style.gap).toContain("--a2ui-gap")
+    }
+
+    const card = mounted.target.querySelector('[data-a2ui-component="Card"]') as HTMLElement
+    const cardStyle = card.getAttribute("style") ?? ""
+    expect(cardStyle).toContain("--a2ui-card-padding")
+    expect(cardStyle).toContain("--a2ui-card-border-color")
+
+    // 错误槽常驻：没报错的那个用 visibility 藏起来，报错的填文案，高度都不变。
+    const errors = Array.from(card.querySelectorAll("ui-field-error")) as HTMLElement[]
+    for (const error of errors) expect(error.style.minHeight).toContain("--ui-font-size")
+    expect(errors[0].textContent).toBe("")
+    expect(errors[0].style.visibility).toBe("hidden")
+    expect(errors[1].textContent).toBe("必填")
+    expect(errors[1].style.visibility).toBe("")
+
+    destroySurface(mounted)
+  })
 })
 
 describe("surface 生命周期", () => {

@@ -11,6 +11,7 @@
   import { numberProp, stringProp, type ComponentNode } from "@ui-sdk-a2ui/core"
   import { asNumber, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
   import { styleOf, useA2uiNode, type A2uiStyle } from "../reactive.svelte"
+  import { errorSlotStyle } from "../layout"
 
   let { node }: { node: ComponentNode } = $props()
 
@@ -89,5 +90,7 @@
     <SliderValue />
   </Slider>
 
-  {#if view.errors.length > 0}<FieldError>{view.errors[0]}</FieldError>{/if}
+  <div style={styleOf(errorSlotStyle())}>
+    {#if view.errors.length > 0}<FieldError>{view.errors[0]}</FieldError>{/if}
+  </div>
 </Field>

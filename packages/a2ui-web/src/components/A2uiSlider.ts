@@ -1,6 +1,7 @@
 import { numberProp, stringProp } from "@ui-sdk-a2ui/core"
+import { errorSlotStyle } from "@ui-sdk-a2ui/core"
 import type { UiFieldElement, UiSliderElement } from "@ui-sdk/web/events"
-import { applyAttrs, applyStyle, mergeStyle, setHidden, uiElement } from "../dom"
+import { applyAttrs, applyStyle, mergeStyle, setErrorMessage, setHidden, uiElement } from "../dom"
 import { asNumber, cancelable, eventValue, invalidOf, writeBack } from "../inputs"
 import type { A2uiComponentRenderer } from "../types"
 
@@ -39,6 +40,8 @@ export const A2uiSlider: A2uiComponentRenderer = (ctx) => {
   const thumb = uiElement("ui-slider-thumb")
   const value = uiElement("ui-slider-value")
   const error = uiElement("ui-field-error")
+  // 错误槽常驻：只切文案，提示出现/消失时字段高度不变。
+  mergeStyle(error, errorSlotStyle())
 
   mergeStyle(control, CONTROL_STYLE)
   mergeStyle(track, TRACK_STYLE)
@@ -91,8 +94,7 @@ export const A2uiSlider: A2uiComponentRenderer = (ctx) => {
     else slider.step = step
     if (slider.value !== current) slider.value = current
 
-    error.textContent = message
-    setHidden(error, !message)
+    setErrorMessage(error, message)
   })
 
   return root

@@ -4,6 +4,7 @@ import { Field, FieldError, FieldLabel } from "@ui-sdk/solid/field"
 import { Slider, SliderControl, SliderIndicator, SliderThumb, SliderTrack, SliderValue } from "@ui-sdk/solid/slider"
 import { numberProp, stringProp } from "@ui-sdk-a2ui/core"
 import { asNumber, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
+import { errorSlotStyle } from "../layout"
 import { createA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
 
@@ -86,9 +87,11 @@ export function A2uiSlider(props: A2uiNodeProps) {
         <SliderValue />
       </Slider>
 
-      <Show when={view.errors().length > 0}>
-        <FieldError>{view.errors()[0]}</FieldError>
-      </Show>
+      <div style={errorSlotStyle()}>
+        <Show when={view.errors().length > 0}>
+          <FieldError>{view.errors()[0]}</FieldError>
+        </Show>
+      </div>
     </Field>
   )
 }

@@ -5,6 +5,7 @@ import { Input } from "@ui-sdk/react/input"
 import { Radio, RadioGroup, RadioIndicator } from "@ui-sdk/react/radio"
 import { enumProp, stringProp } from "@ui-sdk-a2ui/core"
 import { asBoolean, asStringList, asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
+import { errorSlotStyle } from "../layout"
 import { useA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
 
@@ -95,7 +96,9 @@ export function A2uiChoicePicker({ node }: A2uiNodeProps) {
       )}
 
       {visibleOptions.length === 0 ? <span data-a2ui-empty="" hidden /> : null}
-      {errors.length > 0 ? <FieldError>{errors[0]}</FieldError> : null}
+      <div style={errorSlotStyle()}>
+        {errors.length > 0 ? <FieldError>{errors[0]}</FieldError> : null}
+      </div>
     </Field>
   )
 }

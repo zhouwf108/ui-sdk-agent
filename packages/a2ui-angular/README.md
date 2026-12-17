@@ -161,7 +161,32 @@ action 本身不带业务返回值，结果由 agent 用 `updateDataModel` 写�
 
 不注入 CSS、不要求 Tailwind。布局只用最小的内联 flex。其余样式请针对
 `[data-a2ui-component="..."]` / `[data-a2ui-surface]` 选择器，或引入 `@ui-sdk/core/web.css` 拿默认外观。
-`Divider` 和 `Slider` 带最小内联几何（上游部件是无头原语，不给几何就没法用），可按需覆盖。
+
+协议表达不出来的最小几何由 `@ui-sdk-a2ui/core` 统一给出，六个适配器共用同一份默认值，
+换框架不会换间距。每条都是 CSS 变量的兜底值，宿主写一行就能接管或关掉：
+
+| 位置 | 默认值 | 变量 | 为什么必须给 |
+| --- | --- | --- | --- |
+| `Row` / `Column` / `List` 的 `gap` | `calc(var(--ui-spacing, .25rem) * 3)`，即 12px | `--a2ui-gap` | 协议只有 `children` / `justify` / `align`，没有 gap，不给就全部紧贴 |
+| `Card` 内边距 | `calc(var(--ui-spacing, .25rem) * 4)` | `--a2ui-card-padding` | `Card` 只有 `child` / `weight`，不给就和 `Column` 分不出来 |
+| `Card` 描边 / 圆角 | `1px solid var(--ui-border, rgba(0,0,0,.12))` / `var(--ui-radius, .5rem)` | `--a2ui-card-border-width` / `-style` / `-color`、`--a2ui-card-radius` | 同上；底色不算几何，留给宿主 |
+| 字段错误槽 | 一行正文高（`--ui-font-size × --ui-line-height`） | 跟随 ui-sdk 的字号变量 | `@checks` 实时求值，槽不留高度时提示一出现，字段和整行都会跳 |
+
+```css
+:root {
+  --a2ui-gap: 0.5rem;                  /* 默认 12px；设为 0 即完全关掉 */
+  --a2ui-card-padding: 1rem;
+  --a2ui-card-border-color: #e5e7eb;
+}
+```
+
+兜底值都锚在 `@ui-sdk/core` 的 `--ui-*` 上（4px 栅格、正文字号、圆角），接不接 web.css 都成立；
+描边颜色的兜底只在没引 web.css 时生效。内联样式的优先级高于 web.css 的类选择器，宿主想完全接管
+需要同等或更高优先级（含 `!important`）。
+
+错误槽是**常驻**的：没有错误时是一行空白，出现提示只换文本，字段高度与 `align: "center"` 的行
+都不重排。`Divider` 与 `Slider` 另有各自的最小几何（上游部件是无头原语，不给几何就没法用），
+同样可按需覆盖。
 
 ## 宿主渲染钩子（非协议）
 

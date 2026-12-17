@@ -2,6 +2,11 @@
 
 ## 0.1.0-beta.3
 
+- 排版默认值改由 core 提供：`Row` / `Column` / `List` 的间距（`--a2ui-gap`，默认 12px）、`Card`
+  的内边距与描边（`--a2ui-card-*`）。协议没有这些字段，以前行与行、字段与卡片边界全都紧贴
+- 五个字段组件（`TextField` / `CheckBox` / `ChoicePicker` / `DateTimeInput` / `Slider`）的错误
+  提示改成常驻占位槽：没有错误时也占一行正文高，`@checks` 提示出现或消失只换文本，字段高度与
+  `align: "center"` 的行都不再重排
 - 跟随 `@ui-sdk-a2ui/core` 0.1.0-beta.3：`@a2ui/web_core` 升到 0.18，本包渲染代码无需改动
 - 公开导出 `defineCatalog` / `catalogFromRegistry` / `assertCatalogMatchesRegistry`、
   `A2uiCatalog*` 类型与 `ComponentNode`：写自定义组件与自定义 catalog 不必再直接依赖 core

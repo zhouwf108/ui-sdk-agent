@@ -6,6 +6,7 @@ import { PasswordInput, PasswordInputControl } from "@ui-sdk/solid/password-inpu
 import { Textarea } from "@ui-sdk/solid/textarea"
 import { enumProp, stringProp } from "@ui-sdk-a2ui/core"
 import { asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
+import { errorSlotStyle } from "../layout"
 import { createA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
 
@@ -62,9 +63,11 @@ export function A2uiTextField(props: A2uiNodeProps) {
         </Match>
       </Switch>
 
-      <Show when={view.errors().length > 0}>
-        <FieldError>{view.errors()[0]}</FieldError>
-      </Show>
+      <div style={errorSlotStyle()}>
+        <Show when={view.errors().length > 0}>
+          <FieldError>{view.errors()[0]}</FieldError>
+        </Show>
+      </div>
     </Field>
   )
 }
