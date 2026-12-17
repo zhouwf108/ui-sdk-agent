@@ -21,7 +21,7 @@ npm install @ui-sdk-a2ui/core
 
 | 导入 | 内容 |
 | --- | --- |
-| `@ui-sdk-a2ui/core` | `A2uiSurfaceStore`、`ComponentRegistry`、绑定与校验工具、`toWireMessage()`、`A2uiRenderError`、`STACK_GAP` / `cardStyle()` / `errorSlotStyle()`（最小几何默认值） |
+| `@ui-sdk-a2ui/core` | `A2uiSurfaceStore`、`ComponentRegistry`、绑定与校验工具、`toWireMessage()`、`A2uiRenderError`、`STACK_GAP` / `cardStyle()` / `errorSlotStyle()` / `buttonStyle()` / `captionStyle()` / `imageVariantStyle()` / `videoStyle()` / `chipsGroupStyle()` / `chipStyle()`（最小几何默认值） |
 | `@ui-sdk-a2ui/core/catalog` | `createUiSdkCatalog()`、`uiSdkCatalog`、`uiSdkCatalogJson()`、`UI_SDK_CATALOG_ID` |
 | `@ui-sdk-a2ui/core/catalog.json` | basic catalog 的 JSON 文档，给 agent 侧直接加载 |
 
@@ -165,16 +165,36 @@ A2UI 1.0 的容器只有结构语义：`Row` / `Column` / `List` 有 `children` 
 | `stackGap(kind)` | `Row` / `Column` / `List` 各取一档，缺省回退到 `STACK_GAP` | `--a2ui-row-gap`、`--a2ui-column-gap`、`--a2ui-list-gap` |
 | `cardStyle()` | `Card` 的 `padding`、描边、圆角 | `--a2ui-card-padding`、`--a2ui-card-border-{width,style,color}`、`--a2ui-card-radius` |
 | `errorSlotStyle()` | 字段错误提示槽的 `min-height`，一行正文高 | 跟随 `--ui-font-size` / `--ui-line-height` |
+| `buttonStyle(variant)` | 只处理 `borderless`：无底、无框、无内边距，文字取 `--ui-primary` | `--a2ui-button-borderless-{padding,border-width,background,color}` |
+| `captionStyle()` | `Text` 的 `variant: "caption"` 与媒体描述：小一号字 + 弱化色 | `--a2ui-caption-{font-size,color}` |
+| `imageVariantStyle(variant)` | `Image` 的六个形态尺寸（icon / avatar / smallFeature / largeFeature / header） | `--a2ui-image-{icon,avatar,small-feature,large-feature,header}-size` |
+| `videoStyle()` | `Video` 的 `display: block` + 满宽 + 高度自适应 | `--a2ui-video-width` |
+| `chipsGroupStyle()` | `ChoicePicker` 的 `chips` 容器：允许换行 + 块间留缝 | `--a2ui-chips-gap` |
+| `chipStyle()` | 单个 chip：解除相邻拼接、圆角回到底座 token | `--a2ui-chip-radius` |
 
 设计原则是只给「不给就不可用」的几何，不含设计 token：底色、字体、颜色仍归宿主。每条都留
 `--a2ui-*` 变量，宿主写一行就能接管或关掉（`--a2ui-gap: 0`）。兜底值锚在 `@ui-sdk/core` 的
 `--ui-*` 上，接不接 `web.css` 都成立；描边颜色的兜底只在没引 `web.css` 时生效。
 
+判据是「**部件有没有这个能力**」：`Button` 的 `default` / `primary`、`ToggleGroup` 的颜色与选中态、
+`Card` 的底色，全都由 `@ui-sdk` 的部件自己决定，渲染器一个字都不写；只有协议字段写了、部件却没有
+对应能力的那几处（`borderless` 无对应 `data-variant`、`caption` 无对应字号档、`Image` 的形态、
+`Video` 的块级满宽、chips 的换行）才在这里补一次，六端共用。
+
+`borderless` 因此在 `@ui-sdk/core` 里**改不动**：它的 `web.css` 只有 `data-variant="solid"` 与
+`"destructive"`，没有 `ghost`。想调这一档只能改 `--a2ui-button-borderless-*`（例如
+`--a2ui-button-borderless-color: var(--ui-destructive)` 让无框按钮变红）。
+
 错误槽是**常驻**的：`@checks` 实时求值，槽不留高度时提示一出现，字段和 `align: "center"` 的行
 都会跟着重排。常驻空行后只换文本，高度不变。
 
-`cardStyle()` 把描边拆成 `border-width` / `border-style` / `border-color` 三条而不是 `border`
-简写：简写里带 `var()` 时，部分 CSSOM 实现（含 jsdom）会把整条声明丢弃。
+`cardStyle()` / `buttonStyle()` 把描边拆成 `border-width` / `border-style` / `border-color` 三条而
+不是 `border` 简写：简写里带 `var()` 时，部分 CSSOM 实现（含 jsdom 与 Chromium）会把**整条内联
+样式**丢弃 —— 不是只丢掉描边，`padding`、`background` 一起没了，样式属性直接变成 `null`。写 HTML
+字符串模板的适配器（Svelte / Web）尤其容易踩到。
+
+同理，`Card` 的 `padding` 是内联样式：在宿主 CSS 里写 `[data-a2ui-component="Card"] { padding: 18px }`
+**不会生效**，类选择器赢不过内联。要改就走 `--a2ui-card-padding`。
 
 ### 间距从哪改
 

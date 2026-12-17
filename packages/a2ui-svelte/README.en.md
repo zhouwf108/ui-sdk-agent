@@ -166,6 +166,11 @@ a CSS variable — one line in your stylesheet takes over or turns it off:
 | `Card` padding | `calc(var(--ui-spacing, .25rem) * 4)` | `--a2ui-card-padding` | `Card` only has `child` / `weight`, otherwise it is indistinguishable from a `Column` |
 | `Card` border / radius | `1px solid var(--ui-border, rgba(0,0,0,.12))` / `var(--ui-radius, .5rem)` | `--a2ui-card-border-width` / `-style` / `-color`, `--a2ui-card-radius` | same; background is not geometry and stays with the host |
 | field error slot | one line of body text (`--ui-font-size × --ui-line-height`) | follows the ui-sdk font variables | `@checks` is evaluated live; with no reserved slot every message shifts the field and any `align: "center"` row |
+| `Text` `caption` / media description | one size down + `--ui-muted-foreground` | `--a2ui-caption-font-size` / `--a2ui-caption-color` | the protocol only has `caption` / `body`, and no component carries that font step — without it `caption` renders as body text |
+| `Image`'s six `variant`s | icon 24 / avatar 40 round / smallFeature 100 / largeFeature 400 / header 200, on the 4px grid | `--a2ui-image-{icon,avatar,small-feature,large-feature,header}-size` | the shape is a protocol field; with no size `variant: "avatar"` yields a full-width image |
+| `Video` full width | `display: block` + `width: 100%` | `--a2ui-video-width` | `<video>` is inline and renders at its intrinsic size — narrower than the container, plus a baseline gap |
+| `Button` `borderless` | no fill, no border, no padding, text in `--ui-primary` | `--a2ui-button-borderless-{padding,border-width,background,color}` | the component defines only `solid` / `destructive`; there is no `ghost`, so mapping to it is a no-op |
+| `ChoicePicker` `chips` | base `ToggleGroup` + wrapping + gaps | `--a2ui-chips-gap` / `--a2ui-chip-radius` | the segmented control joins neighbours by design, so wrapped chips misalign and touch |
 
 ```css
 :root {
@@ -193,6 +198,14 @@ common compositions:
 :root { --a2ui-gap: 0; }
 [data-a2ui-component="Column"] > * + * { margin-top: 1rem; }
 ```
+
+`Button` `default` / `primary` stays entirely with the component (`primary` → `data-variant="solid"`), and
+chip colour and pressed state belong to `ToggleGroup` / `Toggle`; the renderer only fills the tiers the
+component genuinely lacks. That is why `borderless` cannot be changed through `web.css` (there is no
+`ghost`) and only `--a2ui-button-borderless-*` works. `Card`'s `padding` is inline, so
+`[data-a2ui-component="Card"] { padding: 18px }` **does not apply** — use `--a2ui-card-padding`. Borders
+are always written as the `border-width` longhand: with a `var()` inside the shorthand, Chromium drops the
+whole inline style attribute.
 
 **Variables only**: the gap is an inline style, so `[data-a2ui-component="Row"] { gap: … }` cannot win.
 Change the scale with `--ui-spacing` (the 4px grid base — also used inside ui-sdk widgets, so touch it

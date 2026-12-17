@@ -22,7 +22,7 @@ The compact API reference for LLMs / agents is in [`docs/llms.txt`](./docs/llms.
 
 | Import | Contents |
 | --- | --- |
-| `@ui-sdk-a2ui/core` | `A2uiSurfaceStore`, `ComponentRegistry`, binding and validation helpers, `toWireMessage()`, `A2uiRenderError`, `STACK_GAP` / `cardStyle()` / `errorSlotStyle()` (minimal geometry defaults) |
+| `@ui-sdk-a2ui/core` | `A2uiSurfaceStore`, `ComponentRegistry`, binding and validation helpers, `toWireMessage()`, `A2uiRenderError`, `STACK_GAP` / `cardStyle()` / `errorSlotStyle()` / `buttonStyle()` / `captionStyle()` / `imageVariantStyle()` / `videoStyle()` / `chipsGroupStyle()` / `chipStyle()` (minimal geometry defaults) |
 | `@ui-sdk-a2ui/core/catalog` | `createUiSdkCatalog()`, `uiSdkCatalog`, `uiSdkCatalogJson()`, `UI_SDK_CATALOG_ID` |
 | `@ui-sdk-a2ui/core/catalog.json` | The basic catalog as JSON, for loading directly on the agent side |
 
@@ -174,6 +174,12 @@ so switching frameworks never changes spacing:
 | `stackGap(kind)` | one tier per `Row` / `Column` / `List`, falling back to `STACK_GAP` | `--a2ui-row-gap`, `--a2ui-column-gap`, `--a2ui-list-gap` |
 | `cardStyle()` | `Card` padding, border, radius | `--a2ui-card-padding`, `--a2ui-card-border-{width,style,color}`, `--a2ui-card-radius` |
 | `errorSlotStyle()` | `min-height` of the field error slot, one line of body text | follows `--ui-font-size` / `--ui-line-height` |
+| `buttonStyle(variant)` | `borderless` only: no fill, no border, no padding, text in `--ui-primary` | `--a2ui-button-borderless-{padding,border-width,background,color}` |
+| `captionStyle()` | `Text` `variant: "caption"` and media descriptions: one size down, muted | `--a2ui-caption-{font-size,color}` |
+| `imageVariantStyle(variant)` | the six `Image` shapes (icon / avatar / smallFeature / largeFeature / header) | `--a2ui-image-{icon,avatar,small-feature,large-feature,header}-size` |
+| `videoStyle()` | `Video` `display: block`, full width, auto height | `--a2ui-video-width` |
+| `chipsGroupStyle()` | `ChoicePicker` `chips` container: wrap, gaps between chips | `--a2ui-chips-gap` |
+| `chipStyle()` | one chip: undo the segmented join, radius back to the base token | `--a2ui-chip-radius` |
 
 The rule is "geometry only where the component is unusable without it", no design tokens:
 background, font and colour stay with the host. Each value sits behind an `--a2ui-*` variable, so one
@@ -181,13 +187,27 @@ line takes over or turns it off (`--a2ui-gap: 0`). Fallbacks are anchored to `@u
 `--ui-*`, so they hold with or without `web.css`; the border-colour fallback only applies when
 `web.css` is absent.
 
+The test is "**does the component already have this?**": `Button` `default` / `primary`, `ToggleGroup`
+colour and pressed state, and `Card` background are all decided by `@ui-sdk` components and the renderer
+writes none of it. Only the places where the protocol field exists but the component has no matching
+capability — `borderless` with no `data-variant`, `caption` with no font step, `Image` shapes, `Video`
+block width, chips wrapping — get patched here once, shared by all six adapters.
+
+That is why `borderless` **cannot** be restyled through `@ui-sdk/core`: its `web.css` only defines
+`data-variant="solid"` and `"destructive"`, there is no `ghost`. Adjust that one tier through
+`--a2ui-button-borderless-*` (e.g. `--a2ui-button-borderless-color: var(--ui-destructive)`).
+
 The error slot is **always present**: `@checks` is evaluated live, and without a reserved slot every
 message reflows the field and any `align: "center"` row. With an empty line always there, only the
 text changes and the height stays put.
 
-`cardStyle()` writes `border-width` / `border-style` / `border-color` instead of the `border`
-shorthand: with a `var()` inside the shorthand, some CSSOM implementations (jsdom included) drop the
-whole declaration.
+`cardStyle()` / `buttonStyle()` write `border-width` / `border-style` / `border-color` instead of the
+`border` shorthand: with a `var()` inside the shorthand, some CSSOM implementations (jsdom and Chromium)
+drop the **whole inline style attribute** — not just the border: `padding` and `background` vanish with
+it and the resolved `style` becomes `null`. Adapters that build HTML strings (Svelte, Web) hit this most.
+
+For the same reason `Card`'s `padding` is inline: `[data-a2ui-component="Card"] { padding: 18px }` in
+host CSS **does not apply**, a class selector never beats inline. Use `--a2ui-card-padding`.
 
 ### Where the gap is set
 
