@@ -12,12 +12,28 @@
  */
 
 /**
- * `Row` / `Column` / `List` 的默认间距。
+ * `Row` / `Column` / `List` 的统一兜底间距。
  *
  * 以 `--ui-spacing` 为基准（ui-sdk 的 4px 栅格），三倍即 12px，比
  * `Field` 内部标签与控件之间的间距大一档，字段组之间才分得开。
  */
 export const STACK_GAP = "var(--a2ui-gap, calc(var(--ui-spacing, 0.25rem) * 3))"
+
+/**
+ * 按容器类型取间距：`Row` / `Column` / `List` 各留一个变量。
+ *
+ * 一套界面里行列要的间距往往不是一个值 —— 并排的字段要紧凑，纵向的字段组要
+ * 松，列表项又走另一种节奏；而内联样式优先级高于任何类选择器，不给变量的话
+ * 宿主只能 `!important`。所以这里做成传统组件库 `gap` 属性的等价物：
+ * 三级回退 `--a2ui-<kind>-gap` → `--a2ui-gap` → 4px 栅格的三倍。
+ *
+ * 形状对齐官方 Lit 参考实现（`--a2ui-row-gap` / `--a2ui-column-gap` /
+ * `--a2ui-list-gap`，默认 `--a2ui-spacing-m` 即 16px、竖向列表 8px），
+ * 数值仍取更紧的 12px 并留 `--a2ui-gap` 一级统一改。
+ */
+export function stackGap(kind: "row" | "column" | "list"): string {
+  return `var(--a2ui-${kind}-gap, ${STACK_GAP})`
+}
 
 /**
  * `Card` 的最小几何。

@@ -8,6 +8,11 @@
   面，宿主写一行就能接管或关掉（`--a2ui-gap: 0`）。六个适配器共用同一份，换框架不换间距。
   `cardStyle()` 把描边拆成 `border-width` / `-style` / `-color` 三条长写：`border` 简写里带
   `var()` 时，部分 CSSOM 实现会把整条声明丢掉
+- 间距按容器分档：新增 `stackGap(kind)`，`Row` / `Column` / `List` 各走
+  `--a2ui-row-gap` / `--a2ui-column-gap` / `--a2ui-list-gap`，未设时回退 `--a2ui-gap`，再回退
+  4px 栅格 × 3。一块界面里并排字段要紧凑、纵向字段组要松、列表项又走另一种节奏，一个
+  `--a2ui-gap` 只能三选一；形状与官方 Lit 参考实现一致（它也是按容器分变量的）。默认值不变，
+  仍是 12px
 - 新增 `deferTopology` 与 `store.checkTopology(surfaceIds?)`，接流式 agent 用。`updateComponents`
   随模型吐字逐帧变长时，中间态必然引用还没生成的子组件、也会把旧组件留在原处；逐帧按整树严格
   校验会把中间帧整帧丢弃。打开后投递阶段按官方 `@a2ui/agent` 的 `IN_PROGRESS_VALIDATION` 应用

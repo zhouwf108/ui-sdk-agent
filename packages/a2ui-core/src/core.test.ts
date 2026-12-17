@@ -390,12 +390,21 @@ describe("icons", () => {
 })
 
 describe("最小几何（协议表达不出来的部分）", () => {
-  it("Column / Row / List 都有间距，且可被 --a2ui-gap 接管", () => {
+  it("Column / Row / List 都有间距，且可被 --a2ui-gap 与按容器分档的变量接管", () => {
     const column = stackStyle({}, "column")
     expect(column["flex-direction"]).toBe("column")
-    expect(column.gap).toContain("var(--a2ui-gap")
-    expect(stackStyle({}, "row").gap).toBe(column.gap)
-    expect(listStyle({}).gap).toBe(column.gap)
+    expect(column.gap).toContain("var(--a2ui-column-gap")
+    expect(stackStyle({}, "row").gap).toContain("var(--a2ui-row-gap")
+    expect(listStyle({}).gap).toContain("var(--a2ui-list-gap")
+
+    // 三级回退：分档变量 → 统一变量 → 4px 栅格的三倍，任何一级都能单独接管。
+    for (const style of [column, stackStyle({}, "row"), listStyle({})]) {
+      expect(style.gap).toContain("var(--a2ui-gap")
+      expect(style.gap).toContain("var(--ui-spacing")
+    }
+
+    // List 横向 / 竖向都不退回 Row / Column 那一档，否则列表会被并排字段的间距带跑。
+    expect(listStyle({ direction: "horizontal" }).gap).toBe(listStyle({}).gap)
   })
 
   it("Card 给内边距与描边，全部走 --a2ui-card-* 变量", () => {
