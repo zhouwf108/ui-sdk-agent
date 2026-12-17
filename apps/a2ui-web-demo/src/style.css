@@ -405,30 +405,32 @@ code {
   gap: 14px;
 }
 
+/* 间距、卡片几何、小字都是渲染器写的内联样式，类选择器赢不了它们 —— 这里改的是
+ * 渲染器留出的变量（`@ui-sdk-a2ui/core` 的 `defaults.ts`）。 */
 [data-a2ui-component="Column"] {
-  gap: 12px;
+  --a2ui-column-gap: 12px;
 }
 
 [data-a2ui-component="Row"] {
-  gap: 8px;
+  --a2ui-row-gap: 8px;
   flex-wrap: wrap;
 }
 
 [data-a2ui-component="List"] {
-  gap: 4px;
+  --a2ui-list-gap: 4px;
   padding-right: 4px;
 }
 
 [data-a2ui-component="Card"] {
-  padding: 18px;
-  border: 1px solid var(--demo-border);
-  border-radius: 14px;
+  --a2ui-card-padding: 18px;
+  --a2ui-card-border-color: var(--demo-border);
+  --a2ui-card-radius: 14px;
   background: linear-gradient(180deg, #fff, #fbfcff);
 }
 
 [data-a2ui-component="Text"][data-variant="caption"] {
-  color: var(--demo-muted);
-  font-size: 0.8rem;
+  --a2ui-caption-color: var(--demo-muted);
+  --a2ui-caption-font-size: 0.8rem;
 }
 
 [data-a2ui-component="Divider"] {
@@ -456,15 +458,23 @@ code {
 }
 
 [data-a2ui-component="Button"] [data-a2ui-component="Text"][data-variant="caption"] {
-  color: inherit;
+  /* caption 的颜色是内联的，`color: inherit` 赢不了它；改变量才能跟随按钮前景色。 */
+  --a2ui-caption-color: inherit;
   opacity: 0.75;
 }
 
-img[data-a2ui-variant="largeFeature"],
+/* 大图形态的高度是渲染器的内联样式（`--a2ui-image-large-feature-size` /
+ * `--a2ui-image-header-size`），要收紧只能改变量。 */
+img[data-a2ui-variant="largeFeature"] {
+  --a2ui-image-large-feature-size: 220px;
+  display: block;
+  width: 100%;
+  border-radius: 12px;
+}
+
 img[data-a2ui-variant="header"] {
   display: block;
   width: 100%;
-  max-height: 220px;
   border-radius: 12px;
 }
 
