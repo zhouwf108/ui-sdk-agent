@@ -105,13 +105,13 @@ a CSS variable:
 | --- | --- | --- |
 | `gap` on `Row` / `Column` / `List` | `calc(var(--ui-spacing, .25rem) * 3)` (12px) | `--a2ui-row-gap` / `--a2ui-column-gap` / `--a2ui-list-gap`, then `--a2ui-gap` |
 | `Card` padding | `calc(var(--ui-spacing, .25rem) * 4)` | `--a2ui-card-padding` |
-| `Card` border / radius | `1px solid var(--ui-border, rgba(0,0,0,.12))` / `var(--ui-radius, .5rem)` | `--a2ui-card-border-{width,style,color}`, `--a2ui-card-radius` |
+| `Card` border / radius | `1px solid var(--ui-border, rgba(0,0,0,.12))` / `var(--ui-radius, .5rem)` | `--a2ui-card-border-{width,style,color}`, `--a2ui-card-border-radius` |
 | field error slot | one line of body text | follows `--ui-font-size` / `--ui-line-height` |
-| `Text` `caption` / media description | one size down + `--ui-muted-foreground` | `--a2ui-caption-font-size` / `--a2ui-caption-color` |
+| `Text` `caption` / media description | one size down + `--ui-muted-foreground` | `--a2ui-text-caption-font-size` / `--a2ui-text-caption-color` |
 | `Image`'s six `variant`s | icon 24 / avatar 40 round / smallFeature 100 / largeFeature 400 / header 200 on the 4px grid | `--a2ui-image-{icon,avatar,small-feature,large-feature,header}-size` |
 | `Video` full width | `display: block` + `width: 100%` | `--a2ui-video-width` |
 | `Button` `borderless` | no fill, no border, no padding, text in `--ui-primary` (upstream defines `solid` / `destructive` only, no `ghost`) | `--a2ui-button-borderless-{padding,border-width,background,color}` |
-| `ChoicePicker` `chips` | base `ToggleGroup` + wrapping + gaps | `--a2ui-chips-gap` / `--a2ui-chip-radius` |
+| `ChoicePicker` `chips` | base `ToggleGroup` + wrapping + gaps | `--a2ui-choicepicker-gap` / `--a2ui-choicepicker-chip-border-radius` |
 
 `Divider` and `Slider` keep their own minimum because their upstream parts are headless. The error
 slot is always present (an empty line when there is no message), so a `@checks` message never reflows

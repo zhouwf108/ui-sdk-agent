@@ -424,13 +424,13 @@ code {
 [data-a2ui-component="Card"] {
   --a2ui-card-padding: 18px;
   --a2ui-card-border-color: var(--demo-border);
-  --a2ui-card-radius: 14px;
+  --a2ui-card-border-radius: 14px;
   background: linear-gradient(180deg, #fff, #fbfcff);
 }
 
 [data-a2ui-component="Text"][data-variant="caption"] {
-  --a2ui-caption-color: var(--demo-muted);
-  --a2ui-caption-font-size: 0.8rem;
+  --a2ui-text-caption-color: var(--demo-muted);
+  --a2ui-text-caption-font-size: 0.8rem;
 }
 
 [data-a2ui-component="Divider"] {
@@ -459,7 +459,7 @@ code {
 
 [data-a2ui-component="Button"] [data-a2ui-component="Text"][data-variant="caption"] {
   /* caption 的颜色是内联的，`color: inherit` 赢不了它；改变量才能跟随按钮前景色。 */
-  --a2ui-caption-color: inherit;
+  --a2ui-text-caption-color: inherit;
   opacity: 0.75;
 }
 

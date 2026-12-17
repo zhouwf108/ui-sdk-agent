@@ -294,8 +294,8 @@ describe("A2uiSurface 渲染", () => {
     // caption 在 ui-sdk 里没有对应字号档，靠渲染层跟底座的小字对齐。
     const note = view.container.querySelector('[data-a2ui-component="Text"]') as HTMLElement
     expect(note.getAttribute("data-variant")).toBe("caption")
-    expect(note.style.fontSize).toContain("--a2ui-caption-font-size")
-    expect(note.style.color).toContain("--a2ui-caption-color")
+    expect(note.style.fontSize).toContain("--a2ui-text-caption-font-size")
+    expect(note.style.color).toContain("--a2ui-text-caption-color")
 
     // borderless 只能由渲染层补：ui-sdk 没有 ghost 变体，属性写了也没有样式。
     const button = view.getByRole("button") as HTMLElement

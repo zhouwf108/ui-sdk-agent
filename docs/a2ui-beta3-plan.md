@@ -107,6 +107,25 @@ beta.2 是「能力协商 + 宿主钩子」的一版，把协议里的欠账补�
 
 范围红线：只给「不给就不可用」的几何，**不含设计 token**。底色、字体、颜色、聚焦描边仍归宿主 CSS；每条都留 `--a2ui-*` 变量，宿主一行即可接管或关掉（`--a2ui-gap: 0`）。B3-full 那种「纯视觉一致性」依旧不在这里解决。
 
+### B7 样式对齐：补「协议写了、部件没有」的那几档（追加，2026-12-17）
+
+拿官方 Lit 参考实现逐项比对后的结论：真正缺的不是审美，而是**协议字段写了、ui-sdk 部件却没有对应能力**的地方 —— 这些不给就白写。判据固定为「部件有没有」，有的一律交给部件，渲染器只补缺的一次、六端共用。
+
+| 编号 | 任务 | 验收 |
+| --- | --- | --- |
+| B7.1 | `buttonStyle(variant)`：`@ui-sdk/core` 的 `web.css` 只有 `data-variant="solid"` / `"destructive"`，没有 `ghost`，`borderless` 映射到 `ghost` 是空操作 → 渲染器补无底无框 + `--ui-primary` 文字色；`default` / `primary` 仍交给部件 | core 一条：`borderless` 含 `--a2ui-button-borderless-*`，`primary` 返回 `undefined` |
+| B7.2 | `captionStyle()` / `imageVariantStyle(variant)` / `videoStyle()`：`Text` 的 `caption` 没有字号档；`Image` 六个形态不给尺寸就是一整张满宽图；`<video>` 是 inline 元素、按内在尺寸渲染 | 六端各一条：caption 字号、avatar 圆形 40、Video 满宽 |
+| B7.3 | `ChoicePicker` 的 `chips` 改用 ui-sdk 的 `ToggleGroup`（官方参考实现同样是 `role="group"` + `button[aria-pressed]`），只补换行与块间间距；颜色、按下态、键盘漫游归部件 | 六端各一条：`data-slot="toggle-group"`、`flex-wrap: wrap`、按下后写回 dataModel 数组 |
+| B7.4 | `Column` 补 `width: 100%`，但**带 `weight` 时不给**：铺满会让每项 flex-basis 都是满宽、剩余空间为负，走按 basis 等比收缩，`Row` 里 2:1 的列会渲染成 1:1 | core 一条：`stackStyle({ weight: 2 }, "column").width` 为 `undefined` |
+| B7.5 | 描边一律写 `border-width` 长写。实测（Svelte 端）：`border` 简写里带 `var()` 时 Chromium 的 CSSOM 会把**整条内联样式属性**丢掉，`padding` / `background` 一起消失 | core 一条：`borderless` / `cardStyle()` 不含 `border` 键 |
+| B7.6 | 文档：七份 README 补五行变量表，并写明 `Card` 的 `padding` 是内联样式（宿主类选择器不生效）、`borderless` 在 `web.css` 里改不动；六个 demo 的 `style.css` 改走变量 | 评审可读；demo 观感不变 |
+
+不做：`Icon` 固定 24px、`Button` 自带 margin、`Card` 的 box-shadow / 底色 —— 这些是宿主的设计决策，不是「协议字段落不了地」。
+
+变量名一律取官方 Lit 参考实现（`basic_catalog/components/*.js`）里的名字：`--a2ui-card-padding` / `--a2ui-card-border-radius`、`--a2ui-text-caption-color`、`--a2ui-choicepicker-gap` / `--a2ui-choicepicker-chip-border-radius`、`--a2ui-image-*-size`、`--a2ui-{row,column,list}-gap`、`--a2ui-list-padding`、`--a2ui-column-width`。宿主照官方配方写也能生效。只有官方没有的才用我们自己的名字：`--a2ui-button-borderless-*`（官方那档是无变量的 class）、`--a2ui-video-width`、`--a2ui-text-caption-font-size`（官方的 chip/caption 字号直接吃 `--a2ui-font-size-xs`，我们锚在 `--ui-font-size` 上）。
+
+两处故意与官方不同：`Card` 的描边拆成 `--a2ui-card-border-{width,style,color}`（官方是 `--a2ui-card-border` 简写，恰恰会踩 CSSOM 丢弃整条内联样式的坑）；chip 圆角默认取 `--ui-radius` 而不是官方的 999px 药丸（chip 在 ui-sdk 里就是 `Toggle`，圆角归底座）。
+
 ### B4 文档与发版
 
 | 编号 | 任务 |

@@ -22,6 +22,12 @@
   largeFeature 400 / header 200）按 4px 栅格给尺寸；`Video` 补 `display: block` + 满宽；
   `ChoicePicker` 的 `chips` 改用底座的 `ToggleGroup`（官方参考实现同样是 `role="group"` +
   `button[aria-pressed]`），只补换行与块间间距。底色、字体、选中态、hover 一律不写
+- 变量名与官方 Lit 参考实现对齐：`--a2ui-card-border-radius`、`--a2ui-text-caption-color`、
+  `--a2ui-choicepicker-gap`、`--a2ui-choicepicker-chip-border-radius`，宿主照官方配方写也能生效。
+  只有官方没有的才用我们的名字（`--a2ui-button-borderless-*`、`--a2ui-video-width`、
+  `--a2ui-text-caption-font-size`）。两处故意不同：`Card` 描边拆成
+  `--a2ui-card-border-{width,style,color}`（官方那套 `--a2ui-card-border` 简写会踩 CSSOM 丢弃整条
+  内联样式的坑）、chip 圆角默认 `--ui-radius` 而不是 999px 药丸（chip 在 ui-sdk 里就是 `Toggle`）
 - `Column` 补 `width: 100%`：默认的 `align-items: stretch` 只在有确定宽度时生效，而 `Column` 作为
   `Card` / 对话气泡的子节点时宽度由内容撑开，长文本与满宽输入框会挤成一条。带 `weight` 时不给 ——
   `width: 100%` 让每项的 flex-basis 都是满宽、剩余空间为负，走的是按 basis 等比收缩而不是

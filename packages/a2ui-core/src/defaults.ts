@@ -48,7 +48,7 @@ export function cardStyle(): Record<string, string> {
     "border-width": "var(--a2ui-card-border-width, 1px)",
     "border-style": "var(--a2ui-card-border-style, solid)",
     "border-color": "var(--a2ui-card-border-color, var(--ui-border, rgba(0, 0, 0, 0.12)))",
-    "border-radius": "var(--a2ui-card-radius, var(--ui-radius, 0.5rem))",
+    "border-radius": "var(--a2ui-card-border-radius, var(--ui-radius, 0.5rem))",
   }
 }
 
@@ -94,8 +94,8 @@ export function buttonStyle(variant: unknown): Record<string, string> | undefine
  */
 export function captionStyle(): Record<string, string> {
   return {
-    "font-size": "var(--a2ui-caption-font-size, calc(var(--ui-font-size, 0.8125rem) - 0.0625rem))",
-    color: "var(--a2ui-caption-color, var(--ui-muted-foreground, #6b7280))",
+    "font-size": "var(--a2ui-text-caption-font-size, calc(var(--ui-font-size, 0.8125rem) - 0.0625rem))",
+    color: "var(--a2ui-text-caption-color, var(--ui-muted-foreground, #6b7280))",
   }
 }
 
@@ -141,7 +141,7 @@ export function imageVariantStyle(variant: unknown): Record<string, string> | un
 export function chipsGroupStyle(): Record<string, string> {
   return {
     "flex-wrap": "wrap",
-    gap: "var(--a2ui-chips-gap, calc(var(--ui-spacing, 0.25rem) * 2))",
+    gap: "var(--a2ui-choicepicker-gap, calc(var(--ui-spacing, 0.25rem) * 2))",
     // 分段控件为"拼接"留的 1px 起始内边距，换行后会让首块错位。
     "padding-inline-start": "0",
   }
@@ -151,7 +151,7 @@ export function chipsGroupStyle(): Record<string, string> {
 export function chipStyle(): Record<string, string> {
   return {
     "margin-inline-start": "0",
-    "border-radius": "var(--a2ui-chip-radius, var(--ui-radius, 0.5rem))",
+    "border-radius": "var(--a2ui-choicepicker-chip-border-radius, var(--ui-radius, 0.5rem))",
   }
 }
 

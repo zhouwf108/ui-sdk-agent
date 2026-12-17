@@ -421,7 +421,7 @@ describe("最小几何（协议表达不出来的部分）", () => {
     expect(style.padding).toContain("var(--a2ui-card-padding")
     expect(style["border-width"]).toContain("var(--a2ui-card-border-width")
     expect(style["border-color"]).toContain("var(--a2ui-card-border-color")
-    expect(style["border-radius"]).toContain("var(--a2ui-card-radius")
+    expect(style["border-radius"]).toContain("var(--a2ui-card-border-radius")
   })
 
   it("错误槽是一行高，出现/消失不改变字段高度", () => {
@@ -489,7 +489,7 @@ describe("最小几何（协议表达不出来的部分）", () => {
   it("chips 只补换行与间距，外观仍归底座的 Toggle", () => {
     const group = chipsGroupStyle()
     expect(group["flex-wrap"]).toBe("wrap")
-    expect(group.gap).toContain("var(--a2ui-chips-gap")
+    expect(group.gap).toContain("var(--a2ui-choicepicker-gap")
     // 分段控件为拼接留的 1px 起始内边距会让换行后的首块错位。
     expect(group["padding-inline-start"]).toBe("0")
     const chip = chipStyle()

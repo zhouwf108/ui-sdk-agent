@@ -163,14 +163,14 @@ A2UI 1.0 的容器只有结构语义：`Row` / `Column` / `List` 有 `children` 
 | --- | --- | --- |
 | `STACK_GAP` | 统一兜底间距，`calc(var(--ui-spacing, .25rem) * 3)` 即 12px | `--a2ui-gap` |
 | `stackGap(kind)` | `Row` / `Column` / `List` 各取一档，缺省回退到 `STACK_GAP` | `--a2ui-row-gap`、`--a2ui-column-gap`、`--a2ui-list-gap` |
-| `cardStyle()` | `Card` 的 `padding`、描边、圆角 | `--a2ui-card-padding`、`--a2ui-card-border-{width,style,color}`、`--a2ui-card-radius` |
+| `cardStyle()` | `Card` 的 `padding`、描边、圆角 | `--a2ui-card-padding`、`--a2ui-card-border-{width,style,color}`、`--a2ui-card-border-radius` |
 | `errorSlotStyle()` | 字段错误提示槽的 `min-height`，一行正文高 | 跟随 `--ui-font-size` / `--ui-line-height` |
 | `buttonStyle(variant)` | 只处理 `borderless`：无底、无框、无内边距，文字取 `--ui-primary` | `--a2ui-button-borderless-{padding,border-width,background,color}` |
-| `captionStyle()` | `Text` 的 `variant: "caption"` 与媒体描述：小一号字 + 弱化色 | `--a2ui-caption-{font-size,color}` |
+| `captionStyle()` | `Text` 的 `variant: "caption"` 与媒体描述：小一号字 + 弱化色 | `--a2ui-text-caption-{font-size,color}` |
 | `imageVariantStyle(variant)` | `Image` 的六个形态尺寸（icon / avatar / smallFeature / largeFeature / header） | `--a2ui-image-{icon,avatar,small-feature,large-feature,header}-size` |
 | `videoStyle()` | `Video` 的 `display: block` + 满宽 + 高度自适应 | `--a2ui-video-width` |
-| `chipsGroupStyle()` | `ChoicePicker` 的 `chips` 容器：允许换行 + 块间留缝 | `--a2ui-chips-gap` |
-| `chipStyle()` | 单个 chip：解除相邻拼接、圆角回到底座 token | `--a2ui-chip-radius` |
+| `chipsGroupStyle()` | `ChoicePicker` 的 `chips` 容器：允许换行 + 块间留缝 | `--a2ui-choicepicker-gap` |
+| `chipStyle()` | 单个 chip：解除相邻拼接、圆角回到底座 token | `--a2ui-choicepicker-chip-border-radius` |
 
 设计原则是只给「不给就不可用」的几何，不含设计 token：底色、字体、颜色仍归宿主。每条都留
 `--a2ui-*` 变量，宿主写一行就能接管或关掉（`--a2ui-gap: 0`）。兜底值锚在 `@ui-sdk/core` 的

@@ -264,7 +264,7 @@ describe("A2uiSurface 渲染", () => {
 
     const note = mounted.host.querySelector('[data-a2ui-component="Text"]') as HTMLElement
     expect(note.getAttribute("data-variant")).toBe("caption")
-    expect(note.style.fontSize).toContain("--a2ui-caption-font-size")
+    expect(note.style.fontSize).toContain("--a2ui-text-caption-font-size")
 
     const button = mounted.host.querySelector("button") as HTMLElement
     expect(button.style.padding).toContain("--a2ui-button-borderless-padding")

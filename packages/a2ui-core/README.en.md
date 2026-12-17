@@ -172,14 +172,14 @@ so switching frameworks never changes spacing:
 | --- | --- | --- |
 | `STACK_GAP` | collapsed fallback gap, `calc(var(--ui-spacing, .25rem) * 3)` i.e. 12px | `--a2ui-gap` |
 | `stackGap(kind)` | one tier per `Row` / `Column` / `List`, falling back to `STACK_GAP` | `--a2ui-row-gap`, `--a2ui-column-gap`, `--a2ui-list-gap` |
-| `cardStyle()` | `Card` padding, border, radius | `--a2ui-card-padding`, `--a2ui-card-border-{width,style,color}`, `--a2ui-card-radius` |
+| `cardStyle()` | `Card` padding, border, radius | `--a2ui-card-padding`, `--a2ui-card-border-{width,style,color}`, `--a2ui-card-border-radius` |
 | `errorSlotStyle()` | `min-height` of the field error slot, one line of body text | follows `--ui-font-size` / `--ui-line-height` |
 | `buttonStyle(variant)` | `borderless` only: no fill, no border, no padding, text in `--ui-primary` | `--a2ui-button-borderless-{padding,border-width,background,color}` |
-| `captionStyle()` | `Text` `variant: "caption"` and media descriptions: one size down, muted | `--a2ui-caption-{font-size,color}` |
+| `captionStyle()` | `Text` `variant: "caption"` and media descriptions: one size down, muted | `--a2ui-text-caption-{font-size,color}` |
 | `imageVariantStyle(variant)` | the six `Image` shapes (icon / avatar / smallFeature / largeFeature / header) | `--a2ui-image-{icon,avatar,small-feature,large-feature,header}-size` |
 | `videoStyle()` | `Video` `display: block`, full width, auto height | `--a2ui-video-width` |
-| `chipsGroupStyle()` | `ChoicePicker` `chips` container: wrap, gaps between chips | `--a2ui-chips-gap` |
-| `chipStyle()` | one chip: undo the segmented join, radius back to the base token | `--a2ui-chip-radius` |
+| `chipsGroupStyle()` | `ChoicePicker` `chips` container: wrap, gaps between chips | `--a2ui-choicepicker-gap` |
+| `chipStyle()` | one chip: undo the segmented join, radius back to the base token | `--a2ui-choicepicker-chip-border-radius` |
 
 The rule is "geometry only where the component is unusable without it", no design tokens:
 background, font and colour stay with the host. Each value sits behind an `--a2ui-*` variable, so one
