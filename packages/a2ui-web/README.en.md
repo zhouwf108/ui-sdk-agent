@@ -134,7 +134,7 @@ a CSS variable:
 
 | Where | Default | Variable |
 | --- | --- | --- |
-| `gap` on `Row` / `Column` / `List` | `calc(var(--ui-spacing, .25rem) * 3)` (12px) | `--a2ui-gap` |
+| `gap` on `Row` / `Column` / `List` | `calc(var(--ui-spacing, .25rem) * 3)` (12px) | `--a2ui-row-gap` / `--a2ui-column-gap` / `--a2ui-list-gap`, then `--a2ui-gap` |
 | `Card` padding | `calc(var(--ui-spacing, .25rem) * 4)` | `--a2ui-card-padding` |
 | `Card` border / radius | `1px solid var(--ui-border, rgba(0,0,0,.12))` / `var(--ui-radius, .5rem)` | `--a2ui-card-border-{width,style,color}`, `--a2ui-card-radius` |
 | field error slot | one line of body text | follows `--ui-font-size` / `--ui-line-height` |
@@ -322,6 +322,32 @@ renderer's job.
 - `@checks` is evaluated in JavaScript by web_core and wired to the `invalid` property of
   `<ui-field>` plus `<ui-field-error>`;
 - `@accessibility.label` lands on the real control or on the `role="dialog"` container.
+
+Three tiers — `--a2ui-{row,column,list}-gap` → `--a2ui-gap` → 4px grid × 3 — set any of them:
+
+```css
+:root {
+  --a2ui-row-gap: 0.75rem;             /* fields side by side */
+  --a2ui-column-gap: 1.25rem;          /* stacked form field groups */
+  --a2ui-list-gap: 0.25rem;            /* list items */
+}
+
+/* a button-only action row wants a tighter gap */
+[data-a2ui-component="Row"]:has(> [data-a2ui-component="Button"]) { --a2ui-row-gap: 0.5rem; }
+
+/* one surface / only inside cards */
+[data-surface-id="checkout"] { --a2ui-column-gap: 1rem; }
+[data-a2ui-component="Card"] > [data-a2ui-component="Column"] { --a2ui-column-gap: 0.75rem; }
+
+/* turn it off and use sibling margins */
+:root { --a2ui-gap: 0; }
+[data-a2ui-component="Column"] > * + * { margin-top: 1rem; }
+```
+
+**Variables only**: the gap is an inline style, so `[data-a2ui-component="Row"] { gap: … }` cannot win.
+Change the scale with `--ui-spacing` (the 4px grid base — also used inside ui-sdk widgets); fold fixed
+compositions (icon + text, button group, form section) into your own components instead. Full recipe
+list: the `@ui-sdk-a2ui-core` README, "Minimal geometry defaults".
 
 ## Limitations
 

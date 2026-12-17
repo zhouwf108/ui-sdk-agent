@@ -170,7 +170,8 @@ so switching frameworks never changes spacing:
 
 | Export | Purpose | Variable |
 | --- | --- | --- |
-| `STACK_GAP` | `gap` on `Row` / `Column` / `List`, `calc(var(--ui-spacing, .25rem) * 3)` i.e. 12px | `--a2ui-gap` |
+| `STACK_GAP` | collapsed fallback gap, `calc(var(--ui-spacing, .25rem) * 3)` i.e. 12px | `--a2ui-gap` |
+| `stackGap(kind)` | one tier per `Row` / `Column` / `List`, falling back to `STACK_GAP` | `--a2ui-row-gap`, `--a2ui-column-gap`, `--a2ui-list-gap` |
 | `cardStyle()` | `Card` padding, border, radius | `--a2ui-card-padding`, `--a2ui-card-border-{width,style,color}`, `--a2ui-card-radius` |
 | `errorSlotStyle()` | `min-height` of the field error slot, one line of body text | follows `--ui-font-size` / `--ui-line-height` |
 
@@ -187,6 +188,103 @@ text changes and the height stays put.
 `cardStyle()` writes `border-width` / `border-style` / `border-color` instead of the `border`
 shorthand: with a `var()` inside the shorthand, some CSSOM implementations (jsdom included) drop the
 whole declaration.
+
+### Where the gap is set
+
+Three levels, any of them works, the upper one wins:
+
+```text
+--a2ui-row-gap / --a2ui-column-gap / --a2ui-list-gap
+        ↓ else
+--a2ui-gap
+        ↓ else
+calc(var(--ui-spacing, .25rem) * 3)      /* ui-sdk's 4px grid × 3 = 12px */
+```
+
+Why three tiers instead of a single `--a2ui-gap`: one screen rarely wants one number — fields side by
+side want to be tight, a vertical stack of field groups wants air, list items have their own rhythm.
+The official Lit reference implementation splits by container the same way
+(`--a2ui-row-gap` / `--a2ui-column-gap` / `--a2ui-list-gap`, 16px by default, 8px for vertical lists).
+
+**Variables only — `[data-a2ui-component="Row"] { gap: … }` cannot win**: the gap is an inline style,
+so a class selector loses to it; the variable is the only way in.
+
+#### Recipe 1: form column gap (a vertical stack of fields)
+
+```css
+:root { --a2ui-column-gap: 1.25rem; }   /* 12px by default, 20px between field groups */
+```
+
+#### Recipe 2: form row gap (several fields on one line)
+
+```css
+:root { --a2ui-row-gap: 0.75rem; }      /* 12px between side-by-side fields */
+```
+
+For equal widths, have the agent put `weight` on each field (→ `flex-grow`): it is the only ratio the
+protocol can express, and the renderer never guesses it.
+
+#### Recipe 3: action button row
+
+```css
+/* a button-only row wants a tighter gap; `:has()` separates it from field rows */
+[data-a2ui-component="Row"]:has(> [data-a2ui-component="Button"]) {
+  --a2ui-row-gap: 0.5rem;
+}
+```
+
+#### Recipe 4: list items
+
+```css
+:root { --a2ui-list-gap: 0.25rem; }     /* tighter for a table-like list */
+```
+
+`List` has its own tier and does not follow `--a2ui-row-gap`: its direction comes from `direction`,
+which is not the same thing as the `Row` on the page.
+
+#### Recipe 5: one surface only
+
+```css
+[data-surface-id="checkout"] { --a2ui-column-gap: 1rem; }
+```
+
+#### Recipe 6: only inside cards
+
+```css
+[data-a2ui-component="Card"] > [data-a2ui-component="Column"] { --a2ui-column-gap: 0.75rem; }
+```
+
+#### Recipe 7: turn it all off and use sibling margins
+
+```css
+:root { --a2ui-gap: 0; }
+
+[data-a2ui-component="Row"] > * + * { margin-left: 0.75rem; }
+[data-a2ui-component="Column"] > * + * { margin-top: 1rem; }
+```
+
+`--a2ui-gap` is the only single lever that clears all three tiers; zeroing the three separately does
+the same.
+
+#### Recipe 8: change the scale globally
+
+```css
+:root { --ui-spacing: 0.3rem; }         /* the 4px grid base, .25rem by default */
+```
+
+`--ui-spacing` is also used inside `@ui-sdk/core` widgets; touch it only if you mean the whole UI.
+
+**There is no `data-a2ui-id`**: you cannot select "the third Column". To give one piece of structure
+its own spacing, either scope by `data-surface-id` or make that structure a semantic component.
+
+### Semantic components: fold a fixed composition into one component
+
+What actually stabilises spacing is not more CSS special cases but moving "icon + text", "button
+group", "form section" into components of your own: the internal structure is decided by the
+component and the spacing lives inside it, leaving `Row` / `Column` defaults at "just don't glue them
+together". `IconText`, `ButtonGroup` and `FormSection` in
+`apps/a2ui-vue-demo/src/demo/biz/` are three minimal examples (schema and component side by side,
+registered through `catalogFromRegistry`).
 
 ## Hard constraint
 

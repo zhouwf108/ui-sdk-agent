@@ -161,7 +161,8 @@ A2UI 1.0 的容器只有结构语义：`Row` / `Column` / `List` 有 `children` 
 
 | 导出 | 作用 | 变量 |
 | --- | --- | --- |
-| `STACK_GAP` | `Row` / `Column` / `List` 的 `gap`，`calc(var(--ui-spacing, .25rem) * 3)` 即 12px | `--a2ui-gap` |
+| `STACK_GAP` | 统一兜底间距，`calc(var(--ui-spacing, .25rem) * 3)` 即 12px | `--a2ui-gap` |
+| `stackGap(kind)` | `Row` / `Column` / `List` 各取一档，缺省回退到 `STACK_GAP` | `--a2ui-row-gap`、`--a2ui-column-gap`、`--a2ui-list-gap` |
 | `cardStyle()` | `Card` 的 `padding`、描边、圆角 | `--a2ui-card-padding`、`--a2ui-card-border-{width,style,color}`、`--a2ui-card-radius` |
 | `errorSlotStyle()` | 字段错误提示槽的 `min-height`，一行正文高 | 跟随 `--ui-font-size` / `--ui-line-height` |
 
@@ -174,6 +175,99 @@ A2UI 1.0 的容器只有结构语义：`Row` / `Column` / `List` 有 `children` 
 
 `cardStyle()` 把描边拆成 `border-width` / `border-style` / `border-color` 三条而不是 `border`
 简写：简写里带 `var()` 时，部分 CSSOM 实现（含 jsdom）会把整条声明丢弃。
+
+### 间距从哪改
+
+三级回退，写哪一级都行，越靠上优先级越高：
+
+```text
+--a2ui-row-gap / --a2ui-column-gap / --a2ui-list-gap
+        ↓ 没写就取
+--a2ui-gap
+        ↓ 再没写就取
+calc(var(--ui-spacing, .25rem) * 3)      /* ui-sdk 的 4px 栅格 × 3 = 12px */
+```
+
+为什么分三档而不是只有一个 `--a2ui-gap`：一块界面里行列要的间距往往不是一个值 —— 并排的
+字段要紧凑，纵向的字段组要松，列表项又走另一种节奏。官方 Lit 参考实现同样是按容器分变量的
+（`--a2ui-row-gap` / `--a2ui-column-gap` / `--a2ui-list-gap`，默认 16px、竖向列表 8px）。
+
+**只能走变量，不能写 `[data-a2ui-component="Row"] { gap: … }`**：间距是内联样式，类选择器的
+优先级赢不过它，只有变量能改到里面。
+
+#### 配方 1：表单列间隙（纵向字段组）
+
+```css
+:root { --a2ui-column-gap: 1.25rem; }   /* 默认 12px，字段组之间留 20px */
+```
+
+#### 配方 2：表单行间隙（一横排并排几个字段）
+
+```css
+:root { --a2ui-row-gap: 0.75rem; }      /* 并排字段之间 12px */
+```
+
+并排字段想要等宽，让 agent 在每个字段上写 `weight`（→ `flex-grow`）：这是协议里唯一能表达
+比例的东西，渲染器不会替它猜。
+
+#### 配方 3：操作按钮行
+
+```css
+/* 纯按钮行只想小间距；`:has()` 把它和并排字段行分开调 */
+[data-a2ui-component="Row"]:has(> [data-a2ui-component="Button"]) {
+  --a2ui-row-gap: 0.5rem;
+}
+```
+
+#### 配方 4：列表项
+
+```css
+:root { --a2ui-list-gap: 0.25rem; }     /* 表格型列表贴紧一点 */
+```
+
+`List` 单独一档、不跟着 `--a2ui-row-gap` 走：列表方向由 `direction` 决定，与页面里那一横排
+`Row` 不是一回事。
+
+#### 配方 5：只改一块 surface
+
+```css
+[data-surface-id="checkout"] { --a2ui-column-gap: 1rem; }
+```
+
+#### 配方 6：只改卡片内部的纵向排布
+
+```css
+[data-a2ui-component="Card"] > [data-a2ui-component="Column"] { --a2ui-column-gap: 0.75rem; }
+```
+
+#### 配方 7：彻底关掉，改用相邻兄弟接管
+
+```css
+:root { --a2ui-gap: 0; }
+
+[data-a2ui-component="Row"] > * + * { margin-left: 0.75rem; }
+[data-a2ui-component="Column"] > * + * { margin-top: 1rem; }
+```
+
+只有 `--a2ui-gap` 能一次清掉三档；逐个把三档设成 0 效果一样。
+
+#### 配方 8：全局换一套尺度
+
+```css
+:root { --ui-spacing: 0.3rem; }         /* 4px 栅格的基准，默认值就是 .25rem */
+```
+
+`--ui-spacing` 同时被 `@ui-sdk/core` 的部件内部使用，只想调 A2UI 的间距就别动它。
+
+**没有 `data-a2ui-id`**：现在选不到"第几个 Column"。要给某一段构图单独定间距，要么整块按
+`data-surface-id` 改，要么把这段构图做成语义组件。
+
+### 语义组件：把固定构图收成一个组件
+
+间距真正稳定下来的做法不是继续加 CSS 特例，而是把"图标 + 文字""按钮组""表单分组"这类
+固定构图做成宿主自己的组件：内部结构由组件决定、间距写在组件里，`Row` / `Column` 的默认值
+就退回"只保证不贴死"。`apps/a2ui-vue-demo/src/demo/biz/` 里的 `IconText` / `ButtonGroup` /
+`FormSection` 就是三个最小例子（schema 与组件写在一起，走 `catalogFromRegistry` 进能力声明）。
 
 ## 硬约束
 

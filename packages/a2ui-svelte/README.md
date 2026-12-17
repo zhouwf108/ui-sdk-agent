@@ -367,18 +367,42 @@ A2UI 1.0 已移除 `theme`，这本来就是渲染方的职责。
 
 | 位置 | 默认值 | 变量 | 为什么必须给 |
 | --- | --- | --- | --- |
-| `Row` / `Column` / `List` 的 `gap` | `calc(var(--ui-spacing, .25rem) * 3)`，即 12px | `--a2ui-gap` | 协议只有 `children` / `justify` / `align`，没有 gap，不给就全部紧贴 |
+| `Row` / `Column` / `List` 的 `gap` | `calc(var(--ui-spacing, .25rem) * 3)`，即 12px | `--a2ui-row-gap` / `--a2ui-column-gap` / `--a2ui-list-gap`，再退到 `--a2ui-gap` | 协议只有 `children` / `justify` / `align`，没有 gap，不给就全部紧贴；三者各一档，因为一块界面里它们要的间距往往不同 |
 | `Card` 内边距 | `calc(var(--ui-spacing, .25rem) * 4)` | `--a2ui-card-padding` | `Card` 只有 `child` / `weight`，不给就和 `Column` 分不出来 |
 | `Card` 描边 / 圆角 | `1px solid var(--ui-border, rgba(0,0,0,.12))` / `var(--ui-radius, .5rem)` | `--a2ui-card-border-width` / `-style` / `-color`、`--a2ui-card-radius` | 同上；底色不算几何，留给宿主 |
 | 字段错误槽 | 一行正文高（`--ui-font-size × --ui-line-height`） | 跟随 ui-sdk 的字号变量 | `@checks` 实时求值，槽不留高度时提示一出现，字段和整行都会跳 |
 
 ```css
 :root {
-  --a2ui-gap: 0.5rem;                  /* 默认 12px；设为 0 即完全关掉 */
+  --a2ui-gap: 0.5rem;                  /* 三档的统一兜底，默认 12px；设为 0 即全部关掉 */
+  --a2ui-row-gap: 0.75rem;             /* 一横排并排的字段之间 */
+  --a2ui-column-gap: 1.25rem;          /* 表单里纵向字段组之间 */
+  --a2ui-list-gap: 0.25rem;            /* 列表项之间 */
   --a2ui-card-padding: 1rem;
   --a2ui-card-border-color: #e5e7eb;
 }
 ```
+
+三级回退是 `--a2ui-{row,column,list}-gap` → `--a2ui-gap` → 4px 栅格 × 3，写哪一级都行。
+其余几种常见构图：
+
+```css
+/* 只有按钮的操作行，再紧一档 */
+[data-a2ui-component="Row"]:has(> [data-a2ui-component="Button"]) { --a2ui-row-gap: 0.5rem; }
+
+/* 只改一块 surface / 只在卡片内部 */
+[data-surface-id="checkout"] { --a2ui-column-gap: 1rem; }
+[data-a2ui-component="Card"] > [data-a2ui-component="Column"] { --a2ui-column-gap: 0.75rem; }
+
+/* 全部关掉，自己用相邻兄弟接管 */
+:root { --a2ui-gap: 0; }
+[data-a2ui-component="Column"] > * + * { margin-top: 1rem; }
+```
+
+**只能走变量**：间距是内联样式，`[data-a2ui-component="Row"] { gap: … }` 这类类选择器赢不了它。
+全局换尺度用 `--ui-spacing`（4px 栅格基准），但它同时被 ui-sdk 部件内部使用；固定构图（图标 +
+文字、按钮组、表单分组）建议直接做成宿主组件，内部间距写在组件里 —— 完整配方见
+`@ui-sdk-a2ui/core` 的 README「最小几何默认值」。
 
 兜底值都锚在 `@ui-sdk/core` 的 `--ui-*` 上（4px 栅格、正文字号、圆角），接不接 web.css 都成立；
 描边颜色的兜底只在没引 web.css 时生效，引了就以 `--ui-border` 为准。内联样式的优先级高于

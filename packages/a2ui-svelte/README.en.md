@@ -162,18 +162,43 @@ a CSS variable — one line in your stylesheet takes over or turns it off:
 
 | Where | Default | Variable | Why it cannot be omitted |
 | --- | --- | --- | --- |
-| `gap` on `Row` / `Column` / `List` | `calc(var(--ui-spacing, .25rem) * 3)` (12px) | `--a2ui-gap` | the protocol has `children` / `justify` / `align` but no gap; without it everything is flush |
+| `gap` on `Row` / `Column` / `List` | `calc(var(--ui-spacing, .25rem) * 3)` (12px) | `--a2ui-row-gap` / `--a2ui-column-gap` / `--a2ui-list-gap`, then `--a2ui-gap` | the protocol has `children` / `justify` / `align` but no gap; without it everything is flush. One tier per container: they rarely want the same value |
 | `Card` padding | `calc(var(--ui-spacing, .25rem) * 4)` | `--a2ui-card-padding` | `Card` only has `child` / `weight`, otherwise it is indistinguishable from a `Column` |
 | `Card` border / radius | `1px solid var(--ui-border, rgba(0,0,0,.12))` / `var(--ui-radius, .5rem)` | `--a2ui-card-border-width` / `-style` / `-color`, `--a2ui-card-radius` | same; background is not geometry and stays with the host |
 | field error slot | one line of body text (`--ui-font-size × --ui-line-height`) | follows the ui-sdk font variables | `@checks` is evaluated live; with no reserved slot every message shifts the field and any `align: "center"` row |
 
 ```css
 :root {
-  --a2ui-gap: 0.5rem;                  /* default 12px; set 0 to turn it off */
+  --a2ui-gap: 0.5rem;                  /* collapsed fallback for all three tiers; 0 turns it off */
+  --a2ui-row-gap: 0.75rem;             /* fields side by side */
+  --a2ui-column-gap: 1.25rem;          /* stacked form field groups */
+  --a2ui-list-gap: 0.25rem;            /* list items */
   --a2ui-card-padding: 1rem;
   --a2ui-card-border-color: #e5e7eb;
 }
 ```
+
+Three tiers — `--a2ui-{row,column,list}-gap` → `--a2ui-gap` → 4px grid × 3 — set any of them. Other
+common compositions:
+
+```css
+/* a button-only action row wants a tighter gap */
+[data-a2ui-component="Row"]:has(> [data-a2ui-component="Button"]) { --a2ui-row-gap: 0.5rem; }
+
+/* one surface / only inside cards */
+[data-surface-id="checkout"] { --a2ui-column-gap: 1rem; }
+[data-a2ui-component="Card"] > [data-a2ui-component="Column"] { --a2ui-column-gap: 0.75rem; }
+
+/* turn it off and use sibling margins */
+:root { --a2ui-gap: 0; }
+[data-a2ui-component="Column"] > * + * { margin-top: 1rem; }
+```
+
+**Variables only**: the gap is an inline style, so `[data-a2ui-component="Row"] { gap: … }` cannot win.
+Change the scale with `--ui-spacing` (the 4px grid base — also used inside ui-sdk widgets, so touch it
+only if you mean the whole UI); fold fixed compositions (icon + text, button group, form section) into
+your own components instead. Full recipe list: the `@ui-sdk-a2ui-core` README, "Minimal geometry
+defaults".
 
 Fallbacks are anchored to `@ui-sdk/core`'s `--ui-*` (4px grid, body font size, radius), so they hold
 with or without `web.css`; the border-colour fallback only applies when `web.css` is absent, otherwise
