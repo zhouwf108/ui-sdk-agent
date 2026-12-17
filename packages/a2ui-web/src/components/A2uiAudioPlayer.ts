@@ -1,6 +1,6 @@
-import { safeMediaUrl, stringProp } from "@ui-sdk-a2ui/core"
+import { captionStyle, safeMediaUrl, stringProp } from "@ui-sdk-a2ui/core"
 import type { A2uiMediaStatus } from "@ui-sdk-a2ui/core"
-import { applyAttrs, applyStyle, setHidden } from "../dom"
+import { applyAttrs, applyStyle, mergeStyle, setHidden } from "../dom"
 import { bindMediaFallback } from "../mediaFallback"
 import type { A2uiComponentContext, A2uiComponentRenderer } from "../types"
 
@@ -37,6 +37,8 @@ export const A2uiAudioPlayer: A2uiComponentRenderer = (ctx) => {
 
     description.textContent = text
     setHidden(description, !text)
+    // 描述是次要文字：跟 `Text` 的 `caption` 同一档。
+    mergeStyle(description, captionStyle())
 
     if (src !== currentSrc) {
       currentSrc = src

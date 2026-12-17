@@ -4,11 +4,12 @@ import { Checkbox, CheckboxGroup, CheckboxIndicator } from "@ui-sdk/vue/checkbox
 import { Field, FieldError, FieldLabel } from "@ui-sdk/vue/field"
 import { Input } from "@ui-sdk/vue/input"
 import { Radio, RadioGroup, RadioIndicator } from "@ui-sdk/vue/radio"
+import { Toggle, ToggleGroup } from "@ui-sdk/vue/toggle"
 import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { enumProp, stringProp } from "@ui-sdk-a2ui/core"
 import { asBoolean, asStringList, asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
-import { errorSlotStyle } from "../layout"
+import { chipStyle, chipsGroupStyle, errorSlotStyle } from "../layout"
 
 const VARIANTS = ["mutuallyExclusive", "multipleSelection"] as const
 const DISPLAY_STYLES = ["checkbox", "chips"] as const
@@ -19,6 +20,13 @@ const { values, dataAttrs, ariaAttrs, weightStyle, set, valid, errors } = useA2u
 
 /** 常驻的错误槽：提示出现/消失时字段高度不变，同一行里的邻居不会被挤动。 */
 const errorSlot = errorSlotStyle()
+
+/**
+ * `chips` 用底座的 `ToggleGroup`：官方参考实现也是 `role="group"` + `button[aria-pressed]`，
+ * 语义一一对应。外观（底色、边框、选中态、键盘漫游）全部归部件，这里只补换行与间距。
+ */
+const chipsGroup = chipsGroupStyle()
+const chip = chipStyle()
 
 const variant = computed(() => enumProp(values.value, "variant", VARIANTS, "mutuallyExclusive"))
 const displayStyle = computed(() => enumProp(values.value, "displayStyle", DISPLAY_STYLES, "checkbox"))
@@ -64,6 +72,8 @@ function onFilter(next: unknown) {
 
 const onMultiple = writeBack(set, "value", (next) => asStringList(next))
 const onSingle = writeBack(set, "value", (next) => (typeof next === "string" ? [next] : []))
+/** chips 与 checkbox 组回写的都是 `DynamicStringList`，`multiple` 由部件的 `multiple` 决定。 */
+const onChips = writeBack(set, "value", (next) => asStringList(next))
 </script>
 
 <template>
@@ -84,7 +94,25 @@ const onSingle = writeBack(set, "value", (next) => (typeof next === "string" ? [
       @value-change="onFilter"
     />
 
-    <CheckboxGroup v-if="multiple" v-bind="ariaAttrs" :value="selected" @value-change="onMultiple">
+    <ToggleGroup
+      v-if="displayStyle === 'chips'"
+      v-bind="ariaAttrs"
+      :value="selected"
+      :multiple="multiple"
+      :style="chipsGroup"
+      @value-change="onChips"
+    >
+      <Toggle
+        v-for="option in visibleOptions"
+        :key="option.value"
+        :value="option.value"
+        :style="chip"
+      >
+        {{ option.label }}
+      </Toggle>
+    </ToggleGroup>
+
+    <CheckboxGroup v-else-if="multiple" v-bind="ariaAttrs" :value="selected" @value-change="onMultiple">
       <label v-for="option in visibleOptions" :key="option.value">
         <Checkbox :value="option.value">
           <CheckboxIndicator />

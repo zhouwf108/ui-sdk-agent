@@ -3,10 +3,11 @@
   import { Field, FieldError, FieldLabel } from "@ui-sdk/svelte/field"
   import { Input } from "@ui-sdk/svelte/input"
   import { Radio, RadioGroup, RadioIndicator } from "@ui-sdk/svelte/radio"
+  import { Toggle, ToggleGroup } from "@ui-sdk/svelte/toggle"
   import { enumProp, stringProp, type ComponentNode } from "@ui-sdk-a2ui/core"
   import { asBoolean, asStringList, asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
   import { styleOf, useA2uiNode } from "../reactive.svelte"
-  import { errorSlotStyle } from "../layout"
+  import { chipStyle, chipsGroupStyle, errorSlotStyle } from "../layout"
 
   let { node }: { node: ComponentNode } = $props()
 
@@ -53,6 +54,10 @@
 
   const onMultiple = writeBack(view.set, "value", (next) => asStringList(next))
   const onSingle = writeBack(view.set, "value", (next) => (typeof next === "string" ? [next] : []))
+  /** chips 与 checkbox 组回写的都是 `DynamicStringList`，单选/多选由部件的 `multiple` 决定。 */
+  const onChips = writeBack(view.set, "value", (next) => asStringList(next))
+
+  const chips = $derived(displayStyle === "chips")
 </script>
 
 <!-- 单选走 `RadioGroup`，多选走 `CheckboxGroup`；`value` 是 `DynamicStringList`。 -->
@@ -74,7 +79,20 @@
     />
   {/if}
 
-  {#if multiple}
+  {#if chips}
+    <!-- chips 的语义就是 role="group" + button[aria-pressed]，正好是底座的 ToggleGroup。 -->
+    <ToggleGroup
+      {...view.ariaAttrs}
+      value={selected}
+      multiple={multiple}
+      style={styleOf(chipsGroupStyle())}
+      onValueChange={onChips}
+    >
+      {#each visibleOptions as option (option.value)}
+        <Toggle value={option.value} style={styleOf(chipStyle())}>{option.label}</Toggle>
+      {/each}
+    </ToggleGroup>
+  {:else if multiple}
     <CheckboxGroup {...view.ariaAttrs} value={selected} onValueChange={onMultiple}>
       {#each visibleOptions as option (option.value)}
         <label>

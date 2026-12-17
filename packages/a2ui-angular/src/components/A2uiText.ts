@@ -4,6 +4,7 @@ import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { A2uiAttrs } from "../attrs"
 import { injectA2uiContext } from "../context"
 import { useA2uiNode } from "../reactive"
+import { captionStyle } from "@ui-sdk-a2ui/core"
 import { weightStyle } from "@ui-sdk-a2ui/core"
 
 /**
@@ -38,7 +39,11 @@ export class A2uiText {
 
   protected readonly variant = computed(() => (this.view.values().variant === "caption" ? "caption" : "body"))
 
-  protected readonly style = computed(() => weightStyle(this.view.weight()))
+  protected readonly style = computed(() => ({
+    ...weightStyle(this.view.weight()),
+    // `caption` 是协议里唯一"弱化"语义：字号跟底座小字同档，颜色取次要文字色。
+    ...(this.variant() === "caption" ? captionStyle() : {}),
+  }))
 
   /** 钩子返回 `TemplateRef`；没有钩子或返回 `null` 时走插值。 */
   protected readonly hostText = computed(() => this.context.renderText?.(this.text()) ?? null)

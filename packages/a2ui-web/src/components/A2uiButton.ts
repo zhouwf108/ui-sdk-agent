@@ -1,4 +1,5 @@
 import type { UiButtonElement } from "@ui-sdk/web/events"
+import { buttonStyle } from "@ui-sdk-a2ui/core"
 import { applyAttrs, applyStyle, uiElement } from "../dom"
 import type { A2uiComponentRenderer } from "../types"
 
@@ -49,6 +50,12 @@ export const A2uiButton: A2uiComponentRenderer = (ctx) => {
     if (variant === "primary") button.dataset.variant = "solid"
     else if (variant === "borderless") button.dataset.variant = "ghost"
     else button.removeAttribute("data-variant")
+
+    /**
+     * `borderless` 的最小几何必须写在真正的 `<button>` 上：ui-sdk 没有 `ghost` 变体，
+     * 只在宿主包装上写样式不会影响控件的底色与内边距。
+     */
+    applyStyle(button, buttonStyle(variant))
 
     applyStyle(root, view.weightStyle)
     ctx.renderChild(label)

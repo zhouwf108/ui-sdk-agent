@@ -4,6 +4,7 @@ import type { CSSProperties } from "vue"
 import type { A2uiMediaStatus, ComponentNode } from "@ui-sdk-a2ui/core"
 import { mediaFallbackStateOf, safeMediaUrl, stringProp } from "@ui-sdk-a2ui/core"
 import { useA2uiContext } from "../context"
+import { imageVariantStyle } from "../layout"
 import { useA2uiNode } from "../reactive"
 
 const props = defineProps<{ node: ComponentNode }>()
@@ -26,6 +27,9 @@ const imageStyle = computed<CSSProperties>(() => ({
   maxWidth: "100%",
   objectFit: FIT[stringProp(values.value, "fit", "fill")] ?? "fill",
 }))
+
+/** `variant` 是协议字段（icon / avatar / smallFeature / ...），不给尺寸就只有满宽大图。 */
+const variantStyle = computed(() => imageVariantStyle(variant.value))
 
 /** 只有加载中和失败会问宿主兜底；`loaded` 之后不再调用钩子。 */
 const status = ref<A2uiMediaStatus>("loading")
@@ -60,7 +64,7 @@ const mediaVisible = computed(() => status.value === "loaded" || !hostFallback)
     :src="src"
     :alt="description"
     :data-a2ui-variant="variant"
-    :style="[weightStyle, imageStyle]"
+    :style="[weightStyle, imageStyle, variantStyle]"
     @load="status = 'loaded'"
     @error="status = 'error'"
   />

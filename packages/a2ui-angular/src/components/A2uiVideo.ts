@@ -1,6 +1,7 @@
 import { Component, computed, input, signal, type InputSignal } from "@angular/core"
 import { NgTemplateOutlet } from "@angular/common"
 import { mediaFallbackStateOf, safeMediaUrl } from "@ui-sdk-a2ui/core"
+import { videoStyle } from "@ui-sdk-a2ui/core"
 import type { A2uiMediaStatus, ComponentNode } from "@ui-sdk-a2ui/core"
 import { A2uiAttrs } from "../attrs"
 import { injectA2uiContext } from "../context"
@@ -52,7 +53,8 @@ export class A2uiVideo {
 
   protected readonly style = computed(() => {
     const weight = this.view.weight()
-    return { "max-width": "100%", ...(weight === null ? {} : { "flex-grow": String(weight) }) }
+    // `<video>` 默认是 inline 元素：不撑满容器时比容器窄，还在基线上留一条缝。
+    return { ...videoStyle(), ...(weight === null ? {} : { "flex-grow": String(weight) }) }
   })
 
   private readonly status = signal<A2uiMediaStatus>("loading")

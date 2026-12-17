@@ -1,6 +1,7 @@
 import { Component, computed, input, signal, type InputSignal } from "@angular/core"
 import { NgTemplateOutlet } from "@angular/common"
 import { mediaFallbackStateOf, safeMediaUrl, stringProp } from "@ui-sdk-a2ui/core"
+import { captionStyle } from "@ui-sdk-a2ui/core"
 import type { A2uiMediaStatus, ComponentNode } from "@ui-sdk-a2ui/core"
 import { A2uiAttrs } from "../attrs"
 import { injectA2uiContext } from "../context"
@@ -18,7 +19,7 @@ import { useA2uiNode } from "../reactive"
     @if (src(); as url) {
       <div [a2uiAttrs]="view.dataAttrs()" [style]="style()">
         @if (description()) {
-          <span data-a2ui-audio-description="">{{ description() }}</span>
+          <span data-a2ui-audio-description="" [style]="caption">{{ description() }}</span>
         }
         <audio
           [a2uiAttrs]="audioAttrs()"
@@ -49,6 +50,9 @@ export class A2uiAudioPlayer {
 
   protected readonly src = computed(() => safeMediaUrl(this.view.values().url) || null)
   protected readonly description = computed(() => stringProp(this.view.values(), "description"))
+
+  /** 描述是次要文字：跟 `Text` 的 `caption` 同一档。 */
+  protected readonly caption = captionStyle()
 
   /** 描述优先做可访问名；`@accessibility.label` 显式写了就不覆盖。 */
   protected readonly audioAttrs = computed(() => {

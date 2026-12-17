@@ -237,6 +237,42 @@ describe("表单组件", () => {
     a2ui.store.dispose()
   })
 
+  it("ChoicePicker 的 chips 用底座的 ToggleGroup，按下写回 dataModel", async () => {
+    const { a2ui, view } = mount(
+      [
+        {
+          id: "root",
+          component: "ChoicePicker",
+          label: "状态",
+          displayStyle: "chips",
+          options: [
+            { label: "正常", value: "normal" },
+            { label: "停用", value: "disabled" },
+          ],
+          value: { "@path": "/status" },
+        },
+      ],
+      { status: [] },
+    )
+    await nextTick()
+
+    // chips 的语义就是 role="group" + button[aria-pressed]，正好是部件的形态。
+    const group = view.getByRole("group")
+    expect(group.getAttribute("data-slot")).toBe("toggle-group")
+    expect((group as HTMLElement).style.flexWrap).toBe("wrap")
+
+    const chips = view.getAllByRole("button")
+    expect(chips).toHaveLength(2)
+    // 单选：按下第二块，仍然只有一个值。
+    expect(chips[0].getAttribute("aria-pressed")).toBe("false")
+    await fireEvent.click(chips[1])
+    await nextTick()
+
+    expect(a2ui.store.readData("main", "/status")).toEqual(["disabled"])
+    expect(view.getAllByRole("button")[1].getAttribute("aria-pressed")).toBe("true")
+    a2ui.store.dispose()
+  })
+
   it("ChoicePicker 的 filterable 只过滤显示，不动 dataModel", async () => {
     const { a2ui, view } = mount(
       [

@@ -2,6 +2,7 @@
 import { computed } from "vue"
 import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { useA2uiContext } from "../context"
+import { captionStyle } from "../layout"
 import { useA2uiNode } from "../reactive"
 
 const props = defineProps<{ node: ComponentNode }>()
@@ -16,6 +17,9 @@ const text = computed(() => {
 
 const variant = computed(() => (values.value.variant === "caption" ? "caption" : "body"))
 
+/** `caption` 是协议里唯一"弱化"语义：字号跟底座小字同档，颜色取次要文字色。 */
+const caption = computed(() => (variant.value === "caption" ? captionStyle() : undefined))
+
 /**
  * 宿主文本钩子包成一个稳定的函数式组件。
  *
@@ -29,7 +33,7 @@ const hostText = renderText
 </script>
 
 <template>
-  <span v-bind="attrs" :data-variant="variant" :style="weightStyle">
+  <span v-bind="attrs" :data-variant="variant" :style="[weightStyle, caption]">
     <component :is="hostText" v-if="hostText" />
     <template v-else>{{ text }}</template>
   </span>

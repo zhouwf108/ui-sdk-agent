@@ -3,9 +3,10 @@ import { Checkbox, CheckboxGroup, CheckboxIndicator } from "@ui-sdk/solid/checkb
 import { Field, FieldError, FieldLabel } from "@ui-sdk/solid/field"
 import { Input } from "@ui-sdk/solid/input"
 import { Radio, RadioGroup, RadioIndicator } from "@ui-sdk/solid/radio"
+import { Toggle, ToggleGroup } from "@ui-sdk/solid/toggle"
 import { enumProp, stringProp } from "@ui-sdk-a2ui/core"
 import { asBoolean, asStringList, asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
-import { errorSlotStyle } from "../layout"
+import { chipStyle, chipsGroupStyle, errorSlotStyle } from "../layout"
 import { createA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
 
@@ -31,7 +32,10 @@ function optionsOf(raw: unknown): Choice[] {
   return out
 }
 
-/** 单选走 `RadioGroup`，多选走 `CheckboxGroup`；`value` 是 `DynamicStringList`。 */
+/**
+ * 单选走 `RadioGroup`，多选走 `CheckboxGroup`，`displayStyle: "chips"` 走 `ToggleGroup`：
+ * chips 的语义就是 `role="group"` + `button[aria-pressed]`，正好是部件的形态。
+ */
 export function A2uiChoicePicker(props: A2uiNodeProps) {
   const view = createA2uiNode(() => props.node)
 
@@ -54,6 +58,8 @@ export function A2uiChoicePicker(props: A2uiNodeProps) {
 
   const onMultiple = writeBack(view.set, "value", (next) => asStringList(next))
   const onSingle = writeBack(view.set, "value", (next) => (typeof next === "string" ? [next] : []))
+  /** chips 与 checkbox 组回写的都是 `DynamicStringList`，单选/多选由部件的 `multiple` 决定。 */
+  const onChips = writeBack(view.set, "value", (next) => asStringList(next))
 
   return (
     <Field
@@ -74,35 +80,55 @@ export function A2uiChoicePicker(props: A2uiNodeProps) {
         />
       </Show>
 
-      <Show
-        when={multiple()}
-        fallback={
-          <RadioGroup {...view.ariaAttrs()} value={single()} onValueChange={onSingle}>
+      <Show when={displayStyle() === "chips"}>
+        <ToggleGroup
+          {...view.ariaAttrs()}
+          value={selected()}
+          multiple={multiple()}
+          style={chipsGroupStyle()}
+          onValueChange={onChips}
+        >
+          <For each={visibleOptions()}>
+            {(option) => (
+              <Toggle value={option.value} style={chipStyle()}>
+                {option.label}
+              </Toggle>
+            )}
+          </For>
+        </ToggleGroup>
+      </Show>
+
+      <Show when={displayStyle() !== "chips"}>
+        <Show
+          when={multiple()}
+          fallback={
+            <RadioGroup {...view.ariaAttrs()} value={single()} onValueChange={onSingle}>
+              <For each={visibleOptions()}>
+                {(option) => (
+                  <label>
+                    <Radio value={option.value}>
+                      <RadioIndicator />
+                    </Radio>
+                    <span>{option.label}</span>
+                  </label>
+                )}
+              </For>
+            </RadioGroup>
+          }
+        >
+          <CheckboxGroup {...view.ariaAttrs()} value={selected()} onValueChange={onMultiple}>
             <For each={visibleOptions()}>
               {(option) => (
                 <label>
-                  <Radio value={option.value}>
-                    <RadioIndicator />
-                  </Radio>
+                  <Checkbox value={option.value}>
+                    <CheckboxIndicator />
+                  </Checkbox>
                   <span>{option.label}</span>
                 </label>
               )}
             </For>
-          </RadioGroup>
-        }
-      >
-        <CheckboxGroup {...view.ariaAttrs()} value={selected()} onValueChange={onMultiple}>
-          <For each={visibleOptions()}>
-            {(option) => (
-              <label>
-                <Checkbox value={option.value}>
-                  <CheckboxIndicator />
-                </Checkbox>
-                <span>{option.label}</span>
-              </label>
-            )}
-          </For>
-        </CheckboxGroup>
+          </CheckboxGroup>
+        </Show>
       </Show>
 
       <Show when={visibleOptions().length === 0}>

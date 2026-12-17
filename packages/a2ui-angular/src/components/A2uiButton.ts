@@ -3,6 +3,7 @@ import { Button, type ButtonAction } from "@ui-sdk/angular/button"
 import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { A2uiAttrs } from "../attrs"
 import { weightStyle } from "@ui-sdk-a2ui/core"
+import { buttonStyle } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
 import { ComponentHost } from "../ComponentHost"
 
@@ -46,7 +47,14 @@ export class A2uiButton {
     return null
   })
 
-  protected readonly style = computed(() => weightStyle(this.view.weight()))
+  protected readonly style = computed(() => ({
+    ...weightStyle(this.view.weight()),
+    /**
+     * `borderless` 的最小几何由渲染器补（ui-sdk 没有 `ghost` 变体，写了等于没写）；
+     * `default` / `primary` 一律交给部件。
+     */
+    ...buttonStyle(this.variant()),
+  }))
 
   protected onAction(details: ButtonAction): void {
     const action = this.view.values().action

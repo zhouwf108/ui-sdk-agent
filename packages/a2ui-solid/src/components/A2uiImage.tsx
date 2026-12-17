@@ -2,6 +2,7 @@ import { createMemo, createSignal, Show } from "solid-js"
 import { mediaFallbackStateOf, safeMediaUrl, stringProp } from "@ui-sdk-a2ui/core"
 import type { A2uiMediaStatus } from "@ui-sdk-a2ui/core"
 import { useA2uiContext } from "../context"
+import { imageVariantStyle } from "../layout"
 import { createA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
 
@@ -48,7 +49,7 @@ export function A2uiImage(props: A2uiNodeProps) {
             alt={description()}
             data-a2ui-variant={variant()}
             hidden={fallback() != null}
-            style={{ ...view.weightStyle(), "max-width": "100%", "object-fit": fit() }}
+            style={{ ...view.weightStyle(), "max-width": "100%", "object-fit": fit(), ...imageVariantStyle(variant()) }}
             onLoad={() => setStatus("loaded")}
             onError={() => setStatus("error")}
           />

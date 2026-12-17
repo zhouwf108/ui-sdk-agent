@@ -2,6 +2,7 @@ import { useState } from "react"
 import { mediaFallbackStateOf, safeMediaUrl, stringProp } from "@ui-sdk-a2ui/core"
 import type { A2uiMediaStatus } from "@ui-sdk-a2ui/core"
 import { useA2uiContext } from "../context"
+import { captionStyle } from "../layout"
 import { useA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
 
@@ -25,7 +26,11 @@ export function A2uiAudioPlayer({ node }: A2uiNodeProps) {
 
   return (
     <div {...dataAttrs} style={{ ...weightStyle, display: "flex", flexDirection: "column", gap: "0.25rem" }}>
-      {description ? <span data-a2ui-audio-description="">{description}</span> : null}
+      {description ? (
+        <span data-a2ui-audio-description="" style={captionStyle()}>
+          {description}
+        </span>
+      ) : null}
       <audio
         {...audioAttrs}
         src={src}

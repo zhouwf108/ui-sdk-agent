@@ -1,4 +1,5 @@
 import { applyAttrs, applyStyle, textOf } from "../dom"
+import { captionStyle } from "@ui-sdk-a2ui/core"
 import type { A2uiComponentRenderer } from "../types"
 
 /**
@@ -33,7 +34,8 @@ export const A2uiText: A2uiComponentRenderer = (ctx) => {
 
   ctx.watch((view) => {
     applyAttrs(root, view.attrs)
-    root.dataset.variant = view.values.variant === "caption" ? "caption" : "body"
+    const variant = view.values.variant === "caption" ? "caption" : "body"
+    root.dataset.variant = variant
     const text = textOf(view.values.text)
     const render = view.host.renderText
     if (render) {
@@ -43,7 +45,8 @@ export const A2uiText: A2uiComponentRenderer = (ctx) => {
       clearHost()
       root.textContent = text
     }
-    applyStyle(root, view.weightStyle)
+    // `caption` 是协议里唯一"弱化"语义：字号跟底座小字同档，颜色取次要文字色。
+    applyStyle(root, variant === "caption" ? { ...view.weightStyle, ...captionStyle() } : view.weightStyle)
   })
 
   return root

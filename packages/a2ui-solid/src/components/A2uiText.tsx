@@ -1,4 +1,5 @@
 import { useA2uiContext } from "../context"
+import { captionStyle } from "../layout"
 import { createA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
 
@@ -17,8 +18,15 @@ export function A2uiText(props: A2uiNodeProps) {
   }
   const variant = () => (view.values().variant === "caption" ? "caption" : "body")
 
+  /** `caption` 是协议里唯一"弱化"语义：字号跟底座小字同档，颜色取次要文字色。 */
+  const caption = () => (variant() === "caption" ? captionStyle() : undefined)
+
   return (
-    <span {...view.attrs()} data-variant={variant()} style={view.weightStyle()}>
+    <span
+      {...view.attrs()}
+      data-variant={variant()}
+      style={{ ...view.weightStyle(), ...caption() }}
+    >
       {context.renderText ? context.renderText(text()) : text()}
     </span>
   )

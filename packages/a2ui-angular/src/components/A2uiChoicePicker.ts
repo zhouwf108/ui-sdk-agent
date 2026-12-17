@@ -3,12 +3,13 @@ import { Checkbox, CheckboxGroup, CheckboxIndicator } from "@ui-sdk/angular/chec
 import { Field, FieldError, FieldLabel } from "@ui-sdk/angular/field"
 import { Input } from "@ui-sdk/angular/input"
 import { Radio, RadioGroup, RadioIndicator } from "@ui-sdk/angular/radio"
+import { Toggle, ToggleGroup } from "@ui-sdk/angular/toggle"
 import { enumProp, stringProp } from "@ui-sdk-a2ui/core"
 import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { A2uiAttrs } from "../attrs"
 import { asBoolean, asStringList, asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
 import { weightStyle } from "@ui-sdk-a2ui/core"
-import { errorSlotStyle } from "@ui-sdk-a2ui/core"
+import { chipStyle, chipsGroupStyle, errorSlotStyle } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
 
 const VARIANTS = ["mutuallyExclusive", "multipleSelection"] as const
@@ -48,6 +49,8 @@ function optionsOf(raw: unknown): Choice[] {
     Radio,
     RadioGroup,
     RadioIndicator,
+    Toggle,
+    ToggleGroup,
   ],
   template: `
     <div
@@ -72,7 +75,21 @@ function optionsOf(raw: unknown): Choice[] {
         />
       }
 
-      @if (multiple()) {
+      @if (displayStyle() === 'chips') {
+        <!-- chips 的语义就是 role="group" + button[aria-pressed]，正好是底座的 ToggleGroup。 -->
+        <div
+          uiToggleGroup
+          [a2uiAttrs]="view.ariaAttrs()"
+          [value]="selected()"
+          [multiple]="multiple()"
+          [style]="chipsGroup"
+          (beforeValueChange)="writeChips($event.value, $event)"
+        >
+          @for (option of visibleOptions(); track option.value) {
+            <button uiToggle [value]="option.value" [style]="chip">{{ option.label }}</button>
+          }
+        </div>
+      } @else if (multiple()) {
         <div uiCheckboxGroup [a2uiAttrs]="view.ariaAttrs()" [value]="selected()" (beforeValueChange)="writeMultiple($event.value, $event)">
           @for (option of visibleOptions(); track option.value) {
             <label>
@@ -121,6 +138,10 @@ export class A2uiChoicePicker {
   /** 常驻的错误槽：提示出现/消失时字段高度不变，同一行里的邻居不会被挤动。 */
   protected readonly errorSlot = errorSlotStyle()
 
+  /** chips 只补换行与间距；底色、选中态、键盘漫游全归部件的 Toggle。 */
+  protected readonly chipsGroup = chipsGroupStyle()
+  protected readonly chip = chipStyle()
+
   protected readonly options = computed(() => optionsOf(this.view.values().options))
   protected readonly selected = computed(() => asStringList(this.view.values().value))
   protected readonly single = computed(() => this.selected()[0] ?? null)
@@ -138,4 +159,6 @@ export class A2uiChoicePicker {
 
   protected readonly writeMultiple = writeBack(this.view.set, "value", (next) => asStringList(next))
   protected readonly writeSingle = writeBack(this.view.set, "value", (next) => (typeof next === "string" ? [next] : []))
+  /** chips 与 checkbox 组回写的都是 `DynamicStringList`，单选/多选由部件的 `multiple` 决定。 */
+  protected readonly writeChips = writeBack(this.view.set, "value", (next) => asStringList(next))
 }

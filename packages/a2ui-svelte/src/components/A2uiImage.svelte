@@ -7,6 +7,7 @@
     type ComponentNode,
   } from "@ui-sdk-a2ui/core"
   import { getA2uiContext } from "../context"
+  import { imageVariantStyle } from "../layout"
   import { styleOf, useA2uiNode, type A2uiStyle } from "../reactive.svelte"
 
   let { node }: { node: ComponentNode } = $props()
@@ -26,7 +27,13 @@
   const description = $derived(stringProp(view.values, "description"))
   const variant = $derived(stringProp(view.values, "variant", "mediumFeature"))
   const fit = $derived(FIT[stringProp(view.values, "fit", "fill")] ?? "fill")
-  const imageStyle = $derived<A2uiStyle>({ ...(view.weightStyle ?? {}), maxWidth: "100%", objectFit: fit })
+  /** `variant` 是协议字段（icon / avatar / smallFeature / ...），不给尺寸就只有满宽大图。 */
+  const imageStyle = $derived<A2uiStyle>({
+    ...(view.weightStyle ?? {}),
+    maxWidth: "100%",
+    objectFit: fit,
+    ...imageVariantStyle(variant),
+  })
 
   /** 只有加载中和失败会问宿主兜底；`loaded` 之后不再调用钩子。 */
   let status = $state<A2uiMediaStatus>("loading")

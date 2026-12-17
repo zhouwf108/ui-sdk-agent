@@ -3,9 +3,10 @@ import { Checkbox, CheckboxGroup, CheckboxIndicator } from "@ui-sdk/react/checkb
 import { Field, FieldError, FieldLabel } from "@ui-sdk/react/field"
 import { Input } from "@ui-sdk/react/input"
 import { Radio, RadioGroup, RadioIndicator } from "@ui-sdk/react/radio"
+import { Toggle, ToggleGroup } from "@ui-sdk/react/toggle"
 import { enumProp, stringProp } from "@ui-sdk-a2ui/core"
 import { asBoolean, asStringList, asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
-import { errorSlotStyle } from "../layout"
+import { chipStyle, chipsGroupStyle, errorSlotStyle } from "../layout"
 import { useA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
 
@@ -31,7 +32,10 @@ function optionsOf(raw: unknown): Choice[] {
   return out
 }
 
-/** 单选走 `RadioGroup`，多选走 `CheckboxGroup`；`value` 是 `DynamicStringList`。 */
+/**
+ * 单选走 `RadioGroup`，多选走 `CheckboxGroup`，`displayStyle: "chips"` 走 `ToggleGroup`：
+ * chips 的语义就是官方参考实现的 `role="group"` + `button[aria-pressed]`，正好是部件的形态。
+ */
 export function A2uiChoicePicker({ node }: A2uiNodeProps) {
   const { values, dataAttrs, ariaAttrs, weightStyle, set, valid, errors } = useA2uiNode(node)
 
@@ -52,6 +56,10 @@ export function A2uiChoicePicker({ node }: A2uiNodeProps) {
 
   const onMultiple = writeBack(set, "value", (next) => asStringList(next))
   const onSingle = writeBack(set, "value", (next) => (typeof next === "string" ? [next] : []))
+  /** chips 与 checkbox 组回写的都是 `DynamicStringList`，单选/多选由部件的 `multiple` 决定。 */
+  const onChips = writeBack(set, "value", (next) => asStringList(next))
+
+  const chips = displayStyle === "chips"
 
   return (
     <Field
@@ -71,7 +79,21 @@ export function A2uiChoicePicker({ node }: A2uiNodeProps) {
         />
       ) : null}
 
-      {multiple ? (
+      {chips ? (
+        <ToggleGroup
+          {...(ariaAttrs as Record<string, string>)}
+          value={selected}
+          multiple={multiple}
+          style={chipsGroupStyle()}
+          onValueChange={onChips}
+        >
+          {visibleOptions.map((option) => (
+            <Toggle key={option.value} value={option.value} style={chipStyle()}>
+              {option.label}
+            </Toggle>
+          ))}
+        </ToggleGroup>
+      ) : multiple ? (
         <CheckboxGroup {...(ariaAttrs as Record<string, string>)} value={selected} onValueChange={onMultiple}>
           {visibleOptions.map((option) => (
             <label key={option.value}>

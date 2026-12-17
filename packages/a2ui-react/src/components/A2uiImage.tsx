@@ -3,6 +3,7 @@ import type { CSSProperties } from "react"
 import { mediaFallbackStateOf, safeMediaUrl, stringProp } from "@ui-sdk-a2ui/core"
 import type { A2uiMediaStatus } from "@ui-sdk-a2ui/core"
 import { useA2uiContext } from "../context"
+import { imageVariantStyle } from "../layout"
 import { useA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
 
@@ -34,6 +35,9 @@ export function A2uiImage({ node }: A2uiNodeProps) {
 
   if (!src) return <span data-a2ui-invalid-media="" hidden />
 
+  /** `variant` 是协议字段（icon / avatar / smallFeature / ...），不给尺寸就只有满宽大图。 */
+  const variantStyle = imageVariantStyle(variant)
+
   return (
     <>
       <img
@@ -42,7 +46,7 @@ export function A2uiImage({ node }: A2uiNodeProps) {
         alt={description}
         data-a2ui-variant={variant}
         hidden={fallback != null}
-        style={{ ...weightStyle, maxWidth: "100%", objectFit: fit }}
+        style={{ ...weightStyle, maxWidth: "100%", objectFit: fit, ...variantStyle }}
         onLoad={() => setStatus("loaded")}
         onError={() => setStatus("error")}
       />

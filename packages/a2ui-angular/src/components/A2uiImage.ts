@@ -1,6 +1,7 @@
 import { Component, computed, input, signal, type InputSignal } from "@angular/core"
 import { NgTemplateOutlet } from "@angular/common"
 import { mediaFallbackStateOf, safeMediaUrl, stringProp } from "@ui-sdk-a2ui/core"
+import { imageVariantStyle } from "@ui-sdk-a2ui/core"
 import type { A2uiMediaStatus, ComponentNode } from "@ui-sdk-a2ui/core"
 import { A2uiAttrs } from "../attrs"
 import { injectA2uiContext } from "../context"
@@ -63,6 +64,8 @@ export class A2uiImage {
     return {
       "max-width": "100%",
       "object-fit": fit,
+      // `variant` 是协议字段（icon / avatar / smallFeature / ...），不给尺寸就只有满宽大图。
+      ...imageVariantStyle(this.variant()),
       ...(weight === null ? {} : { "flex-grow": String(weight) }),
     }
   })

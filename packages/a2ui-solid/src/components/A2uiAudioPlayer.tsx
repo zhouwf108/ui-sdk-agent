@@ -2,6 +2,7 @@ import { createMemo, createSignal, Show } from "solid-js"
 import { mediaFallbackStateOf, safeMediaUrl, stringProp } from "@ui-sdk-a2ui/core"
 import type { A2uiMediaStatus } from "@ui-sdk-a2ui/core"
 import { useA2uiContext } from "../context"
+import { captionStyle } from "../layout"
 import { createA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
 
@@ -40,7 +41,11 @@ export function A2uiAudioPlayer(props: A2uiNodeProps) {
           style={{ ...view.weightStyle(), display: "flex", "flex-direction": "column", gap: "0.25rem" }}
         >
           <Show when={description()}>
-            {(label) => <span data-a2ui-audio-description="">{label()}</span>}
+            {(label) => (
+              <span data-a2ui-audio-description="" style={captionStyle()}>
+                {label()}
+              </span>
+            )}
           </Show>
           <audio
             {...audioAttrs()}

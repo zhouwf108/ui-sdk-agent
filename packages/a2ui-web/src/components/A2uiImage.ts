@@ -1,4 +1,4 @@
-import { safeMediaUrl, stringProp } from "@ui-sdk-a2ui/core"
+import { safeMediaUrl, stringProp, imageVariantStyle } from "@ui-sdk-a2ui/core"
 import type { A2uiMediaStatus } from "@ui-sdk-a2ui/core"
 import { applyAttrs, applyStyle, setHidden } from "../dom"
 import { bindMediaFallback } from "../mediaFallback"
@@ -56,7 +56,8 @@ export const A2uiImage: A2uiComponentRenderer = (ctx) => {
     setHidden(root, !src)
     setHidden(img, takenOver || !src)
     applyStyle(root, view.weightStyle)
-    applyStyle(img, { maxWidth: "100%", objectFit: fit })
+    // `variant` 是协议字段（icon / avatar / smallFeature / ...），不给尺寸就只有满宽大图。
+    applyStyle(img, { maxWidth: "100%", objectFit: fit, ...imageVariantStyle(variant) })
   }
 
   const onLoad = (): void => {

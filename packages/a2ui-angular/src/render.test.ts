@@ -243,4 +243,37 @@ describe("A2uiSurface 渲染", () => {
     expect(slots[1].textContent?.trim()).toBe("必填")
     renderer.store.dispose()
   })
+
+  it("协议写了形态却不生效的字段，由渲染层补最小几何", () => {
+    const { renderer, fixture } = mountSurface([
+      { id: "root", component: "Column", children: ["note", "act", "avatar", "clip"] },
+      { id: "note", component: "Text", text: "备注", variant: "caption" },
+      {
+        id: "act",
+        component: "Button",
+        child: "actLabel",
+        variant: "borderless",
+        action: { event: { name: "cancel" } },
+      },
+      { id: "actLabel", component: "Text", text: "取消" },
+      { id: "avatar", component: "Image", url: "https://example.com/i.png", description: "头像", variant: "avatar" },
+      { id: "clip", component: "Video", url: "https://example.com/v.mp4" },
+    ])
+
+    const note = byComponent(fixture.nativeElement, "Text") as HTMLElement
+    expect(note.getAttribute("data-variant")).toBe("caption")
+    expect(note.style.fontSize).toContain("--a2ui-caption-font-size")
+
+    const button = fixture.nativeElement.querySelector("button") as HTMLElement
+    expect(button.style.padding).toContain("--a2ui-button-borderless-padding")
+
+    const image = fixture.nativeElement.querySelector("img") as HTMLElement
+    expect(image.style.width).toContain("--a2ui-image-avatar-size")
+    expect(image.style.borderRadius).toBe("50%")
+
+    const video = fixture.nativeElement.querySelector("video") as HTMLElement
+    expect(video.style.display).toBe("block")
+    expect(video.style.width).toContain("--a2ui-video-width")
+    renderer.store.dispose()
+  })
 })

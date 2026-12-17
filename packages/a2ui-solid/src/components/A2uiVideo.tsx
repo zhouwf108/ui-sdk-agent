@@ -2,6 +2,7 @@ import { createMemo, createSignal, Show } from "solid-js"
 import { mediaFallbackStateOf, safeMediaUrl } from "@ui-sdk-a2ui/core"
 import type { A2uiMediaStatus } from "@ui-sdk-a2ui/core"
 import { useA2uiContext } from "../context"
+import { videoStyle } from "../layout"
 import { createA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
 
@@ -39,7 +40,7 @@ export function A2uiVideo(props: A2uiNodeProps) {
             preload="metadata"
             playsinline
             hidden={fallback() != null}
-            style={{ ...view.weightStyle(), "max-width": "100%" }}
+            style={{ ...view.weightStyle(), ...videoStyle() }}
             onLoadedMetadata={() => setStatus("loaded")}
             onError={() => setStatus("error")}
           />

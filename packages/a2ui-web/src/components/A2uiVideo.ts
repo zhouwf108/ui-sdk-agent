@@ -1,4 +1,4 @@
-import { safeMediaUrl } from "@ui-sdk-a2ui/core"
+import { safeMediaUrl, videoStyle } from "@ui-sdk-a2ui/core"
 import type { A2uiMediaStatus } from "@ui-sdk-a2ui/core"
 import { applyAttrs, applyStyle, setHidden } from "../dom"
 import { bindMediaFallback } from "../mediaFallback"
@@ -46,7 +46,8 @@ export const A2uiVideo: A2uiComponentRenderer = (ctx) => {
     setHidden(root, !src)
     setHidden(video, takenOver || !src)
     applyStyle(root, view.weightStyle)
-    applyStyle(video, { maxWidth: "100%" })
+    // `<video>` 默认是 inline 元素：不撑满容器时比容器窄，还在基线上留一条缝。
+    applyStyle(video, videoStyle())
   }
 
   const onLoaded = (): void => {

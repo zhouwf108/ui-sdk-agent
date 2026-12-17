@@ -7,6 +7,7 @@
     type ComponentNode,
   } from "@ui-sdk-a2ui/core"
   import { getA2uiContext } from "../context"
+  import { captionStyle } from "../layout"
   import { styleOf, useA2uiNode, type A2uiStyle } from "../reactive.svelte"
 
   let { node }: { node: ComponentNode } = $props()
@@ -37,7 +38,7 @@
 <!-- 原生 `audio`；描述既是可见标题，也是播放器的可访问名。 -->
 {#if src}
   <div {...view.dataAttrs} style={styleOf(audioStyle)}>
-    {#if description}<span data-a2ui-audio-description="">{description}</span>{/if}
+    {#if description}<span data-a2ui-audio-description="" style={styleOf(captionStyle())}>{description}</span>{/if}
     <audio
       {...audioAttrs}
       {src}

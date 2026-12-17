@@ -1,5 +1,5 @@
 import { enumProp, stringProp } from "@ui-sdk-a2ui/core"
-import { errorSlotStyle } from "@ui-sdk-a2ui/core"
+import { chipStyle, chipsGroupStyle, errorSlotStyle } from "@ui-sdk-a2ui/core"
 import type {
   UiCheckboxGroupElement,
   UiFieldElement,
@@ -32,11 +32,29 @@ function optionsOf(raw: unknown): Choice[] {
   return out
 }
 
-type ChoiceGroup = UiCheckboxGroupElement | UiRadioGroupElement
+/**
+ * `ui-toggle-group` 的状态是 `value: string[]`，与 checkbox group 同形；
+ * 这里只补 web 适配层还没导出的那两个成员的类型。
+ */
+interface ToggleGroupElement extends HTMLElement {
+  value?: string[] | null
+  multiple?: boolean
+}
+
+type GroupKind = "radio" | "checkbox" | "chips"
+type ChoiceGroup = UiCheckboxGroupElement | UiRadioGroupElement | ToggleGroupElement
+
+const GROUP_TAG: Record<GroupKind, string> = {
+  radio: "ui-radio-group",
+  checkbox: "ui-checkbox-group",
+  chips: "ui-toggle-group",
+}
 
 /**
- * 单选走 `RadioGroup`，多选走 `CheckboxGroup`；`value` 是 `DynamicStringList`。
+ * 单选走 `RadioGroup`，多选走 `CheckboxGroup`，`displayStyle: "chips"` 走 `ToggleGroup`。
  *
+ * chips 的语义就是官方参考实现的 `role="group"` + `button[aria-pressed]`，正好是
+ * 底座的 `ui-toggle-group`；这里只补它没有的换行与块间距，外观仍归部件。
  * 过滤框是视图状态，不进 dataModel —— agent 改 dataModel 时不该被临时输入影响。
  */
 export const A2uiChoicePicker: A2uiComponentRenderer = (ctx) => {
@@ -53,7 +71,7 @@ export const A2uiChoicePicker: A2uiComponentRenderer = (ctx) => {
   root.append(label, filter, empty, error)
 
   let filterText = ""
-  let kind: "radio" | "checkbox" | null = null
+  let kind: GroupKind | null = null
   let group: ChoiceGroup | null = null
   let optionsSignature = ""
 
@@ -62,23 +80,22 @@ export const A2uiChoicePicker: A2uiComponentRenderer = (ctx) => {
     apply(ctx)
   })
 
-  function ensureGroup(multiple: boolean): ChoiceGroup {
-    const next = multiple ? "checkbox" : "radio"
+  function ensureGroup(next: GroupKind): ChoiceGroup {
     if (kind === next && group) return group
 
+    const single = next === "radio"
     const write = writeBack(
       (key, value) => ctx.set(key, value),
       "value",
-      multiple ? (value) => asStringList(value) : (value) => (typeof value === "string" ? [value] : []),
+      single ? (value) => (typeof value === "string" ? [value] : []) : (value) => asStringList(value),
     )
     const onValue = (event: Event): void => {
       write(eventValue(event), cancelable(event))
     }
 
     group?.remove()
-    group = multiple
-      ? uiElement<UiCheckboxGroupElement>("ui-checkbox-group")
-      : uiElement<UiRadioGroupElement>("ui-radio-group")
+    group = uiElement<ChoiceGroup>(GROUP_TAG[next])
+    if (next === "chips") mergeStyle(group, chipsGroupStyle())
     group.addEventListener("valuechange", onValue)
     kind = next
     optionsSignature = ""
@@ -93,6 +110,7 @@ export const A2uiChoicePicker: A2uiComponentRenderer = (ctx) => {
     const multiple = variant === "multipleSelection"
     const filterable = asBoolean(view.values.filterable)
     const message = view.errors[0] ?? ""
+    const next: GroupKind = displayStyle === "chips" ? "chips" : multiple ? "checkbox" : "radio"
 
     applyAttrs(root, {
       ...view.dataAttrs,
@@ -108,34 +126,40 @@ export const A2uiChoicePicker: A2uiComponentRenderer = (ctx) => {
     setHidden(filter, !filterable)
     filterInput.placeholder = labelText ? `Filter ${labelText}` : "Filter options"
 
-    const control = ensureGroup(multiple)
+    const control = ensureGroup(next)
     const options = optionsOf(view.values.options)
     const needle = filterText.trim().toLowerCase()
     const visible = needle
       ? options.filter((option) => option.label.toLowerCase().includes(needle))
       : options
 
-    const signature = `${multiple ? "m" : "s"}\u0000${needle}\u0000${visible
+    const signature = `${next}\u0000${needle}\u0000${visible
       .map((option) => `${option.value}\u0000${option.label}`)
       .join("\u0001")}`
     if (signature !== optionsSignature) {
       optionsSignature = signature
-      control.replaceChildren(...visible.map((option) => choiceOf(option, multiple)))
+      control.replaceChildren(...visible.map((option) => choiceOf(option, next)))
     }
 
-    // aria 落在真正的控件组上（radio / checkbox group 各有一个 role）。
+    // aria 落在真正的控件组上（radio / checkbox / toggle group 各有一个 role）。
     applyAttrs(control, view.ariaAttrs)
 
     const selected = asStringList(view.values.value)
-    if (multiple) {
-      const checkboxGroup = control as UiCheckboxGroupElement
+    if (next === "radio") {
+      const radioGroup = control as UiRadioGroupElement
+      const one = selected[0] ?? null
+      if (radioGroup.value !== one) radioGroup.value = one
+    } else if (next === "chips") {
+      const chips = control as ToggleGroupElement
+      // chips 的单选/多选由部件的 `multiple` 决定，渲染器只负责把值送进去。
+      if (chips.multiple !== multiple) chips.multiple = multiple
       // 还没连接 / 还没初始化时 `value` 是 `undefined`，不能直接 `.join()`。
+      const current = asStringList(chips.value)
+      if (current.join("\u0001") !== selected.join("\u0001")) chips.value = selected
+    } else {
+      const checkboxGroup = control as UiCheckboxGroupElement
       const current = asStringList(checkboxGroup.value)
       if (current.join("\u0001") !== selected.join("\u0001")) checkboxGroup.value = selected
-    } else {
-      const radioGroup = control as UiRadioGroupElement
-      const single = selected[0] ?? null
-      if (radioGroup.value !== single) radioGroup.value = single
     }
 
     setHidden(empty, visible.length > 0)
@@ -146,7 +170,22 @@ export const A2uiChoicePicker: A2uiComponentRenderer = (ctx) => {
   return root
 }
 
-function choiceOf(option: Choice, multiple: boolean): HTMLElement {
+function choiceOf(option: Choice, kind: GroupKind): HTMLElement {
+  if (kind === "chips") {
+    const host = uiElement("ui-toggle", { value: option.value })
+    /**
+     * `ui-toggle` 是 `display: contents` 包装：样式与文案都要落在它自己创建的
+     * `<button>` 上。这里直接给出 `<button>`，既省一次搬迁，也让 chip 样式有落点。
+     */
+    const button = document.createElement("button")
+    button.type = "button"
+    button.textContent = option.label
+    applyStyle(button, chipStyle())
+    host.append(button)
+    return host
+  }
+
+  const multiple = kind === "checkbox"
   const wrapper = document.createElement("label")
   const control = uiElement(multiple ? "ui-checkbox" : "ui-radio", { value: option.value })
   control.append(uiElement(multiple ? "ui-checkbox-indicator" : "ui-radio-indicator"))

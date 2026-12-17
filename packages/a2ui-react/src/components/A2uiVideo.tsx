@@ -2,6 +2,7 @@ import { useState } from "react"
 import { mediaFallbackStateOf, safeMediaUrl } from "@ui-sdk-a2ui/core"
 import type { A2uiMediaStatus } from "@ui-sdk-a2ui/core"
 import { useA2uiContext } from "../context"
+import { videoStyle } from "../layout"
 import { useA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
 
@@ -24,6 +25,9 @@ export function A2uiVideo({ node }: A2uiNodeProps) {
 
   if (!src) return <span data-a2ui-invalid-media="" hidden />
 
+  /** `<video>` 默认是 inline 元素：不撑满容器时比容器窄，还在基线上留一条缝。 */
+  const video = videoStyle()
+
   return (
     <>
       <video
@@ -34,7 +38,7 @@ export function A2uiVideo({ node }: A2uiNodeProps) {
         preload="metadata"
         playsInline
         hidden={fallback != null}
-        style={{ ...weightStyle, maxWidth: "100%" }}
+        style={{ ...weightStyle, ...video }}
         onLoadedMetadata={() => setStatus("loaded")}
         onError={() => setStatus("error")}
       />

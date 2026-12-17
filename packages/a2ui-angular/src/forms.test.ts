@@ -130,6 +130,41 @@ describe("表单组件", () => {
     renderer.store.dispose()
   })
 
+  it("ChoicePicker 的 chips 用底座的 ToggleGroup，按下写回 dataModel", () => {
+    const { renderer, fixture, flush } = mountSurface(
+      [
+        {
+          id: "root",
+          component: "ChoicePicker",
+          label: "状态",
+          displayStyle: "chips",
+          options: [
+            { label: "正常", value: "normal" },
+            { label: "停用", value: "disabled" },
+          ],
+          value: { "@path": "/status" },
+        },
+      ],
+      { status: [] },
+    )
+
+    // chips 的语义就是 role="group" + button[aria-pressed]，正好是部件的形态。
+    const group = fixture.nativeElement.querySelector('[role="group"]') as HTMLElement
+    expect(group.getAttribute("data-slot")).toBe("toggle-group")
+    expect(group.style.flexWrap).toBe("wrap")
+
+    const chips = fixture.nativeElement.querySelectorAll("button") as NodeListOf<HTMLElement>
+    expect(chips).toHaveLength(2)
+    expect(chips[0].getAttribute("aria-pressed")).toBe("false")
+    click(chips[1])
+    flush()
+
+    expect(renderer.store.readData("main", "/status")).toEqual(["disabled"])
+    const after = fixture.nativeElement.querySelectorAll("button") as NodeListOf<HTMLElement>
+    expect(after[1].getAttribute("aria-pressed")).toBe("true")
+    renderer.store.dispose()
+  })
+
   it("ChoicePicker 的 filterable 只过滤显示，不动 dataModel", () => {
     const { renderer, fixture, flush } = mountSurface(
       [

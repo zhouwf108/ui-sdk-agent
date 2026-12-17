@@ -3,6 +3,7 @@ import { computed, ref } from "vue"
 import type { A2uiMediaStatus, ComponentNode } from "@ui-sdk-a2ui/core"
 import { mediaFallbackStateOf, safeMediaUrl, stringProp } from "@ui-sdk-a2ui/core"
 import { useA2uiContext } from "../context"
+import { captionStyle } from "../layout"
 import { useA2uiNode } from "../reactive"
 
 const props = defineProps<{ node: ComponentNode }>()
@@ -12,6 +13,9 @@ const context = useA2uiContext()
 
 const src = computed(() => safeMediaUrl(values.value.url))
 const description = computed(() => stringProp(values.value, "description"))
+
+/** 描述是次要文字：跟 `Text` 的 `caption` 同一档，弱化但不抢播放器。 */
+const caption = captionStyle()
 
 /** 描述既是可见标题，也是播放器的可访问名；宿主已有 `aria-label` 时不覆盖。 */
 const audioAttrs = computed<Record<string, string>>(() => {
@@ -44,7 +48,7 @@ const mediaVisible = computed(() => status.value === "loaded" || !hostFallback)
     v-bind="dataAttrs"
     :style="[weightStyle, { display: 'flex', flexDirection: 'column', gap: '0.25rem' }]"
   >
-    <span v-if="description" data-a2ui-audio-description>{{ description }}</span>
+    <span v-if="description" data-a2ui-audio-description :style="caption">{{ description }}</span>
     <audio
       v-show="mediaVisible"
       v-bind="audioAttrs"
