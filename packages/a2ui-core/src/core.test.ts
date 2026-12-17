@@ -7,6 +7,7 @@ import type { ComponentNode } from "./adapter"
 import { readNodeProps } from "./binding"
 import { UI_SDK_CATALOG_ID, uiSdkCatalog, uiSdkCatalogJson } from "./catalog/catalog"
 import { ICON_NAMES, ICON_PATHS, iconPathOf } from "./icons"
+import { listStyle, stackStyle } from "./layout"
 import { A2uiSurfaceStore } from "./surface"
 import type { A2uiAction } from "./types"
 
@@ -122,6 +123,135 @@ describe("A2uiSurfaceStore", () => {
     // 真用了 `-` 会明确报错，而不是静默丢一行 —— 模型写错时能看见。
     store.process([{ version: "1.0", updateDataModel: { surfaceId: "main", path: "/items/-", value: { label: "c" } } }])
     expect(errors.length).toBeGreaterThan(0)
+    store.dispose()
+  })
+
+  it("deferTopology：中间帧带悬空引用也能落地，渲染端把它画成占位", () => {
+    const errors: { code: string; message: string }[] = []
+    const store = new A2uiSurfaceStore({ deferTopology: true, onError: (issue) => errors.push(issue) })
+    store.process([
+      {
+        version: "1.0",
+        createSurface: {
+          surfaceId: "main",
+          catalogId: UI_SDK_CATALOG_ID,
+          components: [
+            { id: "root", component: "Column", children: ["a"] },
+            { id: "a", component: "Text", text: "A" },
+          ],
+        },
+      },
+    ])
+
+    // 模型边写边发：root 先改完，被它引用的 b 还没生成。
+    store.process([
+      {
+        version: "1.0",
+        updateComponents: { surfaceId: "main", components: [{ id: "root", component: "Column", children: ["a", "b"] }] },
+      },
+    ])
+    expect(errors).toEqual([])
+    const partial = readNodeProps(peekValue(store.getRoot("main")!.props)).values.children as ComponentNode[]
+    // 整帧不再被丢弃：root 已经换成两个子节点，缺的那个由 web_core 解析成占位。
+    expect(partial.map((node) => node.type)).toEqual(["Text", "Placeholder"])
+
+    // b 到了，占位换成真组件。
+    store.process([
+      { version: "1.0", updateComponents: { surfaceId: "main", components: [{ id: "b", component: "Text", text: "B" }] } },
+    ])
+    store.checkTopology()
+    expect(errors).toEqual([])
+    const done = readNodeProps(peekValue(store.getRoot("main")!.props)).values.children as ComponentNode[]
+    expect(done.map((node) => textOf(node))).toEqual(["A", "B"])
+    store.dispose()
+  })
+
+  it("deferTopology：父节点重写留下的旧组件不算错，新增后不可达才报", () => {
+    const errors: { code: string; message: string }[] = []
+    const store = new A2uiSurfaceStore({ deferTopology: true, onError: (issue) => errors.push(issue) })
+    store.process([
+      {
+        version: "1.0",
+        createSurface: {
+          surfaceId: "main",
+          catalogId: UI_SDK_CATALOG_ID,
+          components: [
+            { id: "root", component: "Column", children: ["a", "old"] },
+            { id: "a", component: "Text", text: "A" },
+            { id: "old", component: "Text", text: "OLD" },
+          ],
+        },
+      },
+    ])
+
+    // 改结构：root 只引用 a，old 留在原处。协议没有任何消息能删除单个组件，
+    // 官方 agent 的 `checkTopology` 也明确接受这种残留。
+    store.process([
+      { version: "1.0", updateComponents: { surfaceId: "main", components: [{ id: "root", component: "Column", children: ["a"] }] } },
+    ])
+    store.checkTopology()
+    expect(errors).toEqual([])
+
+    // 新增的组件不可达才是错：收尾时报出来，且把它认成 INTEGRITY_ERROR。
+    store.process([
+      { version: "1.0", updateComponents: { surfaceId: "main", components: [{ id: "lost", component: "Text", text: "L" }] } },
+    ])
+    expect(errors).toEqual([])
+    store.checkTopology()
+    expect(errors.map((issue) => issue.code)).toEqual(["INTEGRITY_ERROR"])
+    expect(errors[0].message).toContain("'lost' is not reachable from 'root'")
+    store.dispose()
+  })
+
+  it("同一条错误只报一次（surface 与组级通道不重复派发）", () => {
+    const errors: { code: string; message: string }[] = []
+    const store = new A2uiSurfaceStore({ onError: (issue) => errors.push(issue) })
+    store.process([
+      {
+        version: "1.0",
+        createSurface: {
+          surfaceId: "main",
+          catalogId: UI_SDK_CATALOG_ID,
+          components: [
+            { id: "root", component: "Column", children: ["missing"] },
+            { id: "other", component: "Text", text: "x" },
+          ],
+        },
+      },
+    ])
+    expect(errors.map((issue) => issue.code)).toEqual(["INTEGRITY_ERROR"])
+    store.dispose()
+  })
+
+  it("一次投递里同一条错误只报一次（binder 会把 @checks 求值两遍）", () => {
+    const errors: { code: string; message: string }[] = []
+    const store = new A2uiSurfaceStore({ onError: (issue) => errors.push(issue) })
+    store.process([
+      {
+        version: "1.0",
+        createSurface: {
+          surfaceId: "main",
+          catalogId: UI_SDK_CATALOG_ID,
+          // `@checks` 引用的 /dictCode 不在数据模型里：required 拿到的 value 是 undefined，
+          // web_core 的 `RequiredApi` 会据此抛 EXPRESSION_ERROR。这个错是"数据还没就绪"
+          // 的信号，保留；但同一次投递里求值两遍不该刷两条一样的红字。
+          dataModel: {},
+          components: [
+            {
+              id: "root",
+              component: "TextField",
+              label: "字典编码",
+              value: { "@path": "/dictCode" },
+              "@checks": [
+                { condition: { "@call": "required", args: { value: { "@path": "/dictCode" } } }, message: "必填" },
+              ],
+            },
+          ],
+        },
+      },
+    ])
+    expect(store.getRoot("main")).toBeDefined()
+    expect(errors.map((issue) => issue.code)).toEqual(["EXPRESSION_ERROR"])
     store.dispose()
   })
 

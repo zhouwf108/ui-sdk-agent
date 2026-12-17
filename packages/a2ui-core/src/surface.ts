@@ -1,4 +1,5 @@
 import {
+  A2uiIntegrityError,
   MessageProcessor,
   NodeResolver,
   RELAXED_VALIDATION,
@@ -11,6 +12,7 @@ import type {
   A2uiErrorPayload,
   Catalog,
   ComponentNode,
+  ExecutionContext,
   ProcessableMessagePayload,
   RendererCapabilities,
   SurfaceModel,
@@ -44,6 +46,19 @@ export interface A2uiSurfaceStoreOptions {
    * 关闭后只做结构校验，适合接入还在调试期的 agent。
    */
   strict?: boolean
+  /**
+   * 把 `updateComponents` / `updateDataModel` 的图校验推迟到 `checkTopology()`。
+   *
+   * 流式 agent 会让一条 `updateComponents` 随着模型吐字不断变长，先生成的组件可能引用
+   * 还没生成的子组件，也可能重写父节点把旧组件留在原处。协议对这两种中间态都是允许的
+   * （`updateComponents` 是 upsert，没有删除组件的消息），所以逐条应用时不能按整树严格校验
+   * —— 否则中间那几十帧会被整帧丢弃，界面要等到最后一条才出现。
+   *
+   * 打开后：一次投递里只要不含 `createSurface`，就用"进行中"的规则应用（放宽悬空引用、
+   * 缺根、孤儿，未知组件仍然拒绝）；宿主在 agent 那一块闭合时调 `checkTopology()`，
+   * 按整树严格规则复检一次。默认关闭，即每条消息都按整树严格校验。
+   */
+  deferTopology?: boolean
 }
 
 /**
@@ -78,7 +93,27 @@ interface SurfaceEntry {
   surface: SurfaceModel
   resolver: NodeResolver
   stopRootEffect: () => void
-  stopErrorSubscription: Unsubscribe
+}
+
+/**
+ * "进行中"的校验规则：消息一条一条到、组件可能引用还没到的子组件。
+ *
+ * 与官方 `@a2ui/agent` 的 `IN_PROGRESS_VALIDATION` 逐项一致 —— 未知组件仍然拒绝，
+ * 只有引用、根与可达性留到收尾时按整树检查。
+ */
+const IN_PROGRESS_VALIDATION = Object.freeze({
+  allowDanglingReferences: true,
+  allowMissingRoot: true,
+  allowOrphanComponents: true,
+  allowUnknownElements: false,
+})
+
+/** 只用到 web_core 组件模型的这几项；不依赖 `SurfaceModel` 的完整类型。 */
+interface ComponentsModelApi {
+  readonly size: number
+  has(id: string): boolean
+  validateTopology(options?: Record<string, unknown>): void
+  detectCycles(options?: Record<string, unknown>): Set<string>
 }
 
 /**
@@ -100,6 +135,13 @@ export class A2uiSurfaceStore {
   private readonly actionListeners = new Set<(action: A2uiAction) => void>()
   private readonly errorListeners = new Set<(issue: A2uiIssue) => void>()
   private readonly outboundListeners = new Set<(message: A2uiOutboundMessage) => void | Promise<void>>()
+  /** 每个 surface 自上次 `checkTopology` 以来新增或替换的组件，收尾时只查它们的可达性。 */
+  private readonly changed = new Map<string, Set<string>>()
+  /**
+   * 本次投递内已经报过的错误。同一次 `process()` 里 binder 可能对同一个组件求值两遍
+   * （属性与校验各一遍），报出去就是两条一模一样的红字。
+   */
+  private reportedInBatch: Set<string> | undefined
   private readonly stopGroupErrorSubscription: Unsubscribe
   private disposed = false
 
@@ -126,8 +168,10 @@ export class A2uiSurfaceStore {
 
     this.processor.onSurfaceCreated((surface) => this.attach(surface))
     this.processor.onSurfaceDeleted((id) => this.detach(id))
-    // 无 surface 归属的处理器错误（例如建 surface 时就失败了）只能从组级通道拿到。
-    const groupErrors = this.processor.model.onError.subscribe((payload) => {
+    // 唯一的错误通道：组级 `onError` 既转发每个 surface 的 `onError`，也接住没有
+    // surface 归属的处理器错误（例如建 surface 本身就失败）。再订阅 surface 自己的
+    // 通道就会把同一条错误报给宿主两遍 —— 流式界面上这很容易变成几十条重复红字。
+    const groupErrors = this.processor.model.onError.subscribe((payload: A2uiErrorPayload) => {
       this.emitError(fromErrorPayload(payload))
     })
     this.stopGroupErrorSubscription = () => groupErrors.unsubscribe()
@@ -147,11 +191,17 @@ export class A2uiSurfaceStore {
     }
     const inbound = withoutIncompleteDataModel(messages)
     if (inbound === undefined) return
+    const touched = this.trackComponents(inbound)
+    const previous = this.beginBatch()
     try {
-      this.processor.processMessages(inbound as ProcessableMessagePayload, this.executionContext(options))
+      this.processor.processMessages(inbound as ProcessableMessagePayload, this.executionContext(inbound, options))
     } catch (error) {
       this.emitError(toA2uiIssue(error))
+      return
+    } finally {
+      this.endBatch(previous)
     }
+    this.commitComponents(touched)
   }
 
   /**
@@ -167,10 +217,63 @@ export class A2uiSurfaceStore {
     }
     const inbound = withoutIncompleteDataModel(messages)
     if (inbound === undefined) return
+    const touched = this.trackComponents(inbound)
+    const previous = this.beginBatch()
     try {
-      await this.processor.processMessagesAsync(inbound as ProcessableMessagePayload, this.executionContext(options))
+      await this.processor.processMessagesAsync(
+        inbound as ProcessableMessagePayload,
+        this.executionContext(inbound, options),
+      )
     } catch (error) {
       this.emitError(toA2uiIssue(error))
+      return
+    } finally {
+      this.endBatch(previous)
+    }
+    this.commitComponents(touched)
+  }
+
+  /**
+   * 收尾校验：按整树严格规则复检一次，用于 `deferTopology` 打开时的"块闭合"。
+   *
+   * 两步，与官方 `@a2ui/agent` 的 `RendererState.checkTopology` 一致：
+   *
+   * 1. 整树引用完整性：根必须在、每个 `child` / `children` 都要解析得到、不能成环。
+   * 2. 可达性：只查**自上次检查以来新增或替换**的组件。被父节点重写后留在原处的旧组件
+   *    是协议允许的（没有任何消息能删除单个组件），不算错。
+   *
+   * 不传 `surfaceIds` 时检查全部 surface。失败报到 `onError`，不会回滚 —— 消息已经应用了。
+   */
+  checkTopology(surfaceIds?: readonly string[]): void {
+    if (this.disposed) return
+    const ids =
+      surfaceIds === undefined ? [...new Set([...this.entries.keys(), ...this.changed.keys()])] : [...surfaceIds]
+    for (const surfaceId of ids) {
+      const entry = this.entries.get(surfaceId)
+      if (!entry) continue
+      const model = (entry.surface as unknown as { componentsModel: ComponentsModelApi }).componentsModel
+      if (model.size === 0) continue
+      const rootId = (entry.surface as unknown as { rootId?: string }).rootId || "root"
+      try {
+        model.validateTopology({ ...STRICT_VALIDATION, rootId, allowOrphanComponents: true })
+        const reachable = model.detectCycles({ rootId })
+        const unreachable = [...(this.changed.get(surfaceId) ?? [])].filter(
+          (id) => model.has(id) && !reachable.has(id),
+        )
+        if (unreachable.length > 0) {
+          unreachable.sort()
+          throw new A2uiIntegrityError(
+            `Component '${unreachable[0]}' is not reachable from '${rootId}' ` +
+              `(Orphaned component '${unreachable[0]}' is not reachable from root)`,
+            [unreachable[0]],
+            "INTEGRITY_ERROR",
+            { surfaceId },
+          )
+        }
+      } catch (error) {
+        this.emitError(toA2uiIssue(error, { surfaceId }))
+      }
+      this.changed.delete(surfaceId)
     }
   }
 
@@ -297,11 +400,11 @@ export class A2uiSurfaceStore {
     this.stopGroupErrorSubscription()
     for (const [id, entry] of this.entries) {
       entry.stopRootEffect()
-      entry.stopErrorSubscription()
       entry.resolver.dispose()
       this.surfaceListeners.delete(id)
     }
     this.entries.clear()
+    this.changed.clear()
     this.actionListeners.clear()
     this.errorListeners.clear()
     this.outboundListeners.clear()
@@ -315,12 +418,9 @@ export class A2uiSurfaceStore {
       getValue(resolver.rootNode)
       this.notifySurface(surface.id)
     })
-    // 求值期 / action 期的错误（含 agent 调用超时、被取消）只走 surface 自己的通道。
-    const surfaceErrors = surface.onError.subscribe((payload: A2uiErrorPayload) => {
-      this.emitError(fromErrorPayload(payload))
-    })
-    const stopErrorSubscription = () => surfaceErrors.unsubscribe()
-    this.entries.set(surface.id, { surface, resolver, stopRootEffect, stopErrorSubscription })
+    // surface 的错误已经由组级通道转发（`SurfaceGroupModel` 建 surface 时就订阅了
+    // 每个 surface 的 `onError`），这里再订阅一次会把同一条错误报给宿主两遍。
+    this.entries.set(surface.id, { surface, resolver, stopRootEffect })
     this.notifySurface(surface.id)
   }
 
@@ -328,9 +428,9 @@ export class A2uiSurfaceStore {
     const entry = this.entries.get(surfaceId)
     if (!entry) return
     entry.stopRootEffect()
-    entry.stopErrorSubscription()
     entry.resolver.dispose()
     this.entries.delete(surfaceId)
+    this.changed.delete(surfaceId)
     this.notifySurface(surfaceId)
   }
 
@@ -346,12 +446,68 @@ export class A2uiSurfaceStore {
   }
 
   private emitError(issue: A2uiIssue): void {
+    if (this.reportedInBatch) {
+      const key = `${issue.code}\u0000${issue.surfaceId ?? ""}\u0000${issue.componentId ?? ""}\u0000${issue.message}`
+      if (this.reportedInBatch.has(key)) return
+      this.reportedInBatch.add(key)
+    }
     this.options.onError?.(issue)
     for (const listener of [...this.errorListeners]) listener(issue)
   }
 
-  private executionContext(options?: A2uiProcessOptions): { isUserActivated?: boolean } {
-    return { isUserActivated: options?.userActivated }
+  /** 开一批去重窗口，返回上一层（嵌套投递时恢复用）。 */
+  private beginBatch(): Set<string> | undefined {
+    const previous = this.reportedInBatch
+    this.reportedInBatch = new Set()
+    return previous
+  }
+
+  private endBatch(previous: Set<string> | undefined): void {
+    this.reportedInBatch = previous
+  }
+
+  private executionContext(messages: unknown, options?: A2uiProcessOptions): ExecutionContext {
+    const lenient = this.options.deferTopology === true && !containsCreateSurface(messages)
+    return {
+      isUserActivated: options?.userActivated,
+      ...(lenient ? { validationConfig: IN_PROGRESS_VALIDATION } : {}),
+    }
+  }
+
+  /**
+   * 记下这一批 `updateComponents` 的组件 id，应用成功后才并入 `changed`。
+   *
+   * 失败的一批会被渲染器整批拒绝，它带来的组件并不存在，所以不能提前记账；
+   * 早记账只会让收尾校验去查一批不存在的 id（`model.has` 已经过滤，但还是不记账更干净）。
+   */
+  private trackComponents(messages: unknown): { surfaceId: string; ids: string[] }[] {
+    if (this.options.deferTopology !== true) return []
+    const list = Array.isArray(messages) ? messages : [messages]
+    const touched: { surfaceId: string; ids: string[] }[] = []
+    for (const message of list) {
+      if (!isRecord(message)) continue
+      const body = message.updateComponents
+      if (!isRecord(body) || typeof body.surfaceId !== "string") continue
+      const components = body.components
+      if (!Array.isArray(components)) continue
+      const ids = components
+        .map((component) => (isRecord(component) && typeof component.id === "string" ? component.id : undefined))
+        .filter((id): id is string => id !== undefined)
+      touched.push({ surfaceId: body.surfaceId, ids })
+    }
+    return touched
+  }
+
+  private commitComponents(touched: { surfaceId: string; ids: string[] }[]): void {
+    for (const { surfaceId, ids } of touched) {
+      if (ids.length === 0) continue
+      let set = this.changed.get(surfaceId)
+      if (!set) {
+        set = new Set()
+        this.changed.set(surfaceId, set)
+      }
+      for (const id of ids) set.add(id)
+    }
   }
 
   /**
@@ -479,6 +635,18 @@ function isIncompleteDataModel(message: unknown): boolean {
   const body = message.updateDataModel
   if (!isRecord(body)) return false
   return !Object.prototype.hasOwnProperty.call(body, "value")
+}
+
+/**
+ * 这一批里是否有 `createSurface`。
+ *
+ * `createSurface` 必须整棵成立（它是原子的，重复创建即报错），所以即使打开了
+ * `deferTopology` 也按整树严格校验；只有会随流增长的 `updateComponents` /
+ * `updateDataModel` 才走"进行中"的规则。
+ */
+function containsCreateSurface(messages: unknown): boolean {
+  const list = Array.isArray(messages) ? messages : [messages]
+  return list.some((message) => isRecord(message) && isRecord(message.createSurface))
 }
 
 function isThenable(value: unknown): value is Promise<void> {

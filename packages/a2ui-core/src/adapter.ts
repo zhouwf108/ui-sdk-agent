@@ -5,16 +5,19 @@
  * web_core 的包版本（0.18）与协议版本（1.0）不是一回事，升级时只改这一个文件。
  */
 export {
+  A2uiIntegrityError,
   MessageProcessor,
   RELAXED_VALIDATION,
   STRICT_VALIDATION,
 } from "@a2ui/web_core/processing"
 export type {
   CapabilitiesOptions,
+  ExecutionContext,
   ProcessableMessagePayload,
   ProtocolVersion,
   RendererCapabilities,
   RendererErrorMessage,
+  ValidationConfig,
 } from "@a2ui/web_core/processing"
 
 export { NodeResolver } from "@a2ui/web_core/resolution"
