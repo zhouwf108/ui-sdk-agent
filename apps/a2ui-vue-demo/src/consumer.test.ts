@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render } from "@testing-library/vue"
+import { cleanup, fireEvent, render, within } from "@testing-library/vue"
 import { afterEach, describe, expect, it } from "vitest"
 import { defineComponent, h, nextTick } from "vue"
 import { createAgent } from "@ui-sdk/vue/agent"
@@ -6,7 +6,7 @@ import { A2uiSurface, createA2ui, toWireMessage } from "@ui-sdk-a2ui/vue"
 import type { A2uiAction, A2uiOutboundMessage } from "@ui-sdk-a2ui/vue"
 import { demoCatalog } from "./demo/catalog"
 import { BIZ_CATALOG_ID, bizCatalog, bizComponents } from "./demo/biz/catalog"
-import { bizSurface } from "./demo/biz/surface"
+import { bizLayoutSurface, bizSurface } from "./demo/biz/surface"
 import { createSurfaceMessages, demoSurfaces } from "./demo/surfaces"
 
 /**
@@ -234,6 +234,8 @@ describe("消费者冒烟：包的公开入口 + 本项目的 Vite 配置", () =
  * 这一段刻意不复用 `mountAll()`：它验证的是「宿主把自建组件和自建 catalog 装进来」这条路，
  * 与 basic catalog 那四块 surface 无关（那块仍然只应该用 18 个标准组件）。
  */
+const BIZ_SURFACES = [bizSurface, bizLayoutSurface]
+
 function mountBiz() {
   const actions: A2uiAction[] = []
   const errors: { code: string; message: string }[] = []
@@ -252,11 +254,19 @@ function mountBiz() {
 
   const Biz = defineComponent({
     name: "Biz",
-    setup: () => () => h(A2uiSurface, { surfaceId: bizSurface.id }),
+    setup: () => () =>
+      BIZ_SURFACES.map((surface) => h(A2uiSurface, { surfaceId: surface.id, key: surface.id })),
   })
   const view = render(Biz, { global: { plugins: [a2ui] } })
-  a2ui.process(createSurfaceMessages(bizSurface))
+  for (const surface of BIZ_SURFACES) a2ui.process(createSurfaceMessages(surface))
   return { a2ui, view, actions, errors }
+}
+
+/** 两块业务 surface 里的同名控件会出现两次，断言一律限定在指定 surface 内。 */
+function panelOf(container: ParentNode, surfaceId: string): HTMLElement {
+  const panel = container.querySelector(`[data-surface-id="${surfaceId}"]`)
+  if (!(panel instanceof HTMLElement)) throw new Error(`surface ${surfaceId} 没有渲染`)
+  return panel
 }
 
 describe("消费者冒烟：自定义 catalog + 自建业务组件", () => {
@@ -276,7 +286,14 @@ describe("消费者冒烟：自定义 catalog + 自建业务组件", () => {
       components?: Record<string, unknown>
     }[]
     const biz = inline.find((entry) => entry.catalogId === BIZ_CATALOG_ID)
-    expect(Object.keys(biz?.components ?? {})).toEqual(["LogisticsBoard", "ShipmentTracker", "PriorityPicker"])
+    expect(Object.keys(biz?.components ?? {})).toEqual([
+      "LogisticsBoard",
+      "ShipmentTracker",
+      "PriorityPicker",
+      "IconText",
+      "FormSection",
+      "ActionBar",
+    ])
 
     a2ui.store.dispose()
   })
@@ -285,7 +302,7 @@ describe("消费者冒烟：自定义 catalog + 自建业务组件", () => {
     const { a2ui, view, actions } = mountBiz()
     await nextTick()
 
-    await fireEvent.click(view.getByRole("button", { name: "查看物流详情" }))
+    await fireEvent.click(within(panelOf(view.container, "biz")).getByRole("button", { name: "查看物流详情" }))
     await nextTick()
 
     expect(actions).toHaveLength(1)
@@ -301,10 +318,54 @@ describe("消费者冒烟：自定义 catalog + 自建业务组件", () => {
     const { a2ui, view } = mountBiz()
     await nextTick()
 
-    await fireEvent.click(view.getByRole("button", { name: "加急" }))
+    await fireEvent.click(within(panelOf(view.container, "biz")).getByRole("button", { name: "加急" }))
     await nextTick()
 
     expect(a2ui.store.readData("biz", "/priority")).toBe("urgent")
+    a2ui.store.dispose()
+  })
+})
+
+/**
+ * 语义组件：固定构图 + 固定间距。
+ *
+ * 这一屏要证明的是"间距不必逐处写 CSS 特例"：`IconText` / `FormSection` / `ActionBar` 的
+ * 间距都在组件自己的 scoped 样式里，`Row` / `Column` 的全局默认值与它们无关。
+ */
+describe("消费者冒烟：语义组件自带间距", () => {
+  it("渲染出三段构图，且不依赖 --a2ui-row-gap", async () => {
+    const { a2ui, view, errors } = mountBiz()
+    await nextTick()
+
+    expect(errors).toEqual([])
+    const panel = panelOf(view.container, "biz-layout")
+    for (const name of ["IconText", "FormSection", "ActionBar"]) {
+      expect(panel.querySelector(`[data-a2ui-component="${name}"]`)).toBeTruthy()
+    }
+
+    // 组件内部结构由组件决定：FormSection 自带标题与字段区，模型只需要给 children。
+    const sections = [...panel.querySelectorAll('[data-a2ui-component="FormSection"]')]
+    expect(sections).toHaveLength(2)
+    expect(sections[0].textContent).toContain("运输信息")
+
+    a2ui.store.dispose()
+  })
+
+  it("ActionBar 的顶层 Action 照常出站，context 从 dataModel 求值", async () => {
+    const { a2ui, view, actions } = mountBiz()
+    await nextTick()
+
+    const panel = panelOf(view.container, "biz-layout")
+    await fireEvent.click(within(panel).getByRole("button", { name: "确认处理" }))
+    await nextTick()
+
+    expect(actions).toHaveLength(1)
+    expect(actions[0]).toMatchObject({
+      name: "confirm-handling",
+      surfaceId: "biz-layout",
+      sourceComponentId: "actions",
+      context: { priority: "urgent" },
+    })
     a2ui.store.dispose()
   })
 })

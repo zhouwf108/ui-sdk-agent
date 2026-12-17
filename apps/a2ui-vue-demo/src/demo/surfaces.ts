@@ -1,5 +1,5 @@
 import { UI_SDK_CATALOG_ID } from "@ui-sdk-a2ui/vue"
-import { bizSurface } from "./biz/surface"
+import { bizLayoutSurface, bizSurface } from "./biz/surface"
 
 /** 一份 A2UI 组件 JSON。故意用宽松类型：它来自 agent，不是宿主手写的强类型模型。 */
 export type A2uiNodeJson = Record<string, unknown>
@@ -563,9 +563,9 @@ export const extraMetric = {
 }
 
 /**
- * 页面实际投递的全部 surface：四块 basic catalog 的，加一块自定义 catalog 的。
+ * 页面实际投递的全部 surface：四块 basic catalog 的，加两块自定义 catalog 的。
  *
  * `demoSurfaces` 保持只含 basic 那四块：消费者测试用它来断言「18 个组件都覆盖到了」，
  * 掺进业务 surface 会让那条断言失真。
  */
-export const allSurfaces: DemoSurface[] = [...demoSurfaces, bizSurface]
+export const allSurfaces: DemoSurface[] = [...demoSurfaces, bizSurface, bizLayoutSurface]

@@ -153,8 +153,10 @@ onScopeDispose(stopReset)
             <button type="button" class="ghost" @click="showCapabilities">导出能力声明</button>
           </header>
           <p class="muted">
-            第 5 块 surface 用自己的 catalogId：<code>LogisticsBoard</code> / <code>ShipmentTracker</code> /
-            <code>PriorityPicker</code> 都是宿主自建的组件。它们经 <code>addCatalog</code> 进入
+            第 5、6 块 surface 用自己的 catalogId：<code>LogisticsBoard</code> / <code>ShipmentTracker</code> /
+            <code>PriorityPicker</code> 是宿主自建的业务组件，<code>IconText</code> /
+            <code>FormSection</code> / <code>ActionBar</code> 是语义组件（间距写在组件里，不读
+            <code>--a2ui-*-gap</code>）。它们经 <code>addCatalog</code> 进入
             <code>supportedCatalogIds</code>，完整文档随 <code>inlineCatalogs</code> 发给 agent ——
             远端模型不需要本地文件，靠这份声明就知道能生成什么。
           </p>

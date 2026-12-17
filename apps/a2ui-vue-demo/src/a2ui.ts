@@ -82,7 +82,7 @@ function answerLikeAnAgent(message: A2uiAgentFunctionCall): void {
 }
 
 /**
- * 投递 demo 的全部 surface（四块 basic + 一块自定义 catalog）。
+ * 投递 demo 的全部 surface（四块 basic + 两块走自定义 catalog 的）。
  *
  * 真实场景里这些 JSON 来自 agent（SSE / WebSocket / HTTP），这里写死是为了
  * 让 demo 每次打开都在同一个状态，方便对照 catalog 逐项点一遍。

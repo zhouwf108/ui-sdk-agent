@@ -5,6 +5,9 @@ import {
   defineA2uiComponent,
 } from "@ui-sdk-a2ui/vue"
 import type { A2uiComponentDefinition } from "@ui-sdk-a2ui/vue"
+import ActionBar from "./ActionBar.vue"
+import FormSection from "./FormSection.vue"
+import IconText from "./IconText.vue"
 import LogisticsBoard from "./LogisticsBoard.vue"
 import PriorityPicker from "./PriorityPicker.vue"
 import ShipmentTracker from "./ShipmentTracker.vue"
@@ -87,11 +90,49 @@ const prioritySchema = {
   required: ["label", "value"],
 } as const
 
+/** 语义组件：固定构图 + 固定间距，间距写在组件里，不吃全局的 `--a2ui-*-gap`。 */
+const iconTextSchema = {
+  description: "图标 + 文字一行：间距与对齐由组件决定，icon / text 都可以绑 dataModel。",
+  properties: {
+    icon: { $ref: "common_types.json#/$defs/DynamicString" },
+    text: { $ref: "common_types.json#/$defs/DynamicString" },
+    muted: { type: "boolean" },
+  },
+  required: ["text"],
+} as const
+
+const formSectionSchema = {
+  description:
+    "表单分组：标题 + 一组字段（A2UI 的 children）。组内间距由组件给，组与组之间交给外层。",
+  properties: {
+    title: { type: "string" },
+    description: { type: "string" },
+    children: { $ref: "common_types.json#/$defs/ChildList" },
+  },
+  required: ["title"],
+} as const
+
+const actionBarSchema = {
+  description:
+    "操作条：次按钮在左、主按钮在右，右对齐、固定 8px。两个 Action 都声明在顶层，" +
+    "点击后走与标准 Button 相同的出站链路。",
+  properties: {
+    primaryLabel: { type: "string" },
+    primaryAction: { $ref: "common_types.json#/$defs/Action" },
+    secondaryLabel: { type: "string" },
+    secondaryAction: { $ref: "common_types.json#/$defs/Action" },
+    align: { type: "string", enum: ["start", "end"] },
+  },
+} as const
+
 /** 交给 `createA2ui({ components })` 的自定义组件。 */
 export const bizComponents: readonly A2uiComponentDefinition[] = [
   defineA2uiComponent({ name: "LogisticsBoard", component: LogisticsBoard, schema: boardSchema }),
   defineA2uiComponent({ name: "ShipmentTracker", component: ShipmentTracker, schema: trackerSchema }),
   defineA2uiComponent({ name: "PriorityPicker", component: PriorityPicker, schema: prioritySchema }),
+  defineA2uiComponent({ name: "IconText", component: IconText, schema: iconTextSchema }),
+  defineA2uiComponent({ name: "FormSection", component: FormSection, schema: formSectionSchema }),
+  defineA2uiComponent({ name: "ActionBar", component: ActionBar, schema: actionBarSchema }),
 ]
 
 /** 只装自定义组件的注册表：`catalogFromRegistry` 与自检都以它为准。 */
@@ -100,10 +141,11 @@ const bizRegistry = new ComponentRegistry(bizComponents)
 export const bizCatalog = catalogFromRegistry(bizRegistry, {
   id: BIZ_CATALOG_ID,
   title: "物流业务 catalog",
-  description: "示例：在 basic catalog 之外自带三个业务组件的独立 catalog。",
+  description: "示例：在 basic catalog 之外自带一组业务组件与语义组件的独立 catalog。",
   instructions:
-    "这张 surface 只能使用 LogisticsBoard / ShipmentTracker / PriorityPicker。" +
-    "orderNo 与 progress 可以写 {\"@path\": ...} 绑定 dataModel；priority 的 value 只有绑定才能写回。",
+    "这张 surface 只能使用 LogisticsBoard / ShipmentTracker / PriorityPicker / IconText / FormSection / ActionBar。" +
+    "orderNo 与 progress 可以写 {\"@path\": ...} 绑定 dataModel；priority 的 value 只有绑定才能写回。" +
+    "FormSection 的 children 只能是本 catalog 的组件；ActionBar 的主次 Action 都写在顶层属性上。",
 })
 
 // 启动自检：少声明一个组件（agent 生成后渲染不了）或多声明一个（永远收不到 payload）都会在这里炸。
