@@ -51,6 +51,7 @@
     "build": "node scripts/build.mjs && tsc -p tsconfig.build.json",
     "prepack": "pnpm build",
     "catalog:build": "node scripts/build-catalog.mjs",
+    "demo:agent-interop": "node scripts/agent-interop.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
