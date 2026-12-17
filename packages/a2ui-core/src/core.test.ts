@@ -6,6 +6,7 @@ import { peekValue } from "./adapter"
 import type { ComponentNode } from "./adapter"
 import { readNodeProps } from "./binding"
 import { UI_SDK_CATALOG_ID, uiSdkCatalog, uiSdkCatalogJson } from "./catalog/catalog"
+import { cardStyle, errorSlotStyle } from "./defaults"
 import { ICON_NAMES, ICON_PATHS, iconPathOf } from "./icons"
 import { listStyle, stackStyle } from "./layout"
 import { A2uiSurfaceStore } from "./surface"
@@ -385,6 +386,30 @@ describe("icons", () => {
     expect(iconPathOf("noSuchIcon")).toBeUndefined()
     expect(iconPathOf({ svgPath: 42 })).toBeUndefined()
     expect(iconPathOf(undefined)).toBeUndefined()
+  })
+})
+
+describe("最小几何（协议表达不出来的部分）", () => {
+  it("Column / Row / List 都有间距，且可被 --a2ui-gap 接管", () => {
+    const column = stackStyle({}, "column")
+    expect(column["flex-direction"]).toBe("column")
+    expect(column.gap).toContain("var(--a2ui-gap")
+    expect(stackStyle({}, "row").gap).toBe(column.gap)
+    expect(listStyle({}).gap).toBe(column.gap)
+  })
+
+  it("Card 给内边距与描边，全部走 --a2ui-card-* 变量", () => {
+    const style = cardStyle()
+    expect(style.padding).toContain("var(--a2ui-card-padding")
+    expect(style["border-width"]).toContain("var(--a2ui-card-border-width")
+    expect(style["border-color"]).toContain("var(--a2ui-card-border-color")
+    expect(style["border-radius"]).toContain("var(--a2ui-card-radius")
+  })
+
+  it("错误槽是一行高，出现/消失不改变字段高度", () => {
+    const style = errorSlotStyle()
+    expect(style["min-height"]).toContain("var(--ui-font-size")
+    expect(style["min-height"]).toContain("var(--ui-line-height")
   })
 })
 

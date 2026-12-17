@@ -21,17 +21,16 @@ npm install @ui-sdk-a2ui/core
 
 | 导入 | 内容 |
 | --- | --- |
-| `@ui-sdk-a2ui/core` | `A2uiSurfaceStore`、`ComponentRegistry`、绑定与校验工具、`toWireMessage()`、`A2uiRenderError` |
+| `@ui-sdk-a2ui/core` | `A2uiSurfaceStore`、`ComponentRegistry`、绑定与校验工具、`toWireMessage()`、`A2uiRenderError`、`STACK_GAP` / `cardStyle()` / `errorSlotStyle()`（最小几何默认值） |
 | `@ui-sdk-a2ui/core/catalog` | `createUiSdkCatalog()`、`uiSdkCatalog`、`uiSdkCatalogJson()`、`UI_SDK_CATALOG_ID` |
 | `@ui-sdk-a2ui/core/catalog.json` | basic catalog 的 JSON 文档，给 agent 侧直接加载 |
 
 ## 用法（不经过任何 UI 框架）
 
 ```ts
-import { A2uiSurfaceStore, ComponentRegistry, toWireMessage } from "@ui-sdk-a2ui/core"
+import { A2uiSurfaceStore, toWireMessage } from "@ui-sdk-a2ui/core"
 
 const store = new A2uiSurfaceStore({
-  registry,
   onOutbound: (message) => socket.send(JSON.stringify(toWireMessage(message))),
   onError: (issue) => console.warn(issue.code, issue.message),
 })
@@ -41,11 +40,41 @@ store.process([
   { version: "1.0", updateComponents: { surfaceId: "main", components: [/* … */] } },
 ])
 
-const surface = store.getSurface("main")
-console.log(surface?.dataModel)
+const root = store.getRoot("main")
+console.log(store.readData("main", "/name"))
 ```
 
-适配器负责把 `surface` 的变更桥到自己的响应式系统（Vue 用 `effect` + `shallowRef`）。
+适配器负责把 surface 的变更桥到自己的响应式系统（Vue 用 `effect` + `shallowRef`）。
+
+## 接流式 agent
+
+`updateComponents` / `updateDataModel` 在协议里是"会增长"的消息：agent 端的解析器会让它们
+随模型吐字一帧一帧变长。中间态必然是不完整的 —— 先生成的 `root` 会引用还没生成的子组件，
+改结构时也会把旧组件留在原处（协议没有任何消息能删除单个组件）。
+
+默认每条消息都按整树严格校验，这种中间帧会被整帧拒绝，界面要等到最后一条才出现。接流式
+agent 时打开 `deferTopology`，并在 agent 那一块闭合时调 `checkTopology()`：
+
+```ts
+const store = new A2uiSurfaceStore({ deferTopology: true, onError: (issue) => report(issue) })
+
+// 每收到一帧就投递：updateComponents / updateDataModel 按"进行中"的规则应用
+store.process(message)
+
+// 块闭合（或一轮结束）时复检一次
+store.checkTopology(done.surfaces)
+```
+
+两步的规则与官方 `@a2ui/agent` 的 `RendererState` 一致：
+
+| 阶段 | 悬空引用 | 缺根 | 新增组件不可达 | 未知组件 |
+| --- | --- | --- | --- | --- |
+| 投递（`deferTopology`） | 放行，渲染成占位 | 放行 | 放行 | **拒绝** |
+| `checkTopology()` | **报错** | **报错** | **报错** | — |
+
+`createSurface` 是原子的（重复创建即报错），所以即使打开了 `deferTopology` 也按整树严格
+校验。被父节点重写后留在原处的**旧组件**不算错：`checkTopology()` 只查自上次检查以来
+新增或替换的组件是否可达。失败报到 `onError`，不回滚 —— 消息已经到达渲染器了。
 
 ## 能力协商
 
@@ -122,6 +151,29 @@ type Hooks = A2uiHostHooks<unknown>
 
 `state = { status: "loading" | "error", variant, description?, node }`；返回 `null` 表示这一态
 不接管。渲染器不内置 Markdown，也绝不拿 `description` 猜首字母画占位图。
+
+## 最小几何默认值
+
+A2UI 1.0 的容器只有结构语义：`Row` / `Column` / `List` 有 `children` / `justify` / `align` /
+`weight`，没有 `gap`、`padding`；`Card` 只有 `child` 与 `weight`。"行与行之间该空多少"这件事
+模型无论怎么写都表达不出来，渲染方不给默认值就全部紧贴。`src/defaults.ts` 给出这份兜底，
+六个适配器引用同一份，换框架不会换间距：
+
+| 导出 | 作用 | 变量 |
+| --- | --- | --- |
+| `STACK_GAP` | `Row` / `Column` / `List` 的 `gap`，`calc(var(--ui-spacing, .25rem) * 3)` 即 12px | `--a2ui-gap` |
+| `cardStyle()` | `Card` 的 `padding`、描边、圆角 | `--a2ui-card-padding`、`--a2ui-card-border-{width,style,color}`、`--a2ui-card-radius` |
+| `errorSlotStyle()` | 字段错误提示槽的 `min-height`，一行正文高 | 跟随 `--ui-font-size` / `--ui-line-height` |
+
+设计原则是只给「不给就不可用」的几何，不含设计 token：底色、字体、颜色仍归宿主。每条都留
+`--a2ui-*` 变量，宿主写一行就能接管或关掉（`--a2ui-gap: 0`）。兜底值锚在 `@ui-sdk/core` 的
+`--ui-*` 上，接不接 `web.css` 都成立；描边颜色的兜底只在没引 `web.css` 时生效。
+
+错误槽是**常驻**的：`@checks` 实时求值，槽不留高度时提示一出现，字段和 `align: "center"` 的行
+都会跟着重排。常驻空行后只换文本，高度不变。
+
+`cardStyle()` 把描边拆成 `border-width` / `border-style` / `border-color` 三条而不是 `border`
+简写：简写里带 `var()` 时，部分 CSSOM 实现（含 jsdom）会把整条声明丢弃。
 
 ## 硬约束
 

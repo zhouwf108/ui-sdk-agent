@@ -8,6 +8,7 @@
  * 用内联样式而不是 Tailwind class：渲染器不发 CSS，宿主没装 Tailwind 时
  * class 只会静默失效；flex 这几条又不涉及设计 token，内联最稳。
  */
+import { STACK_GAP } from "./defaults"
 import type { A2uiProps } from "./types"
 
 /** A2UI 的 `justify` → CSS `justify-content`。`stretch` 对主轴无意义，忽略。 */
@@ -47,6 +48,8 @@ export function stackStyle(values: A2uiProps, direction: "row" | "column"): Reco
   const style: Record<string, string> = {
     display: "flex",
     "flex-direction": direction,
+    // 协议没有 gap 这类属性，不给就只能一个挨一个；`--a2ui-gap` 可覆盖或关掉。
+    gap: STACK_GAP,
   }
   const justify = justifyContent(values.justify)
   const align = alignItems(values.align)

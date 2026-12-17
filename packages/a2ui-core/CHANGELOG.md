@@ -2,6 +2,23 @@
 
 ## 0.1.0-beta.3
 
+- 新增最小几何默认值 `STACK_GAP` / `cardStyle()` / `errorSlotStyle()`：A2UI 1.0 的 `Row` /
+  `Column` / `List` 没有 `gap`，`Card` 没有内边距与描边，模型无论怎么写都表达不出来，渲染方不给
+  就全部紧贴。默认 12px 间距 / 16px 卡片内边距 / 一行正文高的错误槽，全部挂在 `--a2ui-*` 变量后
+  面，宿主写一行就能接管或关掉（`--a2ui-gap: 0`）。六个适配器共用同一份，换框架不换间距。
+  `cardStyle()` 把描边拆成 `border-width` / `-style` / `-color` 三条长写：`border` 简写里带
+  `var()` 时，部分 CSSOM 实现会把整条声明丢掉
+- 新增 `deferTopology` 与 `store.checkTopology(surfaceIds?)`，接流式 agent 用。`updateComponents`
+  随模型吐字逐帧变长时，中间态必然引用还没生成的子组件、也会把旧组件留在原处；逐帧按整树严格
+  校验会把中间帧整帧丢弃。打开后投递阶段按官方 `@a2ui/agent` 的 `IN_PROGRESS_VALIDATION` 应用
+  （未知组件仍拒绝），块闭合时再按整树严格复检。孤儿只查"自上次检查以来新增或替换"的组件 ——
+  协议没有删除单个组件的消息，父节点重写留下的旧组件不算错。`createSurface` 不受影响，仍然严格
+- 修掉同一条错误被报两遍：组级 `onError` 已经转发每个 surface 的 `onError`，surface 那条重复订阅
+  已删除。流式界面上这一条会放大成几十条重复红字
+- 丢掉缺 `value` 的 `updateDataModel` 半成品帧：解析器在值还没写完时会先发一帧只有
+  `surfaceId` 的消息，而协议里 `value` 必填。照 web_core 的语义（无 `path` = 整份数据模型）
+  会把根设成 `undefined`，表单被清空、`@checks` 里的 `required` / `regex` 随后报
+  `EXPRESSION_ERROR`
 - `@a2ui/web_core` 0.17 → 0.18，本包零源码改动通过。三条 breaking 的实测判定写进
   `upstream.test.ts`：函数名与参数名必须是 UAX #31 标识符；`GenericBinder` 改严格布尔对我们
   没有影响（本包不自带 validator）；`ChoicePicker` 的宽度约束与渲染器无关

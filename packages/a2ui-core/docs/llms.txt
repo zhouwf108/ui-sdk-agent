@@ -14,7 +14,7 @@
 
 | Import | Contents |
 | --- | --- |
-| `@ui-sdk-a2ui/core` | store, registry, binding/validation/children helpers, outbound, errors, capability negotiation, custom catalog builders, adapter contract table, host hook types |
+| `@ui-sdk-a2ui/core` | store, registry, binding/validation/children helpers, outbound, errors, capability negotiation, custom catalog builders, adapter contract table, host hook types, geometry defaults (`STACK_GAP`, `cardStyle()`, `errorSlotStyle()`) |
 | `@ui-sdk-a2ui/core/catalog` | `createUiSdkCatalog`, `uiSdkCatalog`, `uiSdkCatalogJson`, `UI_SDK_CATALOG_ID` |
 | `@ui-sdk-a2ui/core/catalog.json` | basic catalog as JSON, for the agent side |
 
@@ -51,12 +51,13 @@ await store.processAsync(messages, { userActivated: true })  // wait for callRen
 ## A2uiSurfaceStore
 
 Options: `catalogs`, `onAction`, `onError`, `onOutbound`, `agentCallTimeoutMs` (default 30000),
-`strict` (default true; false = structure-only validation).
+`strict` (default true; false = structure-only validation), `deferTopology` (default false; see below).
 
 | Member | Purpose |
 | --- | --- |
 | `process(messages, { userActivated? })` | Feed one message or a batch; sync |
 | `processAsync(...)` | Same, but awaits `callRendererFunction` |
+| `checkTopology(surfaceIds?)` | Strict whole-tree re-check after `deferTopology` |
 | `getRoot(surfaceId)` / `hasSurface(id)` / `surfaceIds` | Read the rendered tree |
 | `subscribeSurface(id, fn)` | Tree replaced / changed |
 | `subscribeActions(fn)` | Every action, regardless of surface |
@@ -71,6 +72,17 @@ Options: `catalogs`, `onAction`, `onError`, `onOutbound`, `agentCallTimeoutMs` (
 An adapter renders `getRoot(surfaceId)` and re-renders on `subscribeSurface`. Component props are read
 with `readNodeProps(node.props)` → `{ values, setters }`; only top-level dynamic props get setters.
 Never keep a local copy of a bound value: write through `setters[key](value)`.
+
+### Streaming agents
+
+`updateComponents` / `updateDataModel` grow as the model writes. With the default whole-tree check,
+an early frame that names a not-yet-generated child is rejected as a whole, so the surface only shows
+up on the last message. Set `deferTopology: true` and call `checkTopology()` when the agent's block
+closes: delivery then applies under in-progress rules (dangling refs, missing root and orphans
+allowed; unknown components still rejected), and the final call re-checks the whole tree strictly.
+Orphans are only reported for components added or replaced since the last check — the protocol has no
+message that removes one component, so a rewritten parent always leaves some behind.
+`createSurface` stays strict either way. Failures reach `onError` and are never rolled back.
 
 ## Binding, validation, children
 
@@ -135,6 +147,14 @@ Rules that are easy to get wrong:
    catalog functions default to `rendererOnly`.
 5. Agent-call timeouts, cancellations and transport errors reach `onError` through the per-surface
    subscription — a store-level `errorHandler` would not see them.
+
+## Geometry defaults
+
+A2UI 1.0 `Row` / `Column` / `List` have no `gap` and `Card` has no padding, so the renderer must
+supply a minimum or everything is flush. `STACK_GAP` (12px, `--a2ui-gap`), `cardStyle()`
+(`--a2ui-card-padding` / `-border-width` / `-style` / `-color` / `-radius`) and `errorSlotStyle()`
+(one line of body text) are shared by all six adapters. Always behind a CSS variable, no design
+tokens. The error slot is reserved even when empty so live `@checks` messages cannot reflow the field.
 
 ## Boundaries
 

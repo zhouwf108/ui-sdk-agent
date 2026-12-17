@@ -22,17 +22,16 @@ The compact API reference for LLMs / agents is in [`docs/llms.txt`](./docs/llms.
 
 | Import | Contents |
 | --- | --- |
-| `@ui-sdk-a2ui/core` | `A2uiSurfaceStore`, `ComponentRegistry`, binding and validation helpers, `toWireMessage()`, `A2uiRenderError` |
+| `@ui-sdk-a2ui/core` | `A2uiSurfaceStore`, `ComponentRegistry`, binding and validation helpers, `toWireMessage()`, `A2uiRenderError`, `STACK_GAP` / `cardStyle()` / `errorSlotStyle()` (minimal geometry defaults) |
 | `@ui-sdk-a2ui/core/catalog` | `createUiSdkCatalog()`, `uiSdkCatalog`, `uiSdkCatalogJson()`, `UI_SDK_CATALOG_ID` |
 | `@ui-sdk-a2ui/core/catalog.json` | The basic catalog as JSON, for loading directly on the agent side |
 
 ## Usage (without any UI framework)
 
 ```ts
-import { A2uiSurfaceStore, ComponentRegistry, toWireMessage } from "@ui-sdk-a2ui/core"
+import { A2uiSurfaceStore, toWireMessage } from "@ui-sdk-a2ui/core"
 
 const store = new A2uiSurfaceStore({
-  registry,
   onOutbound: (message) => socket.send(JSON.stringify(toWireMessage(message))),
   onError: (issue) => console.warn(issue.code, issue.message),
 })
@@ -42,11 +41,44 @@ store.process([
   { version: "1.0", updateComponents: { surfaceId: "main", components: [/* … */] } },
 ])
 
-const surface = store.getSurface("main")
-console.log(surface?.dataModel)
+const root = store.getRoot("main")
+console.log(store.readData("main", "/name"))
 ```
 
-The adapter bridges `surface` changes into its own reactivity (Vue uses `effect` + `shallowRef`).
+The adapter bridges surface changes into its own reactivity (Vue uses `effect` + `shallowRef`).
+
+## With a streaming agent
+
+`updateComponents` and `updateDataModel` are growing messages: the agent-side parser lets them
+lengthen chunk by chunk as the model writes. An intermediate state is necessarily incomplete — an
+early `root` names children that have not been generated yet, and rewriting a parent leaves the old
+components in place (the protocol has no message that removes a single component).
+
+By default every message is checked as a whole tree, so such frames are rejected outright and the
+surface only appears on the last message. For a streaming agent, turn on `deferTopology` and call
+`checkTopology()` when the agent's block closes:
+
+```ts
+const store = new A2uiSurfaceStore({ deferTopology: true, onError: (issue) => report(issue) })
+
+// Deliver every frame: updateComponents / updateDataModel apply under in-progress rules
+store.process(message)
+
+// Re-check once the block closes (or the turn ends)
+store.checkTopology(done.surfaces)
+```
+
+The two phases match `RendererState` in `@a2ui/agent`:
+
+| Phase | Dangling refs | Missing root | Changed component unreachable | Unknown component |
+| --- | --- | --- | --- | --- |
+| Delivery (`deferTopology`) | allowed, rendered as a placeholder | allowed | allowed | **rejected** |
+| `checkTopology()` | **error** | **error** | **error** | — |
+
+`createSurface` is atomic (creating the same surface twice fails), so it is still checked as a whole
+tree even with `deferTopology`. Old components left behind by a rewritten parent are **not** errors:
+`checkTopology()` only asks whether the components added or replaced since the last check are
+reachable. Failures go to `onError` and are not rolled back — the renderer already received them.
 
 ## Capability negotiation
 
@@ -127,6 +159,34 @@ type Hooks = A2uiHostHooks<unknown>
 state is yours to render natively". The renderer ships no Markdown parser and never invents a
 placeholder from the first letter of `description`.
 
+
+## Minimal geometry defaults
+
+A2UI 1.0 containers are structural only: `Row` / `Column` / `List` have `children` / `justify` /
+`align` / `weight` and no `gap` or `padding`; `Card` has only `child` and `weight`. "How much space
+goes between rows" is not expressible by the model at all, so a renderer that supplies no default
+stacks every field flush. `src/defaults.ts` holds that fallback; all six adapters read the same one,
+so switching frameworks never changes spacing:
+
+| Export | Purpose | Variable |
+| --- | --- | --- |
+| `STACK_GAP` | `gap` on `Row` / `Column` / `List`, `calc(var(--ui-spacing, .25rem) * 3)` i.e. 12px | `--a2ui-gap` |
+| `cardStyle()` | `Card` padding, border, radius | `--a2ui-card-padding`, `--a2ui-card-border-{width,style,color}`, `--a2ui-card-radius` |
+| `errorSlotStyle()` | `min-height` of the field error slot, one line of body text | follows `--ui-font-size` / `--ui-line-height` |
+
+The rule is "geometry only where the component is unusable without it", no design tokens:
+background, font and colour stay with the host. Each value sits behind an `--a2ui-*` variable, so one
+line takes over or turns it off (`--a2ui-gap: 0`). Fallbacks are anchored to `@ui-sdk/core`'s
+`--ui-*`, so they hold with or without `web.css`; the border-colour fallback only applies when
+`web.css` is absent.
+
+The error slot is **always present**: `@checks` is evaluated live, and without a reserved slot every
+message reflows the field and any `align: "center"` row. With an empty line always there, only the
+text changes and the height stays put.
+
+`cardStyle()` writes `border-width` / `border-style` / `border-color` instead of the `border`
+shorthand: with a `var()` inside the shorthand, some CSSOM implementations (jsdom included) drop the
+whole declaration.
 
 ## Hard constraint
 
