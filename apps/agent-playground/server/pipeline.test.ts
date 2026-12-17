@@ -220,6 +220,77 @@ describe("服务端管线", () => {
     expect(String(updated[0].updateDataModel.value)).toContain("EXP-2026-0417")
   })
 
+  it("动作里带着数据模型：模型能看到用户已经填好的值", async () => {
+    const { catalogs, session, events, send } = connected()
+    const prompts: { role: string; content: string }[][] = []
+    const base = scriptedModel()
+    const model = {
+      ...base,
+      async *stream(messages: { role: string; content: string }[], options = {}) {
+        prompts.push(messages)
+        yield* base.stream(messages as never, options)
+      },
+    }
+
+    await runTurn({
+      session,
+      catalogs,
+      model: model as never,
+      modelName: "capture",
+      turn: {
+        kind: "action",
+        action: { surfaceId: "chat-1", name: "removeDictItem", context: { index: 0 } },
+        // 渲染器按 `createSurface.sendDataModel` 带回的那份（协议里 rendererDataModel 的形状）。
+        dataModel: {
+          version: "1.0",
+          surfaces: {
+            "chat-1": {
+              dict: { code: "sys_user_sex" },
+              items: [
+                { label: "男", value: "1" },
+                { label: "女", value: "2" },
+              ],
+            },
+          },
+        },
+      },
+      send,
+    })
+
+    const user = prompts.at(-1)?.at(-1)
+    expect(user?.content).toContain("removeDictItem")
+    expect(user?.content).toContain('"男"')
+    // 关键：没被这个动作提到的行也在里面，模型整份写回时才有东西可保留。
+    expect(user?.content).toContain('"女"')
+    expect(events.length).toBeGreaterThan(0)
+  })
+
+  it("动作没带数据模型时，不编一段空快照给模型", async () => {
+    const { catalogs, session, send } = connected()
+    const prompts: { role: string; content: string }[][] = []
+    const base = scriptedModel()
+    const model = {
+      ...base,
+      async *stream(messages: { role: string; content: string }[], options = {}) {
+        prompts.push(messages)
+        yield* base.stream(messages as never, options)
+      },
+    }
+
+    await runTurn({
+      session,
+      catalogs,
+      model: model as never,
+      modelName: "capture",
+      turn: { kind: "action", action: { surfaceId: "chat-1", name: "cancel" } },
+      send,
+    })
+
+    const user = prompts.at(-1)?.at(-1)
+    expect(user?.content).toContain("（没有附带数据）")
+    expect(user?.content).not.toContain("当前界面的数据模型")
+  })
+
   it("自建 catalog 的场景真的产出了自建组件，且 surface 用的就是那个 catalogId", async () => {
     const { catalogs, session, events, send } = connected()
 

@@ -113,6 +113,16 @@ AGENT_LLM_MODELS=qwen4-max,glm-5.4,kimi-k3.1-pro
 RFC 6901 指针，`-` 会被渲染器以 `non-numeric segment` 拒掉 —— 正确写法是整份写回
 `path: "/items"` + 完整数组，这条规则已经写进系统提示。
 
+## 动作要带上数据模型
+
+`/api/action` 除了 `action` 还会带 `dataModel`。`createSurface.sendDataModel` 为真时，渲染器
+本来就得把数据模型随动作交回去 —— 协议里的形状是 `rendererDataModel` 的 `{ version, surfaces }`；
+官方 `@a2ui/agent` 0.4.0 还不消费那条消息，所以这里先把它作为请求体的一等字段，服务端再把它
+讲给模型听（`server/turn.mjs` 的 `actionToUserMessage`）。
+
+不带这一步的后果很具体：用户删第 0 行，动作里只有 `index=0`，模型写回整份 `/items` 时凭上下文
+重编一个数组，用户已经填好的第 2 行就被空值覆盖了。
+
 ## 端点
 
 | 方法 | 路径 | 作用 |

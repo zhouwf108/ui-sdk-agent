@@ -147,6 +147,12 @@ export async function handleAction(action: A2uiAction): Promise<void> {
   const assistant = pushAssistant()
 
   // context 已经在渲染器里按 {"@path": ...} 展开成了真实值，原样发给 agent 即可。
+  //
+  // 还要把数据模型一起带上：协议里 `createSurface.sendDataModel` 的语义就是「渲染器把
+  // 数据模型随动作带回来」，官方的消息形状是 `rendererDataModel`（`{ version, surfaces }`）。
+  // 不带的话 agent 只看得到 context（比如删行只有一个 index），它写回整份列表时无从知道
+  // 其它行用户填了什么，就会用空值覆盖掉。
+  const dataModel = currentDataModel()
   await run("/api/action", {
     conversationId: conversationId.value,
     action: {
@@ -155,9 +161,24 @@ export async function handleAction(action: A2uiAction): Promise<void> {
       sourceComponentId: action.sourceComponentId,
       context: action.context ?? {},
     },
+    ...(dataModel ? { dataModel } : {}),
     capabilities: rendererCapabilities().payload,
     model: selectedModel.value,
   }, assistant, "action", label)
+}
+
+/**
+ * 渲染器当前的数据模型快照（`createSurface.sendDataModel` 为真的 surface 才有）。
+ *
+ * `getRendererDataModel()` 在多个 surface 协议版本冲突时会抛，这里不让它把动作本身弄挂：
+ * 拿不到就是没得带，比整条动作发不出去好。
+ */
+function currentDataModel(): Record<string, unknown> | undefined {
+  try {
+    return a2ui.store.getRendererDataModel()
+  } catch {
+    return undefined
+  }
 }
 
 /**

@@ -161,7 +161,10 @@ async function handleAction(request, response, payload) {
     catalogs,
     model,
     modelName: model.resolve(payload.model),
-    turn: { kind: "action", action: payload.action ?? {} },
+    // 协议里 `sendDataModel` 的语义是「渲染器把数据模型随动作带回来」，官方信道是
+    // `rendererDataModel`（`{ version, surfaces }`）。`@a2ui/agent` 0.4.0 还不吃这条
+    // 消息，所以这里先作为请求体里的一等字段随动作一起给模型看。
+    turn: { kind: "action", action: payload.action ?? {}, dataModel: payload.dataModel },
     send: stream.send,
     isAborted: () => stream.closed,
   })

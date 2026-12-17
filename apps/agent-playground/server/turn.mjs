@@ -39,7 +39,10 @@ const ROLE = `你是嵌在业务系统里的界面 agent。回答用中文，简
 - 改列表要整份写回：{"updateDataModel":{"surfaceId":"x","path":"/items","value":[旧项..., 新项]}}；
   /items/- 这种 JSON Patch 的追加写法协议不支持，会被渲染器拒掉。
 - @checks 引用的字段必须在数据模型里先有值（哪怕空字符串 / 空数组）。改已有界面的结构时，
-  同一个块里先发 updateDataModel 把新字段初始化，再发 updateComponents 引用它们。`
+  同一个块里先发 updateDataModel 把新字段初始化，再发 updateComponents 引用它们。数组里每一行
+  都要带上该行 @checks 引用的字段 —— 校验函数拿到 undefined 会在渲染端报 EXPRESSION_ERROR。
+- 整份写回数组（增/删行）时，其它行用户已经填过的值必须原样保留：动作消息里会带当前数据模型，
+  照它改，不要自己重编一份，否则用户的输入会被空值覆盖。`
 
 /**
  * 界面块里的进度上报间隔。
@@ -55,7 +58,7 @@ const PROGRESS_INTERVAL_MS = 250
  * @param {import("@a2ui/agent").CatalogApi[]} options.catalogs 本轮协商出的活动 catalog
  * @param {object} options.model
  * @param {string} options.modelName
- * @param {{ kind: "chat" | "action", text?: string, action?: unknown }} options.turn
+ * @param {{ kind: "chat" | "action", text?: string, action?: unknown, dataModel?: unknown }} options.turn
  * @param {(event: string, data: unknown) => void} options.send
  * @param {() => boolean} [options.isAborted]
  */
@@ -68,7 +71,7 @@ export async function runTurn({ session, catalogs, model, modelName, turn, send,
     processor.promptSnippet,
   ].join("\n\n")
 
-  const userContent = turn.kind === "action" ? actionToUserMessage(turn.action) : String(turn.text ?? "")
+  const userContent = turn.kind === "action" ? actionToUserMessage(turn.action, turn.dataModel) : String(turn.text ?? "")
   const messages = [{ role: "system", content: system }, ...session.history, { role: "user", content: userContent }]
 
   send("meta", {
@@ -198,7 +201,7 @@ export async function runTurn({ session, catalogs, model, modelName, turn, send,
  * 这不是协议消息，是**产品层**的选择：A2UI 只规定了 action 信封长什么样，
  * 把它转成一句自然语言（或者原样塞进 user 消息）由 agent 决定。
  */
-function actionToUserMessage(action) {
+function actionToUserMessage(action, dataModel) {
   const name = String(action?.name ?? "")
   const context = action?.context ?? {}
   const entries = Object.entries(context)
@@ -207,10 +210,22 @@ function actionToUserMessage(action) {
       ? "（没有附带数据）"
       : entries.map(([key, value]) => `  ${key}=${formatValue(value)}`).join("\n")
 
+  // `dataModel` 是渲染器按协议 `rendererDataModel`（`{ version, surfaces }`）的形状带回来的
+  // 数据模型。只讲这个 surface 的那一份：动作发生在哪张界面，模型改的就是哪张。
+  const surfaceId = String(action?.surfaceId ?? "")
+  const current = dataModel && typeof dataModel === "object" ? dataModel.surfaces?.[surfaceId] : undefined
+
   return [
-    `用户在界面上操作了：${name}（surfaceId=${String(action?.surfaceId ?? "")}）。`,
+    `用户在界面上操作了：${name}（surfaceId=${surfaceId}）。`,
     "随动作带回的数据：",
     detail,
+    ...(current === undefined
+      ? []
+      : [
+          "",
+          `当前界面的数据模型（用户已经填进去的值都在这里。整份写回时必须原样保留没提到的字段，不能拿空值覆盖）：`,
+          JSON.stringify(current, null, 2),
+        ]),
     "请按业务含义继续：需要的话改这张界面的数据模型，不要重建界面。",
   ].join("\n")
 }
