@@ -86,6 +86,12 @@
   丢掉重复的那份）。`apps/agent-playground` 现在是在宿主侧自己剥掉再发（`rendererCapabilities()`），
   说明这道口该由包来收：`includeInlineCatalogs` 只带**非内置**的 catalog，或另给一个
   `includeCatalogs: [...]` 白名单。
+- `revealOf` 的宿主开关：beta.3 的口径是「用户写过、或 agent 预填了内容才显示校验」（`touched` +
+  `hasFieldContent`），提交级校验交给 agent。业务若需要「点提交后把所有字段一次性标红」，协议里没有
+  touched / dirty 字段可以表达，只能二选一：agent 收到 action 后自己回写提示（现在的能力就够），或
+  渲染器给宿主一个选项（例如 `createA2ui({ revealValidation: "touched" | "always" })`）。
+  倾向后者作为 beta.4 候选，但先要确认它不会变成「渲染器替业务判提交」的滑梯 —— `always` 只影响展示，
+  不产生校验结果，也不拦截 action。
 - ~~v0.9.1 兼容分支~~ → **不做**（2026-12-16 决定，理由见 `docs/a2ui-beta3-plan.md` §3）
 
 #### 已在 `0.1.0-beta.2` 完成
