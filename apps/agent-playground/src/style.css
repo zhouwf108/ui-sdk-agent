@@ -47,15 +47,17 @@
   }
 }
 
-@layer base {
-  :root {
-    /* 组件 token 用 light-dark() 取色，不写死就会跟着系统的深色模式翻过去。 */
-    color-scheme: light;
-    /* web.css 出厂的 --ui-radius 是 0（直角）；六个 a2ui demo 都覆盖成 0.6rem，
-       这里跟上，否则 surface 里的输入框 / 按钮会和卡片、对话气泡的圆角打架。 */
-    --ui-radius: 0.6rem;
-  }
+/* 这两条必须写在层外。web.css 自己声明了 `color-scheme: light dark` 和 `--ui-radius: 0`，
+ * 而它整个文件都在 `layer(components)` 里；层里的声明永远压不过层外的，反过来却被层序压着
+ * （components 在 base 之后）。写进 `@layer base` 就会输给 web.css —— 系统是深色时
+ * `light-dark()` 全部取深色值，页面里的组件就成了 dark 模式；半径也会被打回 0。
+ * 六个 demo 与 `apps/web` 都是这么处理的。 */
+:root {
+  color-scheme: light;
+  --ui-radius: 0.6rem;
+}
 
+@layer base {
   html,
   body,
   #app {

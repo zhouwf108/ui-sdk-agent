@@ -53,6 +53,12 @@ with your app's CSS or Tailwind CSS）。所以试验台的外壳全部用 Tailw
 - 顺序是 `theme → base → components → utilities`。调换后要么构件样式盖住工具类，要么反过来
   `web.css` 的默认皮肤失效。
 
+有一条容易踩的分界线：**`color-scheme` 和 `--ui-radius` 必须写在层外**（`src/style.css` 里那个
+顶层 `:root`）。`web.css` 自己声明了 `color-scheme: light dark` 和 `--ui-radius: 0`，而它整体在
+`layer(components)` 里；层里的声明压不过层外的，但会压过 `@layer base`（components 在 base 之后）。
+写进 base 的后果是：浅色系统下看着正常，一换深色系统，`light-dark()` 全部取深色值，页面里的组件
+直接变成 dark 模式，输入框圆角也回到直角。`src/app/theme.test.ts` 会检查这一点。
+
 只有两段样式不在 Tailwind 里：打字机光标的闪烁与「正在生成」三个点的节奏（`src/style.css` 里的
 `@keyframes`），这两个节奏是实测调出来的，Tailwind 自带的 `animate-*` 对不上。
 
