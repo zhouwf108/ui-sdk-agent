@@ -47,8 +47,8 @@ export type {
 } from "./catalog-build"
 export { CONTRACT_COMMON_PROPS, assertComponentContract, componentContract } from "./contract"
 export type { A2uiComponentContract } from "./contract"
-export { accessibilityOf, ariaAttributesOf, validationOf } from "./validation"
-export type { ValidationView } from "./validation"
+export { accessibilityOf, ariaAttributesOf, revealOf, validationOf } from "./validation"
+export type { ValidationReveal, ValidationView } from "./validation"
 export {
   MAX_RENDER_DEPTH,
   childNodeOf,
@@ -70,6 +70,7 @@ export {
   asNumber,
   asStringList,
   asText,
+  hasFieldContent,
   invalidOf,
   isoBound,
   writeBack,

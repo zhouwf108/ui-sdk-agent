@@ -2,6 +2,13 @@
 
 ## 0.1.0-beta.3
 
+- 新增 `revealOf(validation, touched, value)` / `hasFieldContent(value)`：`@checks` 的求值结果不等于
+  「该不该显示」。协议里没有 touched / dirty，web_core 对空串实时求值就是失败，渲染器原样透传会让
+  agent 刚生成、用户还没碰过的空表单开局全红。规则是 `valid` 一律隐藏；`!touched` 且字段没有内容时
+  隐藏（`invalid: undefined`、`message: undefined`）；其余才给 `{ invalid: true, message: errors[0] }`。
+  `touched` 由各适配器在用户真的往这个字段写值时置位（不是 blur、不是原生 change）；agent 预填了非空
+  但不合法的值仍然立刻提示，靠的就是 `hasFieldContent`（字符串 trim 后非空、有限数字、`true`、非空
+  数组为真）。`valid` / `errors` 保留原始求值结果，提交级校验仍由 agent 拿完整 dataModel 自己判断
 - 新增 `invalidFieldStyle(invalid)`：`@checks` 失败时补齐底座漏掉的两处 invalid 样式 ——
   数字框 `[data-slot="number-input-control"]` 在 `web.css` 里没有 `[data-invalid]` 分支（必填只红
   提示文字，边框一路是 `--ui-input`），日期 / 时间 / 密码这类「一个盒子包自己零件」的控件有红边、

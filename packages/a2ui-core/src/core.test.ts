@@ -18,8 +18,10 @@ import {
   videoStyle,
 } from "./defaults"
 import { ICON_NAMES, ICON_PATHS, iconPathOf } from "./icons"
+import { hasFieldContent } from "./inputs"
 import { listStyle, stackStyle, withWeight } from "./layout"
 import { A2uiSurfaceStore } from "./surface"
+import { revealOf, validationOf } from "./validation"
 import type { A2uiAction } from "./types"
 
 function textOf(node: ComponentNode | undefined): unknown {
@@ -366,6 +368,36 @@ describe("A2uiSurfaceStore", () => {
     const { store } = surface([{ id: "root", component: "Text", text: "fixed" }])
     expect(readNodeProps(peekValue(store.getRoot("main")!.props)).setters.text).toBeUndefined()
     store.dispose()
+  })
+
+  it("空字段的 @checks 失败不立刻显示，写过值或本身有内容才显示", () => {
+    const validation = validationOf({ isValid: false, validationErrors: ["请填写金额"], value: "" })
+    expect(validation.valid).toBe(false)
+
+    // 刚生成的空表单：没碰过、没内容 → 不红、不出文案。
+    expect(revealOf(validation, false, "")).toEqual({ invalid: undefined, message: undefined })
+    // 用户写过（哪怕又清空了）→ 显示。
+    expect(revealOf(validation, true, "")).toEqual({ invalid: true, message: "请填写金额" })
+    // agent 预填了一个不合法但非空的值 → 立刻显示。
+    expect(revealOf(validation, false, "12")).toEqual({ invalid: true, message: "请填写金额" })
+
+    // 校验通过后一律不显示，哪怕已经碰过。
+    const ok = validationOf({ isValid: true, validationErrors: [] })
+    expect(revealOf(ok, true, "12")).toEqual({ invalid: undefined, message: undefined })
+  })
+
+  it("hasFieldContent 只把真空值当成没有内容", () => {
+    expect(hasFieldContent("")).toBe(false)
+    expect(hasFieldContent("  ")).toBe(false)
+    expect(hasFieldContent([])).toBe(false)
+    expect(hasFieldContent(false)).toBe(false)
+    expect(hasFieldContent(null)).toBe(false)
+    expect(hasFieldContent(undefined)).toBe(false)
+
+    expect(hasFieldContent("a")).toBe(true)
+    expect(hasFieldContent(0)).toBe(true)
+    expect(hasFieldContent(true)).toBe(true)
+    expect(hasFieldContent(["normal"])).toBe(true)
   })
 })
 

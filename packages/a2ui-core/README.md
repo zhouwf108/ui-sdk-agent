@@ -189,6 +189,17 @@ A2UI 1.0 的容器只有结构语义：`Row` / `Column` / `List` 有 `children` 
 错误槽是**常驻**的：`@checks` 实时求值，槽不留高度时提示一出现，字段和 `align: "center"` 的行
 都会跟着重排。常驻空行后只换文本，高度不变。
 
+校验结果**不直接透给部件**，先过一道 `revealOf(validation, touched, value)`：协议里只有
+`@checks` 的求值结果，没有「用户碰过没有」，而 agent 刚生成的表单里 required 字段全是空串，
+求值当场失败 —— 原样透出去就是一张一出来全红、全带「请填写」的空表单。规则是两件：
+
+- `touched`：用户在这个字段上写过值（各适配器的节点视图在 `set()` 里置位）；
+- 字段本身有内容（`hasFieldContent`）：agent 预填了一个不合法但非空的值，应当立刻提示。
+
+两者都不满足就返回 `invalid: undefined`、`message: undefined`，`valid` / `errors` 仍是原始结果。
+提交级校验不在这里 —— agent 拿到 action 后自己决定（它能看到完整 dataModel）。六个适配器的
+节点视图都暴露 `touched` / `invalid` / `message` 三个派生字段，字段组件只消费后两个。
+
 校验失败的描边同理分两类：裸 `input` / `textarea` 在 `web.css` 里有完整的 `[data-invalid]` 分支
 （红边 + 20% 红环），渲染器一个字都不写；`number-input-control` 没有这个分支，日期 / 时间 /
 密码这类「盒子包零件」的控件虽然有红边，但聚焦时固定画 `outline: 4px solid var(--ui-ring)`，

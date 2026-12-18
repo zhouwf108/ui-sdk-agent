@@ -60,6 +60,20 @@ export function invalidOf(valid: boolean): true | undefined {
   return valid ? undefined : true
 }
 
+/**
+ * 字段当前有没有内容。
+ *
+ * 只用于决定「校验提示要不要显示」：agent 预填了一个值却不合法时应当立刻提示，
+ * 空字段则等用户先碰一下。空串、空数组、`false`、`null` / `undefined` 都算没有内容。
+ */
+export function hasFieldContent(value: unknown): boolean {
+  if (typeof value === "string") return value.trim() !== ""
+  if (typeof value === "number") return Number.isFinite(value)
+  if (typeof value === "boolean") return value
+  if (Array.isArray(value)) return value.length > 0
+  return value != null
+}
+
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}(?:[T ].*)?$/
 const ISO_TIME = /^\d{2}:\d{2}(?::\d{2})?$/
 

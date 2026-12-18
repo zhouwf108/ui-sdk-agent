@@ -1,10 +1,19 @@
 import type { A2uiAccessibility, A2uiProps, A2uiValidationResult, A2uiValidationSeverity } from "./types"
+import { hasFieldContent } from "./inputs"
 
 export interface ValidationView {
   valid: boolean
   errors: string[]
   results: A2uiValidationResult[]
 }
+
+/** 校验提示的展示视图：没到该提示的时候是 `undefined`，既不写内联样式也不出文案。 */
+export interface ValidationReveal {
+  invalid: true | undefined
+  message: string | undefined
+}
+
+const HIDDEN_REVEAL: ValidationReveal = { invalid: undefined, message: undefined }
 
 const EMPTY_VALIDATION: ValidationView = { valid: true, errors: [], results: [] }
 const SEVERITIES: readonly A2uiValidationSeverity[] = ["error", "warning", "info"]
@@ -48,6 +57,25 @@ export function validationOf(values: A2uiProps): ValidationView {
 
   const valid = typeof values.isValid === "boolean" ? values.isValid : errors.length === 0
   return { valid, errors, results }
+}
+
+/**
+ * 字段此刻该不该显示校验失败。
+ *
+ * 协议里只有 `@checks` 的求值结果，没有「用户碰过没有」：刚生成的表单里 required 字段
+ * 全是空串，求值当场失败；把结果原样透给部件，就是一张一出来全红、全带「请填写」的空表单。
+ * 这里按两件事决定：
+ *
+ * - `touched`：用户在这个字段上写过值（各适配器在 `set()` 里置位）；
+ * - 字段本身有内容（`hasFieldContent`）：agent 预填的值不合法时应当立刻提示。
+ *
+ * 两者都不满足就先不提示，`valid` / `errors` 仍是原始求值结果。提交级校验不在这里 ——
+ * 那是 agent 拿到 action 之后自己的事。
+ */
+export function revealOf(validation: ValidationView, touched: boolean, value: unknown): ValidationReveal {
+  if (validation.valid) return HIDDEN_REVEAL
+  if (!touched && !hasFieldContent(value)) return HIDDEN_REVEAL
+  return { invalid: true, message: validation.errors[0] }
 }
 
 /**

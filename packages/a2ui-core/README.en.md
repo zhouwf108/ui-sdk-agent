@@ -202,6 +202,21 @@ The error slot is **always present**: `@checks` is evaluated live, and without a
 message reflows the field and any `align: "center"` row. With an empty line always there, only the
 text changes and the height stays put.
 
+Validation results are **not passed to the components as-is**: they go through
+`revealOf(validation, touched, value)` first. The protocol carries only the `@checks` result, never
+"has the user touched this field", and a freshly generated form has empty required fields whose
+checks fail immediately — forwarding that verbatim paints an all-red form with "required" under
+every field the moment it appears. Two things decide the reveal:
+
+- `touched`: the user wrote to this field (each adapter's node view sets it inside `set()`);
+- the field has content (`hasFieldContent`): an agent-prefilled value that fails checks should
+  surface right away.
+
+When neither holds the result is `invalid: undefined` / `message: undefined`; `valid` / `errors`
+still carry the raw outcome. Submit-level validation is not here — the agent decides once it receives
+the action, with the whole dataModel in hand. All six node views expose `touched` / `invalid` /
+`message`; field components consume the latter two.
+
 `cardStyle()` / `buttonStyle()` write `border-width` / `border-style` / `border-color` instead of the
 `border` shorthand: with a `var()` inside the shorthand, some CSSOM implementations (jsdom and Chromium)
 drop the **whole inline style attribute** — not just the border: `padding` and `background` vanish with
