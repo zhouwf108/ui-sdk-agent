@@ -52,6 +52,10 @@ pnpm -r --filter "./packages/a2ui-*" test
 foreach ($d in @("a2ui-vue-demo","a2ui-react-demo","a2ui-svelte-demo","a2ui-solid-demo","a2ui-angular-demo","a2ui-web-demo")) {
   pnpm --filter "@ui-sdk-example/$d" test
 }
+# demo 生产构建：模板 / 装饰器 / 插件链路的问题只有这一步才会暴露
+foreach ($d in @("a2ui-vue-demo","a2ui-react-demo","a2ui-svelte-demo","a2ui-solid-demo","a2ui-angular-demo","a2ui-web-demo")) {
+  pnpm --filter "@ui-sdk-example/$d" build
+}
 pnpm check
 ```
 
@@ -198,17 +202,22 @@ git status --short            # 仍为空
 
 ---
 
-## 本轮：`0.1.0-beta.2` 与 `beta.1` 的差异
+## 本轮：`0.1.0-beta.3` 与 `beta.2` 的差异
 
-- **七个包全部 bump**：core 新增能力协商 API、把 `inputs` / `layout` / `tabs` 收进 core，六个适配器
-  都改了宿主钩子与上游依赖，所以这一轮没有"跳过已发布包"的情况，七个 tag 都是新的。
-- **上游集体升到 `@ui-sdk/*` beta.25**：适配器与六个 demo 引用的上游版本必须一致，`check:deps` 会拦。
-  beta.25 把 `--ui-ring` 从 `oklch(0.913 0 0)` 改成 `oklch(0.55 0 0)`，demo 里聚焦描边与弹窗观感会变，
-  发布前人工过一眼。
-- **新增公开 API**：`@ui-sdk-a2ui/core` 的 `getRendererCapabilities` / `getRendererDataModel` /
-  `addCatalog` / `Catalog.derive` / `A2uiHostHooks`；六个适配器的 `createA2ui` 都接受
-  `renderText` / `renderMediaFallback`。检查发布清单时留意新增文件（`host.ts`、`mediaFallback.ts`
-  等），tarball 文件数以 `check:publish` 输出为准，不写死在文档里。
+- **七个包全部 bump**：core 新增校验展示与一整组几何 helper，六个适配器的字段组件都改了校验展示、
+  部分组件补了内联几何，所以这一轮没有"跳过已发布包"的情况，七个 tag 都是新的。
+- **上游 `@ui-sdk/*` 不动**：仍是 `beta.25`。唯一升级的是 `@a2ui/web_core` 0.17 → 0.18（只在 core 声明）：
+  它的 `ExpressionParser` 要求 UAX #31 标识符、`ChoicePicker` 不再 `width:100%`（只作用于官方自定义
+  元素），两条判定与验收写在 `docs/a2ui-beta3-plan.md` 的 B1。
+- **新增公开 API**：core 的 `defineCatalog` / `catalogFromRegistry` / `assertCatalogMatchesRegistry`、
+  `componentContract` / `assertComponentContract`、`revealOf` / `hasFieldContent`，以及
+  `invalidFieldStyle` / `stackGap` / `buttonStyle` / `captionStyle` / `imageVariantStyle` /
+  `videoStyle` / `chipsGroupStyle` / `chipStyle`；六个适配器多导出 `ComponentNode` 与三个 catalog
+  入口，节点视图多 `touched` / `invalid` / `message`。
+- **默认几何与校验时机变了**：`Row` / `Column` / `List` 默认 12px 间距、`Card` 默认内边距与 1px 描边、
+  字段下方预留一行错误槽、空字段开局不再显示红边（用户写过才提示）。全部挂在 `--a2ui-*` 变量后面，
+  宿主一行 CSS 即可接管或关掉；发布前用六个 demo 目测一遍表单密度、聚焦描边与校验提示。
+- **发布前多一步**：demo 除了 `test` 还要逐个 `build`，模板与插件链路的错误只在这一步暴露。
 
 ---
 
