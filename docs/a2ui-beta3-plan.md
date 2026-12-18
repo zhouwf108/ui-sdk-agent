@@ -119,6 +119,8 @@ beta.2 是「能力协商 + 宿主钩子」的一版，把协议里的欠账补�
 | B7.4 | `Column` 补 `width: 100%`，但**带 `weight` 时不给**：铺满会让每项 flex-basis 都是满宽、剩余空间为负，走按 basis 等比收缩，`Row` 里 2:1 的列会渲染成 1:1 | core 一条：`stackStyle({ weight: 2 }, "column").width` 为 `undefined` |
 | B7.5 | 描边一律写 `border-width` 长写。实测（Svelte 端）：`border` 简写里带 `var()` 时 Chromium 的 CSSOM 会把**整条内联样式属性**丢掉，`padding` / `background` 一起消失 | core 一条：`borderless` / `cardStyle()` 不含 `border` 键 |
 | B7.6 | 文档：七份 README 补五行变量表，并写明 `Card` 的 `padding` 是内联样式（宿主类选择器不生效）、`borderless` 在 `web.css` 里改不动；六个 demo 的 `style.css` 改走变量 | 评审可读；demo 观感不变 |
+| B7.7 | `invalidFieldStyle(invalid)`：底座的 invalid 分支只有一半 —— 裸 `input` / `textarea` 有 `[data-invalid]`（红边）并把全局 4px 环染成 20% 红；数字框 `[data-slot="number-input-control"]` **没有 invalid 分支**（必填只红提示文字），日期 / 时间 / 密码这类「盒子包零件」的控件有红边、但聚焦时固定画 `outline: 4px solid var(--ui-ring)` 实心灰环，把 1px 红边淹掉（看起来「一聚焦反而变黑」）。后两类由渲染器补一次：红边 + 淡红环，颜色留 `--a2ui-invalid-border` | core 一条 + 六端各一条：invalid 时数字框 `border-color` 含 `--a2ui-invalid-border`、日期框 `outline-color` 含 `color-mix`；校验通过后内联值撤掉 |
+| B7.8 | 宿主 token：`agent-playground` 的 `:root` 补 `--ui-radius: 0.6rem`，与六个 demo 一致（`web.css` 出厂是 0，直角会和卡片、气泡的圆角打架） | 产物里 `--ui-radius:.6rem` 落在未分层 `:root` |
 
 不做：`Icon` 固定 24px、`Button` 自带 margin、`Card` 的 box-shadow / 底色 —— 这些是宿主的设计决策，不是「协议字段落不了地」。
 
