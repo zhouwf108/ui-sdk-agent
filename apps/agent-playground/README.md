@@ -31,18 +31,37 @@ AGENT_LLM_MODELS=qwen4-max,glm-5.4,kimi-k3.1-pro
 所以整条链路在离线、CI、截图时都能跑，结果还确定。前端下拉里的模型列表来自 `/api/health`，
 `AGENT_LLM_MODELS` 的第一项是默认值。
 
-## 样式从哪来
+## 样式从哪来：Tailwind + ui-sdk 部件
 
-`src/style.css` 头两行是必须的：
+`@ui-sdk/vue` 的部件是 **unstyled** 的（官方 installation 文档：components are unstyled, style them
+with your app's CSS or Tailwind CSS）。所以试验台的外壳全部用 Tailwind 写，控件本身用 ui-sdk 的部件
+（`Button` / `Textarea` / `Select`），样式钩子统一是它们渲染出的 `data-slot`。
+
+`src/style.css` 的头三行是**顺序敏感**的：
 
 ```css
 @import "@ui-sdk/core/layer.css";
+@import "tailwindcss";
 @import "@ui-sdk/core/web.css" layer(components);
 ```
 
-`@ui-sdk/vue` 的部件只出**结构**（`data-slot` 那一套），颜色、边框、间距、聚焦态全在 `web.css` 里。
-漏掉这两行，`TextField` / `Button` / `DateTimeInput` 会退化成原生控件的样子 —— 看上去就像"没用 ui-sdk 的组件"，
-其实组件都在，只是没穿衣服。`layer.css` 先声明 `ui-sdk` 层，本文件里未分层的手写样式才压得住它。
+- `layer.css` 先声明 `ui-sdk` 层 —— 关闭的弹层要隐藏这类**行为样式**，少了会露馅；
+- `web.css` 是 ui-sdk 自带的默认皮肤，只给 A2UI 渲染出来的那批部件用（surface 里的 `TextField` /
+  `Button` / `DateTimeInput`）。放进 `layer(components)` 之后，**Tailwind 的 utilities 压得住它**，
+  外壳不需要 `!important`；而 `--ui-radius` 这类 token 仍然影响 surface 内部（这里和六个 demo 一样
+  覆盖成 `0.6rem`）；
+- 顺序是 `theme → base → components → utilities`。调换后要么构件样式盖住工具类，要么反过来
+  `web.css` 的默认皮肤失效。
+
+只有两段样式不在 Tailwind 里：打字机光标的闪烁与「正在生成」三个点的节奏（`src/style.css` 里的
+`@keyframes`），这两个节奏是实测调出来的，Tailwind 自带的 `animate-*` 对不上。
+
+### 为什么外壳也用 ui-sdk 的部件
+
+不是审美原因：只有真实部件才会进 `createAgent().snapshot()`。模型选择、新对话、场景切换、
+运行记录的每一行、输入框与发送按钮，都是 driver 看得见、能操作的目标 —— 这是「让 agent 操作
+试验台本身」的前置条件。`src/app/shell.test.ts` 钉住了这一点：有人把手写 `<button>` 加回来，
+它先亮。
 
 ## 一条消息的旅程
 
@@ -165,6 +184,8 @@ RFC 6901 指针，`-` 会被渲染器以 `non-numeric segment` 拒掉 —— 正
   动作轮只发 `updateDataModel`、多 catalog 并存、surfaceId 唯一、坏块不炸整轮（`afterRejectedBlock: "continue"` 产 `ErrorPart`）。
 - `src/scenarios/a2ui-chat/chat.test.ts`（jsdom）：假传输 + **真渲染器 + 真 Vue 挂载**，
   验"文本块 + surface 锚点"的顺序、组件真的渲染到 DOM、渐进更新只计一处、错误块只提示不清界面。
+- `src/app/shell.test.ts`（jsdom）：外壳控件必须是 ui-sdk 部件（`data-slot="button|textarea|select-trigger"`），
+  输入区仍是「发送」、空草稿禁用 —— 这条守的是「driver 能不能操作试验台自己」。
 
 ## 已知边界
 
