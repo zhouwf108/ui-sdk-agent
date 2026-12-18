@@ -14,7 +14,7 @@
 
 | Import | Contents |
 | --- | --- |
-| `@ui-sdk-a2ui/core` | store, registry, binding/validation/children helpers, outbound, errors, capability negotiation, custom catalog builders, adapter contract table, host hook types, geometry defaults (`STACK_GAP`, `cardStyle()`, `errorSlotStyle()`) |
+| `@ui-sdk-a2ui/core` | store, registry, binding/validation/children helpers, outbound, errors, capability negotiation, custom catalog builders, adapter contract table, host hook types, geometry defaults (`STACK_GAP`, `stackGap()`, `cardStyle()`, `errorSlotStyle()`, `invalidFieldStyle()`, `buttonStyle()`, `captionStyle()`, `imageVariantStyle()`, `videoStyle()`, `chipsGroupStyle()`, `chipStyle()`) |
 | `@ui-sdk-a2ui/core/catalog` | `createUiSdkCatalog`, `uiSdkCatalog`, `uiSdkCatalogJson`, `UI_SDK_CATALOG_ID` |
 | `@ui-sdk-a2ui/core/catalog.json` | basic catalog as JSON, for the agent side |
 
@@ -90,7 +90,7 @@ message that removes one component, so a rewritten parent always leaves some beh
 | --- | --- |
 | `readNodeProps` / `unwrapValue` | Resolve `{"@path"}` / `{"@call"}` / literals into values (+ setters) |
 | `stringProp` / `numberProp` / `enumProp` / `hasSetter` | Typed prop readers |
-| `accessibilityOf` / `ariaAttributesOf` / `validationOf` | `@accessibility` and `@checks` readers |
+| `accessibilityOf` / `ariaAttributesOf` / `validationOf` / `revealOf` / `hasFieldContent` | `@accessibility` and `@checks` readers; `revealOf` decides whether a failed check should be shown yet |
 | `childNodeOf` / `childNodesOf` / `childRefsOf` / `collectChildNodes` | `child` / `children` / `ChildList` |
 | `MAX_RENDER_DEPTH` | Recursion guard for adapters |
 | `ICON_NAMES` / `ICON_PATHS` / `iconPathOf` / `isIconName` | Built-in icon table |
@@ -151,10 +151,29 @@ Rules that are easy to get wrong:
 ## Geometry defaults
 
 A2UI 1.0 `Row` / `Column` / `List` have no `gap` and `Card` has no padding, so the renderer must
-supply a minimum or everything is flush. `STACK_GAP` (12px, `--a2ui-gap`), `cardStyle()`
-(`--a2ui-card-padding` / `-border-width` / `-style` / `-color` / `-radius`) and `errorSlotStyle()`
-(one line of body text) are shared by all six adapters. Always behind a CSS variable, no design
-tokens. The error slot is reserved even when empty so live `@checks` messages cannot reflow the field.
+supply a minimum or everything is flush. All of it lives here, is shared by all six adapters, and is
+always behind a CSS variable (no design tokens, no colors except the invalid border):
+
+| Helper | What it fills in | Variables |
+| --- | --- | --- |
+| `STACK_GAP` / `stackGap(kind)` | `Row` / `Column` / `List` gap, 12px | `--a2ui-{row,column,list}-gap` → `--a2ui-gap` |
+| `cardStyle()` | padding 16px, 1px border, `--ui-radius` | `--a2ui-card-padding` / `-border-{width,style,color}` / `-border-radius` |
+| `errorSlotStyle()` | one line of body text, reserved even when empty | ui-sdk font variables |
+| `invalidFieldStyle(invalid)` | red border + 20% red ring for number / date / time / password parts, whose upstream `[data-invalid]` branch is missing or gets overpainted by the focus ring; `undefined` once valid | `--a2ui-invalid-border` |
+| `buttonStyle(variant)` | `borderless` only (upstream has no `ghost`); `default` / `primary` stay with the part | `--a2ui-button-borderless-*` |
+| `captionStyle()` / `imageVariantStyle()` / `videoStyle()` / `chipsGroupStyle()` / `chipStyle()` | `Text.caption` size, `Image` variant sizes, `<video>` block + full width, chip group wrapping and gaps | `--a2ui-text-caption-*`, `--a2ui-image-*-size`, `--a2ui-video-width`, `--a2ui-choicepicker-*` |
+
+Borders are written as `border-width` / `-style` / `-color` longhands: a `border` shorthand holding
+`var()` makes some CSSOM implementations drop the whole inline style attribute.
+
+## Validation display
+
+`@checks` has no touched / dirty flag, and web_core evaluates it live — an empty required field fails
+on the first frame. Adapters therefore pass the result through `revealOf(validation, touched, value)`:
+nothing while valid, nothing until the user has written to the field (`touched`, set in `set()`) or
+the value has content (`hasFieldContent`), otherwise `{ invalid: true, message: errors[0] }`. A
+freshly generated form is not painted red; an agent-prefilled value that fails checks shows at once.
+Submit-time validation stays with the agent, which holds the whole dataModel.
 
 ## Boundaries
 
@@ -164,4 +183,4 @@ tokens. The error slot is reserved even when empty so live `@checks` messages ca
 
 ## Version
 
-`0.1.0-beta.2` targets A2UI **1.0**.
+`0.1.0-beta.3` targets A2UI **1.0**.

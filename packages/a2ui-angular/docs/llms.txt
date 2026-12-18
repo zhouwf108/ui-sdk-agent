@@ -51,7 +51,7 @@ export class App {}
 | `createA2ui(options)` | `{ store, registry, provide, process, processAsync, mount }` |
 | `A2uiSurface` | `<a2ui-surface [surfaceId] (action)>`; projected content is the placeholder |
 | `ComponentHost` | `<a2ui-node [node]>`; dynamic `createComponent`, real component instances |
-| `useA2uiNode(node)` / `useSurfaceRoot(id)` | Signal view: `values`, `attrs`, `dataAttrs`, `ariaAttrs`, `weightStyle`, `child`, `children`, `set`, `valid`, `errors` |
+| `useA2uiNode(node)` / `useSurfaceRoot(id)` | Signal view: `values`, `attrs`, `dataAttrs`, `ariaAttrs`, `weightStyle`, `child`, `children`, `set`, `touched`, `invalid`, `message`, `valid`, `errors` |
 | `uiSdkCatalog` / `uiSdkCatalogJson()` / `UI_SDK_CATALOG_ID` | Catalog for renderer and agent side |
 | `defineA2uiComponent({ name, component, schema })` | Declare a custom catalog component: an Angular component with a `node` input; `schema` is an explicit JSON Schema fragment |
 | `defineCatalog(spec)` / `catalogFromRegistry(registry, spec)` / `assertCatalogMatchesRegistry(catalog, registry)` | Custom catalog closed loop: 1.0 document (`toJson()`) + `Catalog` (`toCatalog()`); then `store.addCatalog()` puts it in the renderer capabilities |
@@ -100,9 +100,29 @@ surfaces as `isValid` / `validationErrors` / `validationResults`.
 
 ## Styling
 
-No CSS is injected and Tailwind is not required. Layout uses minimal inline flex; style through
-`[data-a2ui-component]` / `[data-a2ui-surface]`, or `@ui-sdk/core/web.css`. `Divider` and `Slider`
-carry minimal inline geometry because their upstream parts are headless.
+No CSS is injected and Tailwind is not required. Layout uses minimal inline flex; everything visual is
+yours via `[data-a2ui-component]` / `[data-a2ui-surface]`, or `@ui-sdk/core/web.css` for the default look.
+
+Inline styles exist only where the protocol names something the parts cannot express. All of it comes
+from the shared core helpers and sits behind a CSS variable, so a host can take over or switch it off:
+
+| Where | Default | Variable |
+| --- | --- | --- |
+| `Row` / `Column` / `List` gap | 12px | `--a2ui-{row,column,list}-gap` → `--a2ui-gap` |
+| `Card` padding / border / radius | 16px / 1px / `--ui-radius` | `--a2ui-card-*` |
+| field error slot | one line of body text, reserved when empty | ui-sdk font variables |
+| invalid border (number / date / time / password parts) | red border + 20% red ring | `--a2ui-invalid-border` |
+| `Text.caption`, `Image` variants, `Video` width, `Button.borderless`, `ChoicePicker.chips` | see core README | `--a2ui-text-caption-*`, `--a2ui-image-*-size`, `--a2ui-video-width`, `--a2ui-button-borderless-*`, `--a2ui-choicepicker-*` |
+| `Divider` / `Slider` minimum hit area | upstream parts are headless | — |
+
+## Validation display
+
+`@checks` carries no touched / dirty flag and web_core evaluates it live, so an empty required field
+fails on the very first frame. The field components pass the result through core's
+`revealOf(validation, touched, value)`: nothing while valid, nothing until the user has written to
+the field (`touched` signal, set inside `set()`) or the value has content, otherwise `{ invalid:
+true, message: errors[0] }`. A freshly generated form is not painted red; an agent-prefilled value
+that fails checks shows immediately. Submit-time validation belongs to the agent.
 
 ## Host hooks (not protocol)
 

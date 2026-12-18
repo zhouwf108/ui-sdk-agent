@@ -86,11 +86,11 @@ const a2ui = createA2ui({ components: [defineA2uiComponent({ name: "Badge", comp
 ```
 
 `ctx` mirrors `useA2uiNode(node)` from the React adapter: `values`, `attrs`, `dataAttrs`,
-`ariaAttrs`, `weightStyle`, `children()`, `child()`, `set()`, `valid`, `errors`, `results`,
-`accessibility`, `depth`, plus `watch()`, `cleanup()`, `renderChildren()`, `renderChild()`,
-`renderNode()`. A renderer must return a **stable** element; for invalid media / icons hide the
-element and set `data-a2ui-invalid-media` / `data-a2ui-invalid-icon` rather than returning another
-node.
+`ariaAttrs`, `weightStyle`, `children()`, `child()`, `set()`, `touched`, `invalid`, `message`, `valid`,
+`errors`, `results`, `accessibility`, `depth`, plus `watch()`, `cleanup()`, `renderChildren()`,
+`renderChild()`, `renderNode()`. A renderer must return a **stable** element; for invalid media /
+icons hide the element and set `data-a2ui-invalid-media` / `data-a2ui-invalid-icon` rather than
+returning another node.
 
 ## Bidirectional RPC
 
@@ -185,10 +185,33 @@ reachable: `Text`, `Image`, `Icon`, `Video`, `AudioPlayer`, `Divider` and the la
 
 ## Styling
 
-No CSS is injected and Tailwind is not required. Layout uses minimal inline flex. Everything else
-targets `[data-a2ui-component="..."]` / `[data-a2ui-surface]`, or `@ui-sdk/core/web.css` for a
-default look. `Divider` and `Slider` carry minimal inline geometry because their elements are
-headless to the point of being unusable without it; override them with equal-or-higher precedence.
+No CSS is injected and Tailwind is not required. Layout uses minimal inline flex. Everything visual
+(brand colors, fonts, focus rings, shadows) is yours: target `[data-a2ui-component="..."]` /
+`[data-a2ui-surface]`, or load `@ui-sdk/core/web.css` for the default look.
+
+Inline styles exist only where the protocol names something the elements cannot express. All of it
+comes from the shared core helpers and sits behind a CSS variable, so a host can take over or switch
+it off:
+
+| Where | Default | Variable |
+| --- | --- | --- |
+| `Row` / `Column` / `List` gap | 12px | `--a2ui-{row,column,list}-gap` → `--a2ui-gap` |
+| `Card` padding / border / radius | 16px / 1px / `--ui-radius` | `--a2ui-card-*` |
+| field error slot | one line of body text, reserved when empty | ui-sdk font variables |
+| invalid border (number / date / time / password elements) | red border + 20% red ring | `--a2ui-invalid-border` |
+| `Text.caption`, `Image` variants, `Video` width, `Button.borderless`, `ChoicePicker.chips` | see core README | `--a2ui-text-caption-*`, `--a2ui-image-*-size`, `--a2ui-video-width`, `--a2ui-button-borderless-*`, `--a2ui-choicepicker-*` |
+| `Divider` / `Slider` minimum hit area | headless elements need it | — |
+
+Host class selectors do not beat inline styles: override through the variables above (or `!important`).
+
+## Validation display
+
+`@checks` carries no touched / dirty flag and web_core evaluates it live, so an empty required field
+fails on the very first frame. The field elements pass the result through core's
+`revealOf(validation, touched, value)`: nothing while valid, nothing until the user has written to
+the field (`touched` on the context, set inside `set()`) or the value has content, otherwise
+`{ invalid: true, message: errors[0] }`. A freshly generated form is not painted red; an
+agent-prefilled value that fails checks shows immediately. Submit-time validation belongs to the agent.
 
 ## Host hooks (not protocol)
 

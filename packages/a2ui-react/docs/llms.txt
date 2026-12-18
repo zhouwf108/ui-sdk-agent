@@ -47,7 +47,7 @@ SSR is supported: the first render reads props and the data model synchronously.
 | `defineA2uiComponent({ name, component, schema })` | Declare a custom catalog component; `schema` is an explicit JSON Schema fragment |
 | `defineCatalog(spec)` / `catalogFromRegistry(registry, spec)` / `assertCatalogMatchesRegistry(catalog, registry)` | Custom catalog closed loop: 1.0 document (`toJson()`) + `Catalog` (`toCatalog()`); then `store.addCatalog()` puts it in the renderer capabilities |
 | `ComponentNode` | The node type every A2UI component receives as its `node` prop |
-| `useA2uiNode(node)` | Component-side view: `values`, `attrs`, `dataAttrs`, `ariaAttrs`, `weightStyle`, `child`, `children`, `set`, `valid`, `errors` |
+| `useA2uiNode(node)` | Component-side view: `values`, `attrs`, `dataAttrs`, `ariaAttrs`, `weightStyle`, `child`, `children`, `set`, `touched`, `invalid`, `message`, `valid`, `errors` |
 | `useSurfaceRoot(surfaceId)` / `useA2uiContext()` / `useA2uiDepth()` | Hooks |
 | `uiSdkCatalog` / `uiSdkCatalogJson()` / `UI_SDK_CATALOG_ID` | Catalog for renderer and agent side (`catalog.json` subpath for files) |
 | `createUiSdkCatalog({ functions, agentFunctions })` | Derive a catalog with extra renderer functions or agent-only declarations |
@@ -137,10 +137,33 @@ the layout containers `Row` / `Column` / `List` / `Card` — they offer no actio
 
 ## Styling
 
-No CSS is injected and Tailwind is not required. Layout uses minimal inline flex. Everything else
-targets `[data-a2ui-component="..."]` / `[data-a2ui-surface]`, or `@ui-sdk/core/web.css` for a default
-look. `Divider` and `Slider` carry minimal inline geometry because their ui-sdk parts are headless to
-the point of being unusable without it; override them with equal-or-higher precedence.
+No CSS is injected and Tailwind is not required. Layout uses minimal inline flex. Everything visual
+(brand colors, fonts, focus rings, shadows) is yours: target `[data-a2ui-component="..."]` /
+`[data-a2ui-surface]`, or load `@ui-sdk/core/web.css` for the default look.
+
+Inline styles exist only where the protocol names something the parts cannot express. All of it comes
+from the shared core helpers and sits behind a CSS variable, so a host can take over or switch it off:
+
+| Where | Default | Variable |
+| --- | --- | --- |
+| `Row` / `Column` / `List` gap | 12px | `--a2ui-{row,column,list}-gap` → `--a2ui-gap` |
+| `Card` padding / border / radius | 16px / 1px / `--ui-radius` | `--a2ui-card-*` |
+| field error slot | one line of body text, reserved when empty | ui-sdk font variables |
+| invalid border (number / date / time / password parts) | red border + 20% red ring | `--a2ui-invalid-border` |
+| `Text.caption`, `Image` variants, `Video` width, `Button.borderless`, `ChoicePicker.chips` | see core README | `--a2ui-text-caption-*`, `--a2ui-image-*-size`, `--a2ui-video-width`, `--a2ui-button-borderless-*`, `--a2ui-choicepicker-*` |
+| `Divider` / `Slider` minimum hit area | headless parts need it | — |
+
+Host class selectors do not beat inline styles: override through the variables above (or `!important`).
+
+## Validation display
+
+`@checks` carries no touched / dirty flag and web_core evaluates it live, so an empty required field
+fails on the very first frame. The field components pass the result through core's
+`revealOf(validation, touched, value)`: nothing while valid, nothing until the user has written to
+the field (`touched`, set inside `set()`) or the value has content (`hasFieldContent`), otherwise
+`{ invalid: true, message: errors[0] }`. A freshly generated form is therefore not painted red, while
+an agent-prefilled value that fails checks shows immediately. Submit-time validation belongs to the
+agent, which holds the whole dataModel.
 
 ## Catalog for the agent side
 
