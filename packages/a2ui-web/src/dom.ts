@@ -1,3 +1,4 @@
+import { invalidFieldStyle } from "@ui-sdk-a2ui/core"
 import type { A2uiStyle } from "./types"
 
 /**
@@ -80,6 +81,22 @@ export function mergeStyle(el: Element, style: A2uiStyle): void {
     const property = key.startsWith("--") ? key : key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)
     target.setProperty(property, String(value))
   }
+}
+
+/**
+ * invalid 时的红边与淡红环。
+ *
+ * 底座只给裸 `input` / `textarea` 写了 `[data-invalid]`；数字框、日期 / 时间 / 密码这类
+ * “盒子包零件”的控件由 `invalidFieldStyle()` 补。这里负责把它写到元素上，并在校验
+ * 通过后连内联值一起撤掉 —— 否则红边会留在已经合法的字段上。
+ */
+export function applyInvalidStyle(el: Element | null | undefined, invalid: true | undefined): void {
+  const target = (el as HTMLElement | null | undefined)?.style ? (el as HTMLElement) : null
+  if (!target) return
+  target.style.removeProperty("border-color")
+  target.style.removeProperty("outline-color")
+  const style = invalidFieldStyle(invalid)
+  if (style) mergeStyle(target, style)
 }
 
 /** 创建元素；属性与子节点一次给齐，避免“先插入再补属性”的中间态。 */

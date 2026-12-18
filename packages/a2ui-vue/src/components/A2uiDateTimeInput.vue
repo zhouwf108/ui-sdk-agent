@@ -7,7 +7,7 @@ import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { stringProp } from "@ui-sdk-a2ui/core"
 import { asBoolean, asText, invalidOf, isoBound, writeBack } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
-import { errorSlotStyle } from "../layout"
+import { errorSlotStyle, invalidFieldStyle } from "../layout"
 
 const props = defineProps<{ node: ComponentNode }>()
 
@@ -19,6 +19,10 @@ const errorSlot = errorSlotStyle()
 const label = computed(() => stringProp(values.value, "label"))
 const withDate = computed(() => asBoolean(values.value.enableDate))
 const withTime = computed(() => asBoolean(values.value.enableTime))
+
+/** `@checks` 失败时的 invalid 状态，以及要补到部件上的红边 / 淡红环。 */
+const invalid = computed(() => invalidOf(valid.value))
+const invalidStyle = computed(() => invalidFieldStyle(invalid.value))
 
 /**
  * 三种形态都落到同一个 ISO 8601 值上：
@@ -48,7 +52,7 @@ const onValue = writeBack(set, "value", (next) => (next == null ? "" : String(ne
 </script>
 
 <template>
-  <Field v-bind="dataAttrs" :data-a2ui-mode="mode" :invalid="invalidOf(valid)" :style="weightStyle">
+  <Field v-bind="dataAttrs" :data-a2ui-mode="mode" :invalid="invalid" :style="weightStyle">
     <FieldLabel v-if="label">{{ label }}</FieldLabel>
 
     <TimeInput
@@ -56,6 +60,7 @@ const onValue = writeBack(set, "value", (next) => (next == null ? "" : String(ne
       v-bind="ariaAttrs"
       :value="current || null"
       granularity="minute"
+      :style="invalidStyle"
       :min="min"
       :max="max"
       @value-change="onValue"
@@ -65,6 +70,7 @@ const onValue = writeBack(set, "value", (next) => (next == null ? "" : String(ne
       v-bind="ariaAttrs"
       :value="current || null"
       :granularity="mode === 'datetime' ? 'minute' : 'day'"
+      :style="invalidStyle"
       :min="min"
       :max="max"
       @value-change="onValue"

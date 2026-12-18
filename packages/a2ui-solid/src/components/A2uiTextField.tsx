@@ -6,7 +6,7 @@ import { PasswordInput, PasswordInputControl } from "@ui-sdk/solid/password-inpu
 import { Textarea } from "@ui-sdk/solid/textarea"
 import { enumProp, stringProp } from "@ui-sdk-a2ui/core"
 import { asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
-import { errorSlotStyle } from "../layout"
+import { errorSlotStyle, invalidFieldStyle } from "../layout"
 import { createA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
 
@@ -32,6 +32,9 @@ export function A2uiTextField(props: A2uiNodeProps) {
   const onText = writeBack(view.set, "value", asText)
   const onNumber = writeBack(view.set, "value", (next) => (next == null ? "" : String(next)))
 
+  /** `@checks` 失败时的 invalid 状态，以及要补到部件上的红边 / 淡红环。 */
+  const invalidStyle = () => invalidFieldStyle(invalidOf(view.valid()))
+
   return (
     <Field
       {...view.dataAttrs()}
@@ -48,12 +51,12 @@ export function A2uiTextField(props: A2uiNodeProps) {
         <Match when={variant() === "number"}>
           <NumberInput value={numeric()} onValueChange={onNumber}>
             <NumberInputGroup {...view.ariaAttrs()}>
-              <NumberInputControl placeholder={placeholder()} />
+              <NumberInputControl placeholder={placeholder()} style={invalidStyle()} />
             </NumberInputGroup>
           </NumberInput>
         </Match>
         <Match when={variant() === "obscured"}>
-          <PasswordInput value={text()} autoComplete="off" onValueChange={onText}>
+          <PasswordInput value={text()} autoComplete="off" style={invalidStyle()} onValueChange={onText}>
             {/* 密码框本身就是 agent bridge 的 secret；显式标记让自定义部件也守同一条规则。 */}
             <PasswordInputControl {...view.ariaAttrs()} placeholder={placeholder()} data-agent-secret="" />
           </PasswordInput>

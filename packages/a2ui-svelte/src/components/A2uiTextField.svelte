@@ -7,7 +7,7 @@
   import { enumProp, stringProp, type ComponentNode } from "@ui-sdk-a2ui/core"
   import { asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
   import { styleOf, useA2uiNode } from "../reactive.svelte"
-  import { errorSlotStyle } from "../layout"
+  import { errorSlotStyle, invalidFieldStyle } from "../layout"
 
   let { node }: { node: ComponentNode } = $props()
 
@@ -29,13 +29,17 @@
 
   const onText = writeBack(view.set, "value", asText)
   const onNumber = writeBack(view.set, "value", (next) => (next == null ? "" : String(next)))
+
+  /** `@checks` 失败时的 invalid 状态，以及要补到部件上的红边 / 淡红环。 */
+  const invalid = $derived(invalidOf(view.valid))
+  const invalidStyle = $derived(styleOf(invalidFieldStyle(invalid)))
 </script>
 
 <!-- `Field` + `Input` / `Textarea` / `NumberInput` / `PasswordInput`。 -->
 <Field
   {...view.dataAttrs}
   data-a2ui-variant={variant}
-  invalid={invalidOf(view.valid)}
+  invalid={invalid}
   style={styleOf(view.weightStyle)}
 >
   {#if label}<FieldLabel>{label}</FieldLabel>{/if}
@@ -45,11 +49,11 @@
   {:else if variant === "number"}
     <NumberInput value={numeric} onValueChange={onNumber}>
       <NumberInputGroup {...view.ariaAttrs}>
-        <NumberInputControl {placeholder} />
+        <NumberInputControl {placeholder} style={invalidStyle} />
       </NumberInputGroup>
     </NumberInput>
   {:else if variant === "obscured"}
-    <PasswordInput value={text} autoComplete="off" onValueChange={onText}>
+    <PasswordInput value={text} autoComplete="off" style={invalidStyle} onValueChange={onText}>
       <!-- 密码框本身就是 agent bridge 的 secret；显式标记让自定义部件也守同一条规则。 -->
       <PasswordInputControl {...view.ariaAttrs} {placeholder} data-agent-secret="" />
     </PasswordInput>

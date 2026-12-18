@@ -7,7 +7,7 @@ import type {
   UiPasswordInputElement,
   UiTextareaElement,
 } from "@ui-sdk/web/events"
-import { applyAttrs, applyStyle, mergeStyle, setErrorMessage, setHidden, uiElement } from "../dom"
+import { applyAttrs, applyInvalidStyle, applyStyle, mergeStyle, setErrorMessage, setHidden, uiElement } from "../dom"
 import { asText, cancelable, eventValue, invalidOf, writeBack } from "../inputs"
 import type { A2uiComponentContext, A2uiComponentRenderer } from "../types"
 
@@ -61,6 +61,12 @@ export const A2uiTextField: A2uiComponentRenderer = (ctx) => {
       root.insertBefore(control, error)
     }
     updateControl(control, next, { text, placeholder, ariaAttrs: view.ariaAttrs })
+
+    // 数字框与密码框的 invalid 样式底座没写全：数字框补在真正带边框的 <input> 上，
+    // 密码框补在 `ui-password-input` 盒子上（它就是底座画边框的那一层）。
+    const bordered =
+      next === "number" ? control.querySelector("input") : next === "obscured" ? control : null
+    applyInvalidStyle(bordered, invalidOf(view.valid))
 
     setErrorMessage(error, message)
   }

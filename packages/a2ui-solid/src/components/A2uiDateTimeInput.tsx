@@ -4,7 +4,7 @@ import { Field, FieldError, FieldLabel } from "@ui-sdk/solid/field"
 import { TimeInput } from "@ui-sdk/solid/time-input"
 import { stringProp } from "@ui-sdk-a2ui/core"
 import { asBoolean, asText, invalidOf, isoBound, writeBack } from "@ui-sdk-a2ui/core"
-import { errorSlotStyle } from "../layout"
+import { errorSlotStyle, invalidFieldStyle } from "../layout"
 import { createA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
 
@@ -30,6 +30,9 @@ export function A2uiDateTimeInput(props: A2uiNodeProps) {
   /** 协议里没设时是空串；部件用 `null` 表示"还没填"。 */
   const onValue = writeBack(view.set, "value", (next) => (next == null ? "" : String(next)))
 
+  /** `@checks` 失败时的 invalid 状态，以及要补到部件上的红边 / 淡红环。 */
+  const invalidStyle = () => invalidFieldStyle(invalidOf(view.valid()))
+
   return (
     <Field
       {...view.dataAttrs()}
@@ -47,6 +50,7 @@ export function A2uiDateTimeInput(props: A2uiNodeProps) {
             granularity="minute"
             min={min()}
             max={max()}
+            style={invalidStyle()}
             onValueChange={onValue}
           />
         </Match>
@@ -57,6 +61,7 @@ export function A2uiDateTimeInput(props: A2uiNodeProps) {
             granularity={mode() === "datetime" ? "minute" : "day"}
             min={min()}
             max={max()}
+            style={invalidStyle()}
             onValueChange={onValue}
           />
         </Match>

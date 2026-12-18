@@ -81,6 +81,49 @@ describe("表单组件", () => {
     a2ui.store.dispose()
   })
 
+  it("@checks 失败时数字框与日期框也拿到红边（底座没写全的两处）", () => {
+    const required = (path: string, message: string) => ({
+      condition: { "@call": "required", args: { value: { "@path": path } } },
+      message,
+    })
+    const { a2ui, view } = mount(
+      [
+        { id: "root", component: "Column", children: ["amount", "when"] },
+        {
+          id: "amount",
+          component: "TextField",
+          label: "金额",
+          variant: "number",
+          value: { "@path": "/amount" },
+          "@checks": [required("/amount", "请填写金额")],
+        },
+        {
+          id: "when",
+          component: "DateTimeInput",
+          label: "返回日期",
+          value: { "@path": "/when" },
+          "@checks": [required("/when", "请选择返回日期")],
+        },
+      ],
+      { amount: "", when: "" },
+    )
+
+    // 数字框在底座里没有 [data-invalid] 分支，必填只红提示文字。
+    const number = view.container.querySelector('[data-slot="number-input-control"]') as HTMLElement
+    expect(number.style.borderColor).toContain("--a2ui-invalid-border")
+
+    // 日期框的聚焦环固定画 --ui-ring 实心色，会把 1px 红边淹掉；这里换淡红环。
+    const date = view.container.querySelector('[data-slot="date-input"]') as HTMLElement
+    expect(date.style.outlineColor).toContain("color-mix(in oklab")
+
+    // 校验通过后两处内联样式都要撤掉，边框回到底座。
+    act(() => {
+      a2ui.process([{ version: "1.0", updateDataModel: { surfaceId: "main", path: "/amount", value: "12" } }])
+    })
+    expect((view.container.querySelector('[data-slot="number-input-control"]') as HTMLElement).style.borderColor).toBe("")
+    a2ui.store.dispose()
+  })
+
   it("@checks 失败时 FieldError 出文案，改值后消失", () => {
     const { a2ui, view } = mount(
       [

@@ -1,7 +1,7 @@
 import { stringProp } from "@ui-sdk-a2ui/core"
 import { errorSlotStyle } from "@ui-sdk-a2ui/core"
 import type { UiDateInputElement, UiFieldElement, UiTimeInputElement } from "@ui-sdk/web/events"
-import { applyAttrs, applyStyle, mergeStyle, setErrorMessage, setHidden, uiElement } from "../dom"
+import { applyAttrs, applyInvalidStyle, applyStyle, mergeStyle, setErrorMessage, setHidden, uiElement } from "../dom"
 import { asBoolean, asText, cancelable, eventValue, invalidOf, isoBound, writeBack } from "../inputs"
 import type { A2uiComponentContext, A2uiComponentRenderer } from "../types"
 
@@ -78,6 +78,9 @@ export const A2uiDateTimeInput: A2uiComponentRenderer = (ctx) => {
     }
     const nextValue = current || null
     if (control.value !== nextValue) control.value = nextValue
+
+    // 日期 / 时间控件的聚焦环固定画 --ui-ring 实心色，会把 1px 红边淹掉；这里把环染红。
+    applyInvalidStyle(control, invalidOf(view.valid))
 
     setErrorMessage(error, message)
   }

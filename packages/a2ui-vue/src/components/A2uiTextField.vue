@@ -9,7 +9,7 @@ import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { enumProp, stringProp } from "@ui-sdk-a2ui/core"
 import { asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
-import { errorSlotStyle } from "../layout"
+import { errorSlotStyle, invalidFieldStyle } from "../layout"
 
 const VARIANTS = ["shortText", "longText", "number", "obscured"] as const
 type Variant = (typeof VARIANTS)[number]
@@ -25,6 +25,10 @@ const variant = computed<Variant>(() => enumProp(values.value, "variant", VARIAN
 const label = computed(() => stringProp(values.value, "label"))
 const placeholder = computed(() => stringProp(values.value, "placeholder"))
 const text = computed(() => asText(values.value.value))
+
+/** `@checks` 失败时的 invalid 状态，以及要补到部件上的红边 / 淡红环。 */
+const invalid = computed(() => invalidOf(valid.value))
+const invalidStyle = computed(() => invalidFieldStyle(invalid.value))
 
 /** `variant: "number"` 的 `value` 在协议里仍是字符串；这里只做边界转换，dataModel 保持字符串。 */
 const numeric = computed<number | null>(() => {
@@ -42,7 +46,7 @@ const onNumber = writeBack(set, "value", (next) => (next == null ? "" : String(n
   <Field
     v-bind="dataAttrs"
     :data-a2ui-variant="variant"
-    :invalid="invalidOf(valid)"
+    :invalid="invalid"
     :style="weightStyle"
   >
     <FieldLabel v-if="label">{{ label }}</FieldLabel>
@@ -56,13 +60,14 @@ const onNumber = writeBack(set, "value", (next) => (next == null ? "" : String(n
     />
     <NumberInput v-else-if="variant === 'number'" :value="numeric" @value-change="onNumber">
       <NumberInputGroup v-bind="ariaAttrs">
-        <NumberInputControl :placeholder="placeholder" />
+        <NumberInputControl :placeholder="placeholder" :style="invalidStyle" />
       </NumberInputGroup>
     </NumberInput>
     <PasswordInput
       v-else-if="variant === 'obscured'"
       :value="text"
       auto-complete="off"
+      :style="invalidStyle"
       @value-change="onText"
     >
       <!-- 密码框本身就是 agent bridge 的 secret；显式标记让自定义部件也守同一条规则。 -->

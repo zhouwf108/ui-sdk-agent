@@ -7,7 +7,7 @@ import { Textarea } from "@ui-sdk/angular/textarea"
 import { enumProp, stringProp } from "@ui-sdk-a2ui/core"
 import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { A2uiAttrs } from "../attrs"
-import { asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
+import { asText, invalidFieldStyle, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
 import { weightStyle } from "@ui-sdk-a2ui/core"
 import { errorSlotStyle } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
@@ -55,12 +55,18 @@ const VARIANTS = ["shortText", "longText", "number", "obscured"] as const
         @case ("number") {
           <div uiNumberInput [value]="numeric()" (beforeValueChange)="writeNumber($event.value, $event)">
             <div uiNumberInputGroup [a2uiAttrs]="view.ariaAttrs()">
-              <input uiNumberInputControl [placeholder]="placeholder()" />
+              <input uiNumberInputControl [placeholder]="placeholder()" [style]="invalidStyle()" />
             </div>
           </div>
         }
         @case ("obscured") {
-          <div uiPasswordInput autoComplete="off" [value]="text()" (beforeValueChange)="writeText($event.value, $event)">
+          <div
+            uiPasswordInput
+            autoComplete="off"
+            [value]="text()"
+            [style]="invalidStyle()"
+            (beforeValueChange)="writeText($event.value, $event)"
+          >
             <!-- 密码框本身就是 agent bridge 的 secret；显式标记让自定义部件也守同一条规则。 -->
             <input
               uiPasswordInputControl
@@ -99,6 +105,9 @@ export class A2uiTextField {
   protected readonly placeholder = computed(() => stringProp(this.view.values(), "placeholder"))
   protected readonly text = computed(() => asText(this.view.values().value))
   protected readonly invalid = computed(() => invalidOf(this.view.valid()))
+
+  /** `@checks` 失败时要补到部件上的红边 / 淡红环（数字框与密码框底座没给全）。 */
+  protected readonly invalidStyle = computed(() => invalidFieldStyle(this.invalid()))
 
   /** `variant: "number"` 时 `value` 在协议里仍是字符串；这里只做边界转换，dataModel 保持字符串。 */
   protected readonly numeric = computed(() => {

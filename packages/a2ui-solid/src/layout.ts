@@ -11,6 +11,7 @@ import {
   chipStyle as chipStyleOf,
   chipsGroupStyle as chipsGroupStyleOf,
   imageVariantStyle as imageVariantStyleOf,
+  invalidFieldStyle as invalidFieldStyleOf,
   videoStyle as videoStyleOf,
 } from "@ui-sdk-a2ui/core"
 import type { JSX } from "@solidjs/web"
@@ -23,6 +24,11 @@ export function cardStyle(): JSX.CSSProperties {
 /** 错误提示槽的固定高度，出现/消失不改变字段高度。 */
 export function errorSlotStyle(): JSX.CSSProperties {
   return errorSlotStyleOf() as JSX.CSSProperties
+}
+
+/** invalid 时的红边与淡红环：数字框、日期 / 时间 / 密码框底座没写全。 */
+export function invalidFieldStyle(invalid: true | undefined): JSX.CSSProperties | undefined {
+  return invalidFieldStyleOf(invalid) as JSX.CSSProperties | undefined
 }
 
 /** `borderless` 按钮的最小几何；`default` / `primary` 交给部件，返回 `undefined`。 */

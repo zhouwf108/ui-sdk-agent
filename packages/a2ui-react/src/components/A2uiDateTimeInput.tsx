@@ -1,9 +1,10 @@
 import { DateInput } from "@ui-sdk/react/date-input"
 import { Field, FieldError, FieldLabel } from "@ui-sdk/react/field"
 import { TimeInput } from "@ui-sdk/react/time-input"
+import type { CSSProperties } from "react"
 import { stringProp } from "@ui-sdk-a2ui/core"
 import { asBoolean, asText, invalidOf, isoBound, writeBack } from "@ui-sdk-a2ui/core"
-import { errorSlotStyle } from "../layout"
+import { errorSlotStyle, invalidFieldStyle } from "../layout"
 import { useA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
 
@@ -30,17 +31,29 @@ export function A2uiDateTimeInput({ node }: A2uiNodeProps) {
   const onValue = writeBack(set, "value", (next) => (next == null ? "" : String(next)))
   const partAttrs = ariaAttrs as Record<string, string>
 
+  /** `@checks` 失败时的 invalid 状态，以及要补到部件上的红边 / 淡红环。 */
+  const invalid = invalidOf(valid)
+  const invalidStyle = invalidFieldStyle(invalid) as CSSProperties | undefined
+
   return (
     <Field
       {...(dataAttrs as Record<string, string>)}
       {...{ "data-a2ui-mode": mode }}
-      invalid={invalidOf(valid)}
+      invalid={invalid}
       style={weightStyle}
     >
       {label ? <FieldLabel>{label}</FieldLabel> : null}
 
       {mode === "time" ? (
-        <TimeInput {...partAttrs} value={current || null} granularity="minute" min={min} max={max} onValueChange={onValue} />
+        <TimeInput
+          {...partAttrs}
+          value={current || null}
+          granularity="minute"
+          min={min}
+          max={max}
+          style={invalidStyle}
+          onValueChange={onValue}
+        />
       ) : (
         <DateInput
           {...partAttrs}
@@ -48,6 +61,7 @@ export function A2uiDateTimeInput({ node }: A2uiNodeProps) {
           granularity={mode === "datetime" ? "minute" : "day"}
           min={min}
           max={max}
+          style={invalidStyle}
           onValueChange={onValue}
         />
       )}

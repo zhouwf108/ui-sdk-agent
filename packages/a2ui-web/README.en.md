@@ -138,6 +138,7 @@ a CSS variable:
 | `Card` padding | `calc(var(--ui-spacing, .25rem) * 4)` | `--a2ui-card-padding` |
 | `Card` border / radius | `1px solid var(--ui-border, rgba(0,0,0,.12))` / `var(--ui-radius, .5rem)` | `--a2ui-card-border-{width,style,color}`, `--a2ui-card-border-radius` |
 | field error slot | one line of body text | follows `--ui-font-size` / `--ui-line-height` |
+| invalid border | number / date / time / password fields get `border-color: var(--ui-destructive)` plus a 20% focus ring, removed once valid | `--a2ui-invalid-border` |
 | `Text` `caption` / media description | one size down + `--ui-muted-foreground` | `--a2ui-text-caption-font-size` / `--a2ui-text-caption-color` |
 | `Image`'s six `variant`s | icon 24 / avatar 40 round / smallFeature 100 / largeFeature 400 / header 200 on the 4px grid | `--a2ui-image-{icon,avatar,small-feature,large-feature,header}-size` |
 | `Video` full width | `display: block` + `width: 100%` | `--a2ui-video-width` |

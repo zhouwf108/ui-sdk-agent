@@ -3,9 +3,10 @@ import { Input } from "@ui-sdk/react/input"
 import { NumberInput, NumberInputControl, NumberInputGroup } from "@ui-sdk/react/number-input"
 import { PasswordInput, PasswordInputControl } from "@ui-sdk/react/password-input"
 import { Textarea } from "@ui-sdk/react/textarea"
+import type { CSSProperties } from "react"
 import { enumProp, stringProp } from "@ui-sdk-a2ui/core"
 import { asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
-import { errorSlotStyle } from "../layout"
+import { errorSlotStyle, invalidFieldStyle } from "../layout"
 import { useA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
 
@@ -29,11 +30,15 @@ export function A2uiTextField({ node }: A2uiNodeProps) {
   const onNumber = writeBack(set, "value", (next) => (next == null ? "" : String(next)))
   const inputAttrs = ariaAttrs as Record<string, string>
 
+  /** `@checks` 失败时的 invalid 状态，以及要补到部件上的红边 / 淡红环。 */
+  const invalid = invalidOf(valid)
+  const invalidStyle = invalidFieldStyle(invalid) as CSSProperties | undefined
+
   return (
     <Field
       {...(dataAttrs as Record<string, string>)}
       {...{ "data-a2ui-variant": variant }}
-      invalid={invalidOf(valid)}
+      invalid={invalid}
       style={weightStyle}
     >
       {label ? <FieldLabel>{label}</FieldLabel> : null}
@@ -43,11 +48,11 @@ export function A2uiTextField({ node }: A2uiNodeProps) {
       ) : variant === "number" ? (
         <NumberInput value={numeric} onValueChange={onNumber}>
           <NumberInputGroup {...inputAttrs}>
-            <NumberInputControl placeholder={placeholder} />
+            <NumberInputControl placeholder={placeholder} style={invalidStyle} />
           </NumberInputGroup>
         </NumberInput>
       ) : variant === "obscured" ? (
-        <PasswordInput value={text} autoComplete="off" onValueChange={onText}>
+        <PasswordInput value={text} autoComplete="off" style={invalidStyle} onValueChange={onText}>
           {/* 密码框本身就是 agent bridge 的 secret；显式标记让自定义部件也守同一条规则。 */}
           <PasswordInputControl {...inputAttrs} placeholder={placeholder} {...{ "data-agent-secret": "" }} />
         </PasswordInput>

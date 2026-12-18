@@ -2,6 +2,11 @@
 
 ## 0.1.0-beta.3
 
+- `@checks` 失败时，数字框与日期 / 时间 / 密码框也拿到红边：底座的 `number-input-control` 没有
+  `[data-invalid]` 分支（必填只红提示文字），日期 / 时间 / 密码这类「盒子包零件」的控件有红边、
+  但聚焦时固定画 `outline: 4px solid var(--ui-ring)`，4px 实心灰环把 1px 红边淹掉。改用 core 的
+  `invalidFieldStyle()` 补一次（红边 + 20% 红的聚焦环，颜色留 `--a2ui-invalid-border`），
+  校验通过后撤掉内联样式
 - 排版默认值改由 core 提供：`Row` / `Column` / `List` 的间距（`--a2ui-gap`，默认 12px）、`Card`
   的内边距与描边（`--a2ui-card-*`），与其它适配器一致
 - 五个字段组件的错误提示改成常驻占位槽，`@checks` 提示出现或消失不再让字段与整行跳动

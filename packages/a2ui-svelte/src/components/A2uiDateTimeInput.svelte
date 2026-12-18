@@ -5,7 +5,7 @@
   import { stringProp, type ComponentNode } from "@ui-sdk-a2ui/core"
   import { asBoolean, asText, invalidOf, isoBound, writeBack } from "@ui-sdk-a2ui/core"
   import { styleOf, useA2uiNode } from "../reactive.svelte"
-  import { errorSlotStyle } from "../layout"
+  import { errorSlotStyle, invalidFieldStyle } from "../layout"
 
   let { node }: { node: ComponentNode } = $props()
 
@@ -22,6 +22,10 @@
 
   /** 协议里没设时是空串；部件用 `null` 表示"还没填"。 */
   const onValue = writeBack(view.set, "value", (next) => (next == null ? "" : String(next)))
+
+  /** `@checks` 失败时的 invalid 状态，以及要补到部件上的红边 / 淡红环。 */
+  const invalid = $derived(invalidOf(view.valid))
+  const invalidStyle = $derived(styleOf(invalidFieldStyle(invalid)))
 </script>
 
 <!--
@@ -34,7 +38,7 @@
 <Field
   {...view.dataAttrs}
   data-a2ui-mode={mode}
-  invalid={invalidOf(view.valid)}
+  invalid={invalid}
   style={styleOf(view.weightStyle)}
 >
   {#if label}<FieldLabel>{label}</FieldLabel>{/if}
@@ -46,6 +50,7 @@
       granularity="minute"
       {min}
       {max}
+      style={invalidStyle}
       onValueChange={onValue}
     />
   {:else}
@@ -55,6 +60,7 @@
       granularity={mode === "datetime" ? "minute" : "day"}
       {min}
       {max}
+      style={invalidStyle}
       onValueChange={onValue}
     />
   {/if}
