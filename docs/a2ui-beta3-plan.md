@@ -121,6 +121,7 @@ beta.2 是「能力协商 + 宿主钩子」的一版，把协议里的欠账补�
 | B7.6 | 文档：七份 README 补五行变量表，并写明 `Card` 的 `padding` 是内联样式（宿主类选择器不生效）、`borderless` 在 `web.css` 里改不动；六个 demo 的 `style.css` 改走变量 | 评审可读；demo 观感不变 |
 | B7.7 | `invalidFieldStyle(invalid)`：底座的 invalid 分支只有一半 —— 裸 `input` / `textarea` 有 `[data-invalid]`（红边）并把全局 4px 环染成 20% 红；数字框 `[data-slot="number-input-control"]` **没有 invalid 分支**（必填只红提示文字），日期 / 时间 / 密码这类「盒子包零件」的控件有红边、但聚焦时固定画 `outline: 4px solid var(--ui-ring)` 实心灰环，把 1px 红边淹掉（看起来「一聚焦反而变黑」）。后两类由渲染器补一次：红边 + 淡红环，颜色留 `--a2ui-invalid-border` | core 一条 + 六端各一条：invalid 时数字框 `border-color` 含 `--a2ui-invalid-border`、日期框 `outline-color` 含 `color-mix`；校验通过后内联值撤掉 |
 | B7.8 | 宿主 token：`agent-playground` 的 `:root` 补 `--ui-radius: 0.6rem`，与六个 demo 一致（`web.css` 出厂是 0，直角会和卡片、气泡的圆角打架） | 产物里 `--ui-radius:.6rem` 落在未分层 `:root` |
+| B7.9 | 校验提示时机：`@checks` 的求值结果不等于「该不该显示」。协议里没有 touched / dirty，`web_core` 的 binder 对空串实时求值即失败，渲染器原样透传 → agent 刚生成、用户还没碰过的空表单开局全红。新增 core `revealOf(validation, touched, value)`：`valid` 隐藏；`!touched` 且 `hasFieldContent(value)` 为假时隐藏；否则 `{ invalid: true, message: errors[0] }`。`touched` 在用户真的往字段写值时置位，不是 blur；agent 预填了非空但不合法的值仍立刻提示。提交级校验不归渲染器，agent 拿完整 dataModel 自己判断 | core 两条：`revealOf` 四种情形、`hasFieldContent` 边界；六端各两条：空字段开局无红边 / 写过再清空后有提示 |
 
 不做：`Icon` 固定 24px、`Button` 自带 margin、`Card` 的 box-shadow / 底色 —— 这些是宿主的设计决策，不是「协议字段落不了地」。
 
