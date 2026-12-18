@@ -174,6 +174,7 @@ so switching frameworks never changes spacing:
 | `stackGap(kind)` | one tier per `Row` / `Column` / `List`, falling back to `STACK_GAP` | `--a2ui-row-gap`, `--a2ui-column-gap`, `--a2ui-list-gap` |
 | `cardStyle()` | `Card` padding, border, radius | `--a2ui-card-padding`, `--a2ui-card-border-{width,style,color}`, `--a2ui-card-border-radius` |
 | `errorSlotStyle()` | `min-height` of the field error slot, one line of body text | follows `--ui-font-size` / `--ui-line-height` |
+| `invalidFieldStyle(invalid)` | red border + 20% red focus ring for number / date / time / password fields when `@checks` fails; returns `undefined` when `invalid` is `undefined`, writing no inline style | `--a2ui-invalid-border` |
 | `buttonStyle(variant)` | `borderless` only: no fill, no border, no padding, text in `--ui-primary` | `--a2ui-button-borderless-{padding,border-width,background,color}` |
 | `captionStyle()` | `Text` `variant: "caption"` and media descriptions: one size down, muted | `--a2ui-text-caption-{font-size,color}` |
 | `imageVariantStyle(variant)` | the six `Image` shapes (icon / avatar / smallFeature / largeFeature / header); `header` sets height only, width stays with the host | `--a2ui-image-{icon,avatar,small-feature,large-feature,header}-size` |

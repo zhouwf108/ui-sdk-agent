@@ -2,6 +2,12 @@
 
 ## 0.1.0-beta.3
 
+- 新增 `invalidFieldStyle(invalid)`：`@checks` 失败时补齐底座漏掉的两处 invalid 样式 ——
+  数字框 `[data-slot="number-input-control"]` 在 `web.css` 里没有 `[data-invalid]` 分支（必填只红
+  提示文字，边框一路是 `--ui-input`），日期 / 时间 / 密码这类「一个盒子包自己零件」的控件有红边、
+  但聚焦时固定画 `outline: 4px solid var(--ui-ring)` 实心灰环，把 1px 红边淹掉（一聚焦反而像变
+  黑）。补成红边 + 20% 红的聚焦环，和裸 `input` / `textarea` 的表现一致；颜色留
+  `--a2ui-invalid-border`，校验通过后不写任何内联样式（自定义控件可自行回退）
 - 新增最小几何默认值 `STACK_GAP` / `cardStyle()` / `errorSlotStyle()`：A2UI 1.0 的 `Row` /
   `Column` / `List` 没有 `gap`，`Card` 没有内边距与描边，模型无论怎么写都表达不出来，渲染方不给
   就全部紧贴。默认 12px 间距 / 16px 卡片内边距 / 一行正文高的错误槽，全部挂在 `--a2ui-*` 变量后

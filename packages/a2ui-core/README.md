@@ -165,6 +165,7 @@ A2UI 1.0 的容器只有结构语义：`Row` / `Column` / `List` 有 `children` 
 | `stackGap(kind)` | `Row` / `Column` / `List` 各取一档，缺省回退到 `STACK_GAP` | `--a2ui-row-gap`、`--a2ui-column-gap`、`--a2ui-list-gap` |
 | `cardStyle()` | `Card` 的 `padding`、描边、圆角 | `--a2ui-card-padding`、`--a2ui-card-border-{width,style,color}`、`--a2ui-card-border-radius` |
 | `errorSlotStyle()` | 字段错误提示槽的 `min-height`，一行正文高 | 跟随 `--ui-font-size` / `--ui-line-height` |
+| `invalidFieldStyle(invalid)` | `@checks` 失败时给数字框与日期 / 时间 / 密码框补红边 + 20% 红聚焦环；`invalid` 为 `undefined` 时返回 `undefined`，不写内联样式 | `--a2ui-invalid-border` |
 | `buttonStyle(variant)` | 只处理 `borderless`：无底、无框、无内边距，文字取 `--ui-primary` | `--a2ui-button-borderless-{padding,border-width,background,color}` |
 | `captionStyle()` | `Text` 的 `variant: "caption"` 与媒体描述：小一号字 + 弱化色 | `--a2ui-text-caption-{font-size,color}` |
 | `imageVariantStyle(variant)` | `Image` 的六个形态尺寸（icon / avatar / smallFeature / largeFeature / header）；`header` 只给高度，宽度留给宿主 | `--a2ui-image-{icon,avatar,small-feature,large-feature,header}-size` |
@@ -187,6 +188,12 @@ A2UI 1.0 的容器只有结构语义：`Row` / `Column` / `List` 有 `children` 
 
 错误槽是**常驻**的：`@checks` 实时求值，槽不留高度时提示一出现，字段和 `align: "center"` 的行
 都会跟着重排。常驻空行后只换文本，高度不变。
+
+校验失败的描边同理分两类：裸 `input` / `textarea` 在 `web.css` 里有完整的 `[data-invalid]` 分支
+（红边 + 20% 红环），渲染器一个字都不写；`number-input-control` 没有这个分支，日期 / 时间 /
+密码这类「盒子包零件」的控件虽然有红边，但聚焦时固定画 `outline: 4px solid var(--ui-ring)`，
+4px 实心灰环会把 1px 红边淹掉，表现成「失焦是红的、一聚焦反而变黑」。`invalidFieldStyle()` 只给
+这两类补一次，颜色留 `--a2ui-invalid-border`（默认 `--ui-destructive`），校验通过后撤掉内联样式。
 
 `cardStyle()` / `buttonStyle()` 把描边拆成 `border-width` / `border-style` / `border-color` 三条而
 不是 `border` 简写：简写里带 `var()` 时，部分 CSSOM 实现（含 jsdom 与 Chromium）会把**整条内联

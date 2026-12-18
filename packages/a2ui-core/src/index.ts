@@ -84,6 +84,7 @@ export {
   chipsGroupStyle,
   errorSlotStyle,
   imageVariantStyle,
+  invalidFieldStyle,
   stackGap,
   videoStyle,
 } from "./defaults"

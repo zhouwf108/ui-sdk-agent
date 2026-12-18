@@ -14,6 +14,7 @@ import {
   chipsGroupStyle,
   errorSlotStyle,
   imageVariantStyle,
+  invalidFieldStyle,
   videoStyle,
 } from "./defaults"
 import { ICON_NAMES, ICON_PATHS, iconPathOf } from "./icons"
@@ -484,6 +485,19 @@ describe("最小几何（协议表达不出来的部分）", () => {
     expect(style.width).toContain("var(--a2ui-video-width")
     expect(style.display).toBe("block")
     expect(style["max-width"]).toBe("100%")
+  })
+
+  it("invalid 时补齐底座漏掉的两处：数字框红边、盒子式控件的聚焦环染红", () => {
+    // 数字框在底座里没有 [data-invalid] 分支，必填只红提示文字。
+    const style = invalidFieldStyle(true)!
+    expect(style["border-color"]).toContain("var(--a2ui-invalid-border")
+    // 日期 / 时间 / 密码的聚焦环固定画 --ui-ring 实心色，会把 1px 红边淹掉。
+    expect(style["outline-color"]).toContain("color-mix(in oklab")
+    expect(style["outline-color"]).toContain("20%")
+    // 描边必须长写：`border` 简写带 var() 时部分 CSSOM 会丢掉整条内联样式。
+    expect(style.border).toBeUndefined()
+    // 校验通过时不入侵，边框与聚焦环仍归底座。
+    expect(invalidFieldStyle(undefined)).toBeUndefined()
   })
 
   it("chips 只补换行与间距，外观仍归底座的 Toggle", () => {

@@ -86,6 +86,31 @@ export function buttonStyle(variant: unknown): Record<string, string> | undefine
 }
 
 /**
+ * `@checks` 失败时的描边与聚焦环。
+ *
+ * 底座的 invalid 分支并不齐：裸 `input` / `textarea` 有 `[data-invalid]`（红边），
+ * 聚焦时还把全局 4px 环染成 20% 红；但另外两类没有：
+ * - 数字框 `[data-slot="number-input-control"]` 根本没写 `[data-invalid]` ——
+ *   必填校验只红提示文字，边框一路是 `--ui-input`，聚焦还更黑（`--ui-ring-border`）；
+ * - 日期 / 时间 / 密码这类“一个盒子包自己零件”的控件有红边，可聚焦规则又固定画
+ *   `outline: 4px solid var(--ui-ring)` 实心灰环，4px 灰环把 1px 红边淹掉，
+ *   看起来就是“默认红、一聚焦反而变黑”。
+ *
+ * 缺的这两处由渲染器补一次，四种输入在 invalid 时才是一个样子：红边 + 淡红环。
+ * 裸 `input` / `textarea` 不走这条（底座已经完整）。颜色留 `--a2ui-invalid-border`。
+ */
+export function invalidFieldStyle(invalid: true | undefined): Record<string, string> | undefined {
+  if (!invalid) return undefined
+  const color = "var(--a2ui-invalid-border, var(--ui-destructive))"
+  return {
+    // 描边用长写：`border` 简写里带 `var()` 时，部分 CSSOM 实现会把整条内联样式丢弃。
+    "border-color": color,
+    // 与底座给裸 input 的写法一致：环只染红，不换成一圈实心红。
+    "outline-color": `color-mix(in oklab, ${color} 20%, transparent)`,
+  }
+}
+
+/**
  * 次要文字（`Text` 的 `variant: "caption"`、媒体描述）。
  *
  * 协议里 `variant` 只有 `caption` / `body` 两个值，`caption` 的语义是"弱化"。
