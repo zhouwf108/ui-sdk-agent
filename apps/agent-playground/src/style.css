@@ -7,6 +7,9 @@
 :root {
   /* 组件 token 用 light-dark() 取色，不写死就会跟着系统的深色模式翻过去。 */
   color-scheme: light;
+  /* web.css 出厂的 --ui-radius 是 0（直角）；六个 a2ui demo 都覆盖成 0.6rem，
+     这里跟上，否则 surface 里的输入框 / 按钮会和卡片、对话气泡的圆角打架。 */
+  --ui-radius: 0.6rem;
   font-family:
     "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
     sans-serif;
