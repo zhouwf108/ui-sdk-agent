@@ -116,7 +116,12 @@ Mapping notes that differ from a naive reading of the spec:
 
 1. Every editable value is read from the data model and written back with `set(path, value)`.
 2. Literal props have no setter: `set()` returns `false` and the part keeps its value.
-3. `@checks` is evaluated by web_core's binder, never translated to `required` / `pattern`.
+3. `@checks` is evaluated by web_core's binder, never translated to `required` / `pattern`. The
+   result passes through `revealOf(validation, touched, value)` from `@ui-sdk-a2ui/core`: nothing is
+   shown while valid, and nothing is shown until the user has written to the field (`touched`, set
+   inside `set()`) or the agent prefilled content — a freshly generated empty form is not painted red.
+   An agent-prefilled value that fails checks still shows immediately. Submit-time validation is the
+   agent's call.
 
 ## Host render hooks (not protocol)
 

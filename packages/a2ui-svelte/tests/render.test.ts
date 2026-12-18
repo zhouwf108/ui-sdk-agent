@@ -194,11 +194,12 @@ describe("A2uiSurface 渲染", () => {
           label: "编码",
           value: { "@path": "/code" },
           "@checks": [
-            { condition: { "@call": "required", args: { value: { "@path": "/code" } } }, message: "必填" },
+            { condition: { "@call": "length", args: { value: { "@path": "/code" }, min: 3 } }, message: "太短" },
           ],
         },
       ],
-      { name: "", code: "" },
+      // 预填一个有内容但不满足 @checks 的值：开局就该看到提示，错误槽才有东西可放。
+      { name: "", code: "ab" },
     )
 
     const columns = view.container.querySelectorAll('[data-a2ui-component="Column"]')
@@ -215,7 +216,7 @@ describe("A2uiSurface 渲染", () => {
     const slots = Array.from(fields).map((field) => field.lastElementChild as HTMLElement)
     for (const slot of slots) expect(slot.style.minHeight).toContain("--ui-font-size")
     expect(slots[0].textContent?.trim()).toBe("")
-    expect(slots[1].textContent?.trim()).toBe("必填")
+    expect(slots[1].textContent?.trim()).toBe("太短")
     a2ui.store.dispose()
   })
 

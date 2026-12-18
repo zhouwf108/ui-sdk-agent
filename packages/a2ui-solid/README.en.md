@@ -181,7 +181,11 @@ is a fallback behind a CSS variable:
 
 `Divider` and `Slider` keep their own minimum (an unstyled `Separator` would be invisible; a headless
 slider track without height would have no hit area). The error slot is always present, so a `@checks`
-message never reflows the field. Media URLs go through a scheme allowlist (`http:` / `https:` /
+message never reflows the field. The check result first passes through
+`revealOf(validation, touched, value)` from core: nothing is shown while valid, nor until the user has
+written to the field (`touched()`, set inside `set()`) or the agent prefilled content — a freshly
+generated empty form is not painted red, while an agent-prefilled value that fails checks still shows
+immediately. Media URLs go through a scheme allowlist (`http:` / `https:` /
 `data:image|video|audio` / relative), and `obscured` text fields carry `data-agent-secret`.
 
 Three tiers — `--a2ui-{row,column,list}-gap` → `--a2ui-gap` → 4px grid × 3 — set any of them:

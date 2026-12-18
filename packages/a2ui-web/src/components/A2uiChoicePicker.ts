@@ -7,7 +7,7 @@ import type {
   UiRadioGroupElement,
 } from "@ui-sdk/web/events"
 import { applyAttrs, applyStyle, mergeStyle, setErrorMessage, setHidden, uiElement } from "../dom"
-import { asBoolean, asStringList, asText, cancelable, eventValue, invalidOf, writeBack } from "../inputs"
+import { asBoolean, asStringList, asText, cancelable, eventValue, writeBack } from "../inputs"
 import type { A2uiComponentContext, A2uiComponentRenderer } from "../types"
 
 const VARIANTS = ["mutuallyExclusive", "multipleSelection"] as const
@@ -109,7 +109,7 @@ export const A2uiChoicePicker: A2uiComponentRenderer = (ctx) => {
     const labelText = stringProp(view.values, "label")
     const multiple = variant === "multipleSelection"
     const filterable = asBoolean(view.values.filterable)
-    const message = view.errors[0] ?? ""
+    const message = view.message ?? ""
     const next: GroupKind = displayStyle === "chips" ? "chips" : multiple ? "checkbox" : "radio"
 
     applyAttrs(root, {
@@ -117,7 +117,7 @@ export const A2uiChoicePicker: A2uiComponentRenderer = (ctx) => {
       "data-a2ui-variant": variant,
       "data-a2ui-display-style": displayStyle,
     })
-    root.invalid = invalidOf(view.valid)
+    root.invalid = view.invalid
     applyStyle(root, view.weightStyle)
 
     label.textContent = labelText

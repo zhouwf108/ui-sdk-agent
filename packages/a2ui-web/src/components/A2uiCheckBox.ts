@@ -2,7 +2,7 @@ import { stringProp } from "@ui-sdk-a2ui/core"
 import { errorSlotStyle } from "@ui-sdk-a2ui/core"
 import type { UiCheckboxElement, UiFieldElement } from "@ui-sdk/web/events"
 import { applyAttrs, applyStyle, mergeStyle, setErrorMessage, setHidden, uiElement } from "../dom"
-import { asBoolean, cancelable, eventValue, invalidOf, writeBack } from "../inputs"
+import { asBoolean, cancelable, eventValue, writeBack } from "../inputs"
 import type { A2uiComponentRenderer } from "../types"
 
 /** `Field` + `Checkbox`；`value` 是 `DynamicBoolean`，写回布尔而不是字符串。 */
@@ -28,10 +28,10 @@ export const A2uiCheckBox: A2uiComponentRenderer = (ctx) => {
 
   ctx.watch((view) => {
     const labelText = stringProp(view.values, "label")
-    const message = view.errors[0] ?? ""
+    const message = view.message ?? ""
 
     applyAttrs(root, view.dataAttrs)
-    root.invalid = invalidOf(view.valid)
+    root.invalid = view.invalid
     applyStyle(root, view.weightStyle)
 
     // aria 落在真正的控件上：`<ui-checkbox>` 自带 `role="checkbox"`。

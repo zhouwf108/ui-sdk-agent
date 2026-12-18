@@ -326,7 +326,10 @@ renderer's job.
   relative paths; `javascript:` / `data:text/html` never become attributes;
 - a component must be declared both in the catalog and in the registry;
 - `@checks` is evaluated in JavaScript by web_core and wired to the `invalid` property of
-  `<ui-field>` plus `<ui-field-error>`;
+  `<ui-field>` plus `<ui-field-error>`, after `revealOf(validation, touched, value)` from core:
+  nothing is shown while valid, nor until the user has written to the field (`touched`, set inside
+  `set()`) or the agent prefilled content. An agent-prefilled value that fails checks still shows
+  immediately;
 - `@accessibility.label` lands on the real control or on the `role="dialog"` container.
 
 Three tiers — `--a2ui-{row,column,list}-gap` → `--a2ui-gap` → 4px grid × 3 — set any of them:

@@ -2,7 +2,7 @@ import { numberProp, stringProp } from "@ui-sdk-a2ui/core"
 import { errorSlotStyle } from "@ui-sdk-a2ui/core"
 import type { UiFieldElement, UiSliderElement } from "@ui-sdk/web/events"
 import { applyAttrs, applyStyle, mergeStyle, setErrorMessage, setHidden, uiElement } from "../dom"
-import { asNumber, cancelable, eventValue, invalidOf, writeBack } from "../inputs"
+import { asNumber, cancelable, eventValue, writeBack } from "../inputs"
 import type { A2uiComponentRenderer } from "../types"
 
 /**
@@ -72,7 +72,7 @@ export const A2uiSlider: A2uiComponentRenderer = (ctx) => {
     const rawMax = numberProp(view.values, "max", min + 100)
     const max = rawMax > min ? rawMax : min + 100
     const current = Math.min(Math.max(asNumber(view.values.value, min), min), max)
-    const message = view.errors[0] ?? ""
+    const message = view.message ?? ""
 
     /** 3 份 = 起点、中点、终点。协议只允许 `>= 1`，1 份没有意义，按连续处理。 */
     const steps = asNumber(view.values.steps, 0)
@@ -80,7 +80,7 @@ export const A2uiSlider: A2uiComponentRenderer = (ctx) => {
     const step = rawStep !== undefined && Number.isFinite(rawStep) && rawStep > 0 ? rawStep : undefined
 
     applyAttrs(root, view.dataAttrs)
-    root.invalid = invalidOf(view.valid)
+    root.invalid = view.invalid
     applyStyle(root, view.weightStyle)
 
     label.textContent = labelText

@@ -4,7 +4,7 @@ import { Slider, SliderControl, SliderIndicator, SliderThumb, SliderTrack, Slide
 import { numberProp, stringProp } from "@ui-sdk-a2ui/core"
 import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { A2uiAttrs } from "../attrs"
-import { asNumber, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
+import { asNumber, writeBack } from "@ui-sdk-a2ui/core"
 import { weightStyle } from "@ui-sdk-a2ui/core"
 import { errorSlotStyle } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
@@ -70,8 +70,8 @@ const THUMB: Record<string, string> = {
       </div>
 
       <div [style]="errorSlot">
-        @if (view.errors().length > 0) {
-          <div uiFieldError>{{ view.errors()[0] }}</div>
+        @if (view.message()) {
+          <div uiFieldError>{{ view.message() }}</div>
         }
       </div>
     </div>
@@ -105,7 +105,7 @@ export class A2uiSlider {
     const step = (this.max() - this.min()) / (steps - 1)
     return Number.isFinite(step) && step > 0 ? step : undefined
   })
-  protected readonly invalid = computed(() => invalidOf(this.view.valid()))
+  protected readonly invalid = computed(() => this.view.invalid())
   protected readonly style = computed(() => weightStyle(this.view.weight()))
 
   /** 常驻的错误槽：提示出现/消失时字段高度不变，同一行里的邻居不会被挤动。 */

@@ -2,6 +2,11 @@
 
 ## 0.1.0-beta.3
 
+- 五个字段组件的红边与错误文字改成「写过才显示」：`@checks` 的结果先过 core 的
+  `revealOf(validation, touched, value)` —— 用户没往这个字段写过值、agent 也没预填内容时，空表单
+  开局不再整屏红；用户一输入就置 `touched`，之后清空照常提示（agent 预填了非空但不合法的值也照常
+  提示）。节点视图新增 `touched` / `invalid` / `message` 三个信号，组件只读这三个，不再自己把
+  `errors[0]` 塞进 `FieldError`
 - `@checks` 失败时，数字框与日期 / 时间 / 密码框也拿到红边：底座的 `number-input-control` 没有
   `[data-invalid]` 分支（必填只红提示文字），日期 / 时间 / 密码这类「盒子包零件」的控件有红边、
   但聚焦时固定画 `outline: 4px solid var(--ui-ring)`，4px 实心灰环把 1px 红边淹掉。改用 core 的

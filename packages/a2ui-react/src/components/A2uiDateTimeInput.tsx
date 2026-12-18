@@ -3,7 +3,7 @@ import { Field, FieldError, FieldLabel } from "@ui-sdk/react/field"
 import { TimeInput } from "@ui-sdk/react/time-input"
 import type { CSSProperties } from "react"
 import { stringProp } from "@ui-sdk-a2ui/core"
-import { asBoolean, asText, invalidOf, isoBound, writeBack } from "@ui-sdk-a2ui/core"
+import { asBoolean, asText, isoBound, writeBack } from "@ui-sdk-a2ui/core"
 import { errorSlotStyle, invalidFieldStyle } from "../layout"
 import { useA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
@@ -16,7 +16,7 @@ import type { A2uiNodeProps } from "../types"
  * 没有走日期弹层：`DateInput` 的键盘分段输入在受控场景下更稳，也不需要额外的打开/关闭状态。
  */
 export function A2uiDateTimeInput({ node }: A2uiNodeProps) {
-  const { values, dataAttrs, ariaAttrs, weightStyle, set, valid, errors } = useA2uiNode(node)
+  const { values, dataAttrs, ariaAttrs, weightStyle, set, invalid, message } = useA2uiNode(node)
 
   const label = stringProp(values, "label")
   const withDate = asBoolean(values.enableDate)
@@ -31,8 +31,7 @@ export function A2uiDateTimeInput({ node }: A2uiNodeProps) {
   const onValue = writeBack(set, "value", (next) => (next == null ? "" : String(next)))
   const partAttrs = ariaAttrs as Record<string, string>
 
-  /** `@checks` 失败时的 invalid 状态，以及要补到部件上的红边 / 淡红环。 */
-  const invalid = invalidOf(valid)
+  /** `@checks` 失败时补到部件上的红边 / 淡红环。`invalid` 已按交互时机过滤过。 */
   const invalidStyle = invalidFieldStyle(invalid) as CSSProperties | undefined
 
   return (
@@ -67,7 +66,7 @@ export function A2uiDateTimeInput({ node }: A2uiNodeProps) {
       )}
 
       <div style={errorSlotStyle()}>
-        {errors.length > 0 ? <FieldError>{errors[0]}</FieldError> : null}
+        {message ? <FieldError>{message}</FieldError> : null}
       </div>
     </Field>
   )

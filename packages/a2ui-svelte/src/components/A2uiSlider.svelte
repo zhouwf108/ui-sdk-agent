@@ -9,7 +9,7 @@
     SliderValue,
   } from "@ui-sdk/svelte/slider"
   import { numberProp, stringProp, type ComponentNode } from "@ui-sdk-a2ui/core"
-  import { asNumber, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
+  import { asNumber, writeBack } from "@ui-sdk-a2ui/core"
   import { styleOf, useA2uiNode, type A2uiStyle } from "../reactive.svelte"
   import { errorSlotStyle } from "../layout"
 
@@ -70,7 +70,7 @@
 </script>
 
 <!-- ui-sdk `Slider`；`steps` 是离散份数，不是步长。 -->
-<Field {...view.dataAttrs} invalid={invalidOf(view.valid)} style={styleOf(view.weightStyle)}>
+<Field {...view.dataAttrs} invalid={view.invalid} style={styleOf(view.weightStyle)}>
   {#if label}<FieldLabel>{label}</FieldLabel>{/if}
 
   <Slider
@@ -91,6 +91,6 @@
   </Slider>
 
   <div style={styleOf(errorSlotStyle())}>
-    {#if view.errors.length > 0}<FieldError>{view.errors[0]}</FieldError>{/if}
+    {#if view.message}<FieldError>{view.message}</FieldError>{/if}
   </div>
 </Field>

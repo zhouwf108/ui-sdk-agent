@@ -4,7 +4,7 @@ import { Field, FieldError, FieldLabel } from "@ui-sdk/angular/field"
 import { stringProp } from "@ui-sdk-a2ui/core"
 import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { A2uiAttrs } from "../attrs"
-import { asBoolean, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
+import { asBoolean, writeBack } from "@ui-sdk-a2ui/core"
 import { weightStyle } from "@ui-sdk-a2ui/core"
 import { errorSlotStyle } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
@@ -23,8 +23,8 @@ import { useA2uiNode } from "../reactive"
         <label uiFieldLabel>{{ label() }}</label>
       }
       <div [style]="errorSlot">
-        @if (view.errors().length > 0) {
-          <div uiFieldError>{{ view.errors()[0] }}</div>
+        @if (view.message()) {
+          <div uiFieldError>{{ view.message() }}</div>
         }
       </div>
     </div>
@@ -37,7 +37,7 @@ export class A2uiCheckBox {
 
   protected readonly label = computed(() => stringProp(this.view.values(), "label"))
   protected readonly checked = computed(() => asBoolean(this.view.values().value))
-  protected readonly invalid = computed(() => invalidOf(this.view.valid()))
+  protected readonly invalid = computed(() => this.view.invalid())
   protected readonly style = computed(() => weightStyle(this.view.weight()))
 
   /** 常驻的错误槽：提示出现/消失时字段高度不变，同一行里的邻居不会被挤动。 */

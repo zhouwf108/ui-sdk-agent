@@ -7,7 +7,7 @@ import { Toggle, ToggleGroup } from "@ui-sdk/angular/toggle"
 import { enumProp, stringProp } from "@ui-sdk-a2ui/core"
 import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { A2uiAttrs } from "../attrs"
-import { asBoolean, asStringList, asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
+import { asBoolean, asStringList, asText, writeBack } from "@ui-sdk-a2ui/core"
 import { weightStyle } from "@ui-sdk-a2ui/core"
 import { chipStyle, chipsGroupStyle, errorSlotStyle } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
@@ -113,8 +113,8 @@ function optionsOf(raw: unknown): Choice[] {
         <span data-a2ui-empty hidden></span>
       }
       <div [style]="errorSlot">
-        @if (view.errors().length > 0) {
-          <div uiFieldError>{{ view.errors()[0] }}</div>
+        @if (view.message()) {
+          <div uiFieldError>{{ view.message() }}</div>
         }
       </div>
     </div>
@@ -132,7 +132,7 @@ export class A2uiChoicePicker {
   protected readonly label = computed(() => stringProp(this.view.values(), "label"))
   protected readonly multiple = computed(() => this.variant() === "multipleSelection")
   protected readonly filterable = computed(() => asBoolean(this.view.values().filterable))
-  protected readonly invalid = computed(() => invalidOf(this.view.valid()))
+  protected readonly invalid = computed(() => this.view.invalid())
   protected readonly style = computed(() => weightStyle(this.view.weight()))
 
   /** 常驻的错误槽：提示出现/消失时字段高度不变，同一行里的邻居不会被挤动。 */

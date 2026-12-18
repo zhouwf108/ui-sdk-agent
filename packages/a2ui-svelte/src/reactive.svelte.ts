@@ -7,6 +7,7 @@ import {
   getValue,
   peekValue,
   readNodeProps,
+  revealOf,
   validationOf,
 } from "@ui-sdk-a2ui/core"
 import type {
@@ -69,9 +70,16 @@ export interface A2uiNodeView {
   /** 写回 dataModel；字面量属性返回 `false`，不会静默生效。 */
   set: (key: string, value: A2uiPropValue) => boolean
   readonly accessibility: A2uiAccessibility
+  /** `@checks` 的原始结果，未经「该不该显示」过滤。 */
   readonly valid: boolean
   readonly errors: string[]
   readonly results: A2uiValidationResult[]
+  /** 用户是否在这个节点上写过值：字段组件据此决定校验提示的时机。 */
+  readonly touched: boolean
+  /** 此刻该显示的 invalid；没到该提示的时候是 `undefined`。 */
+  readonly invalid: true | undefined
+  /** 此刻该显示的第一条错误文案。 */
+  readonly message: string | undefined
 }
 
 /**
@@ -101,6 +109,9 @@ export function useA2uiNode(source: A2uiNodeSource): A2uiNodeView {
   })
 
   const validation = $derived(validationOf(snapshot.values))
+  /** 用户是否写过值：没写过就先不显示校验提示（协议没有 touched，这是渲染器决策）。 */
+  let touched = $state(false)
+  const reveal = $derived(revealOf(validation, touched, snapshot.values.value))
 
   return {
     get values() {
@@ -129,6 +140,7 @@ export function useA2uiNode(source: A2uiNodeSource): A2uiNodeView {
     set: (key, value) => {
       const setter = snapshot.setters[key]
       if (!setter) return false
+      touched = true
       setter(value)
       return true
     },
@@ -143,6 +155,15 @@ export function useA2uiNode(source: A2uiNodeSource): A2uiNodeView {
     },
     get results() {
       return validation.results
+    },
+    get touched() {
+      return touched
+    },
+    get invalid() {
+      return reveal.invalid
+    },
+    get message() {
+      return reveal.message
     },
   }
 }

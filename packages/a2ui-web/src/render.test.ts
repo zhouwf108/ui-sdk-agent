@@ -229,11 +229,12 @@ describe("18 个 basic catalog 组件", () => {
           label: "编码",
           value: { "@path": "/code" },
           "@checks": [
-            { condition: { "@call": "required", args: { value: { "@path": "/code" } } }, message: "必填" },
+            { condition: { "@call": "length", args: { value: { "@path": "/code" }, min: 3 } }, message: "太短" },
           ],
         },
       ],
-      { name: "", code: "" },
+      // 预填一个有内容但不满足 @checks 的值：开局就该看到提示，错误槽才有东西可放。
+      { name: "", code: "ab" },
     )
 
     for (const column of Array.from(mounted.target.querySelectorAll('[data-a2ui-component="Column"]'))) {
@@ -250,7 +251,7 @@ describe("18 个 basic catalog 组件", () => {
     for (const error of errors) expect(error.style.minHeight).toContain("--ui-font-size")
     expect(errors[0].textContent).toBe("")
     expect(errors[0].style.visibility).toBe("hidden")
-    expect(errors[1].textContent).toBe("必填")
+    expect(errors[1].textContent).toBe("太短")
     expect(errors[1].style.visibility).toBe("")
 
     destroySurface(mounted)

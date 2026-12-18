@@ -4,13 +4,13 @@ import { Checkbox, CheckboxIndicator } from "@ui-sdk/vue/checkbox"
 import { Field, FieldError, FieldLabel } from "@ui-sdk/vue/field"
 import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { stringProp } from "@ui-sdk-a2ui/core"
-import { asBoolean, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
+import { asBoolean, writeBack } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
 import { errorSlotStyle } from "../layout"
 
 const props = defineProps<{ node: ComponentNode }>()
 
-const { values, dataAttrs, ariaAttrs, weightStyle, set, valid, errors } = useA2uiNode(() => props.node)
+const { values, dataAttrs, ariaAttrs, weightStyle, set, invalid, message } = useA2uiNode(() => props.node)
 
 /** 常驻的错误槽：提示出现/消失时字段高度不变，同一行里的邻居不会被挤动。 */
 const errorSlot = errorSlotStyle()
@@ -23,14 +23,14 @@ const onChecked = writeBack(set, "value", (next) => next === true)
 </script>
 
 <template>
-  <Field v-bind="dataAttrs" :invalid="invalidOf(valid)" :style="weightStyle">
+  <Field v-bind="dataAttrs" :invalid="invalid" :style="weightStyle">
     <!-- FieldLabel 放在控件之后：点标签切换勾选，这是 ui-sdk 在 Field 内约定的顺序。 -->
     <Checkbox v-bind="ariaAttrs" :checked="checked" @checked-change="onChecked">
       <CheckboxIndicator />
     </Checkbox>
     <FieldLabel v-if="label">{{ label }}</FieldLabel>
     <div :style="errorSlot">
-      <FieldError v-if="errors.length">{{ errors[0] }}</FieldError>
+      <FieldError v-if="message">{{ message }}</FieldError>
     </div>
   </Field>
 </template>

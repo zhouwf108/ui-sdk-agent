@@ -8,6 +8,7 @@ import {
   getValue,
   peekValue,
   readNodeProps,
+  revealOf,
   validationOf,
 } from "@ui-sdk-a2ui/core"
 import type {
@@ -47,9 +48,16 @@ export interface A2uiNodeView {
   /** 写回 dataModel；字面量属性返回 `false`，不会静默生效。 */
   set(key: string, value: A2uiPropValue): boolean
   accessibility: Signal<A2uiAccessibility>
+  /** `@checks` 的原始结果，未经「该不该显示」过滤。 */
   valid: Signal<boolean>
   errors: Signal<string[]>
   results: Signal<A2uiValidationResult[]>
+  /** 用户是否在这个节点上写过值：字段组件据此决定校验提示的时机。 */
+  touched: Signal<boolean>
+  /** 此刻该显示的 invalid；没到该提示的时候是 `undefined`。 */
+  invalid: Signal<true | undefined>
+  /** 此刻该显示的第一条错误文案。 */
+  message: Signal<string | undefined>
 }
 
 /**
@@ -100,6 +108,11 @@ export function useA2uiNode(node: Signal<ComponentNode | undefined>): A2uiNodeVi
     return typeof value === "number" && Number.isFinite(value) ? value : null
   })
 
+  const validation = computed(() => validationOf(values()))
+  /** 用户是否写过值：没写过就先不显示校验提示（协议没有 touched，这是渲染器决策）。 */
+  const touched = signal(false)
+  const reveal = computed(() => revealOf(validation(), touched(), values().value))
+
   return {
     values,
     attrs,
@@ -117,13 +130,17 @@ export function useA2uiNode(node: Signal<ComponentNode | undefined>): A2uiNodeVi
     set: (key, value) => {
       const setter = untracked(resolved).setters[key]
       if (!setter) return false
+      touched.set(true)
       setter(value)
       return true
     },
     accessibility: computed(() => accessibilityOf(values())),
-    valid: computed(() => validationOf(values()).valid),
-    errors: computed(() => validationOf(values()).errors),
-    results: computed(() => validationOf(values()).results),
+    valid: computed(() => validation().valid),
+    errors: computed(() => validation().errors),
+    results: computed(() => validation().results),
+    touched,
+    invalid: computed(() => reveal().invalid),
+    message: computed(() => reveal().message),
   }
 }
 

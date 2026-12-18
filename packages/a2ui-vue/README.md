@@ -185,6 +185,12 @@ parity 断言，注册表与 catalog 组件名必须一一对应。自定义 cat
 `invalid` 与 `FieldError` 上。图标名写错这类 **schema 级** 错误过不了校验，
 整条 `createSurface` 会被拒绝（`strict` 与 `relaxed` 都一样），这是协议行为，不是渲染兜底能救的。
 
+求值结果还要过一道 `revealOf(validation, touched, value)`（`@ui-sdk-a2ui/core` 提供）：`valid`
+不显示；用户没在这个字段写过值、agent 也没预填内容时不显示；其余才给红边与 `errors[0]`。
+`touched` 在组件 `set()` 写回时置位，不是 blur。所以一个刚生成、还没人碰过的空表单不会整屏红；
+而 agent 预填了非空但不合法的值（比如 `"ab"` 撞上 `min: 4`）仍然一出来就提示。提交时的整体
+校验不归渲染器，agent 手里有完整 dataModel，自己判断。
+
 ## 宿主渲染钩子（非协议）
 
 协议里 `Text` 只有 `text`，`Image` / `Video` / `AudioPlayer` 也没有"兜底内容"字段，所以这两个
@@ -251,8 +257,10 @@ const a2ui = createA2ui({ components: [A2uiSelect] })
 组件实现收到一个 `node` prop，用 `useA2uiNode(() => props.node)` 取到：
 
 ```ts
-const { values, attrs, dataAttrs, ariaAttrs, weightStyle, child, children, set, valid, errors } =
-  useA2uiNode(() => props.node)
+const {
+  values, attrs, dataAttrs, ariaAttrs, weightStyle, child, children, set,
+  touched, invalid, message, valid, errors,
+} = useA2uiNode(() => props.node)
 ```
 
 - `values` 是已解包的属性（绑定已求值）
@@ -260,6 +268,9 @@ const { values, attrs, dataAttrs, ariaAttrs, weightStyle, child, children, set, 
 - `dataAttrs` / `ariaAttrs` 是它的两个子集：表单组件的 `data-a2ui-*` 留在外层容器上做测试与选样式，
   `aria-*` 要挂到真正的控件上，否则可访问名落在一个没有 role 的 `div` 上会失效
 - `set("value", next)` 写回 dataModel，返回 `false` 表示该属性是字面量
+- `touched` 表示用户在这个字段上写过值（`set()` 置位），`invalid` / `message` 是过了
+  `revealOf()` 的最终结果：空字段开局是 `undefined`，写过或 agent 预填了内容才给红边与文案；
+  `valid` / `errors` 是 web_core 的原始求值结果，需要自己判断时用它们
 
 注意：自定义组件还需要在 catalog 里声明，否则 `createSurface` 会因组件名不在白名单而被拒绝。
 

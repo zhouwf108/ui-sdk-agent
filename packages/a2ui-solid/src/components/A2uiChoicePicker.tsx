@@ -5,7 +5,7 @@ import { Input } from "@ui-sdk/solid/input"
 import { Radio, RadioGroup, RadioIndicator } from "@ui-sdk/solid/radio"
 import { Toggle, ToggleGroup } from "@ui-sdk/solid/toggle"
 import { enumProp, stringProp } from "@ui-sdk-a2ui/core"
-import { asBoolean, asStringList, asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
+import { asBoolean, asStringList, asText, writeBack } from "@ui-sdk-a2ui/core"
 import { chipStyle, chipsGroupStyle, errorSlotStyle } from "../layout"
 import { createA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
@@ -66,7 +66,7 @@ export function A2uiChoicePicker(props: A2uiNodeProps) {
       {...view.dataAttrs()}
       data-a2ui-variant={variant()}
       data-a2ui-display-style={displayStyle()}
-      invalid={invalidOf(view.valid())}
+      invalid={view.invalid()}
       style={view.weightStyle()}
     >
       <Show when={label()}>{(name) => <FieldLabel>{name()}</FieldLabel>}</Show>
@@ -135,8 +135,8 @@ export function A2uiChoicePicker(props: A2uiNodeProps) {
         <span data-a2ui-empty="" hidden />
       </Show>
       <div style={errorSlotStyle()}>
-        <Show when={view.errors().length > 0}>
-          <FieldError>{view.errors()[0]}</FieldError>
+        <Show when={view.message()}>
+          <FieldError>{view.message()}</FieldError>
         </Show>
       </div>
     </Field>

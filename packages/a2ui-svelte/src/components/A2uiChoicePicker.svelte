@@ -5,7 +5,7 @@
   import { Radio, RadioGroup, RadioIndicator } from "@ui-sdk/svelte/radio"
   import { Toggle, ToggleGroup } from "@ui-sdk/svelte/toggle"
   import { enumProp, stringProp, type ComponentNode } from "@ui-sdk-a2ui/core"
-  import { asBoolean, asStringList, asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
+  import { asBoolean, asStringList, asText, writeBack } from "@ui-sdk-a2ui/core"
   import { styleOf, useA2uiNode } from "../reactive.svelte"
   import { chipStyle, chipsGroupStyle, errorSlotStyle } from "../layout"
 
@@ -65,7 +65,7 @@
   {...view.dataAttrs}
   data-a2ui-variant={variant}
   data-a2ui-display-style={displayStyle}
-  invalid={invalidOf(view.valid)}
+  invalid={view.invalid}
   style={styleOf(view.weightStyle)}
 >
   {#if label}<FieldLabel>{label}</FieldLabel>{/if}
@@ -118,6 +118,6 @@
 
   {#if visibleOptions.length === 0}<span data-a2ui-empty="" hidden></span>{/if}
   <div style={styleOf(errorSlotStyle())}>
-    {#if view.errors.length > 0}<FieldError>{view.errors[0]}</FieldError>{/if}
+    {#if view.message}<FieldError>{view.message}</FieldError>{/if}
   </div>
 </Field>

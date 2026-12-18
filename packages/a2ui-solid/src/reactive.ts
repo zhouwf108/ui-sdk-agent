@@ -9,6 +9,7 @@ import {
   getValue,
   peekValue,
   readNodeProps,
+  revealOf,
   validationOf,
 } from "@ui-sdk-a2ui/core"
 import type {
@@ -41,9 +42,16 @@ export interface A2uiNodeView {
   /** 写回 dataModel；字面量属性返回 `false`，不会静默生效。 */
   set: (key: string, value: A2uiPropValue) => boolean
   accessibility: Accessor<A2uiAccessibility>
+  /** `@checks` 的原始结果，未经「该不该显示」过滤。 */
   valid: Accessor<boolean>
   errors: Accessor<string[]>
   results: Accessor<A2uiValidationResult[]>
+  /** 用户是否在这个节点上写过值：字段组件据此决定校验提示的时机。 */
+  touched: Accessor<boolean>
+  /** 此刻该显示的 invalid；没到该提示的时候是 `undefined`。 */
+  invalid: Accessor<true | undefined>
+  /** 此刻该显示的第一条错误文案。 */
+  message: Accessor<string | undefined>
 }
 
 function snapshotOf(node: ComponentNode | undefined): ResolvedNodeProps {
@@ -101,6 +109,9 @@ export function createA2uiNode(node: Accessor<ComponentNode>): A2uiNodeView {
   })
 
   const validation = createMemo(() => validationOf(values()))
+  /** 用户是否写过值：没写过就先不显示校验提示（协议没有 touched，这是渲染器决策）。 */
+  const [touched, setTouched] = createSignal(false)
+  const reveal = createMemo(() => revealOf(validation(), touched(), values().value))
   const accessibility = createMemo(() => accessibilityOf(values()))
 
   return {
@@ -115,6 +126,7 @@ export function createA2uiNode(node: Accessor<ComponentNode>): A2uiNodeView {
     set: (key, value) => {
       const setter = snapshot().setters[key]
       if (!setter) return false
+      setTouched(true)
       setter(value)
       return true
     },
@@ -122,6 +134,9 @@ export function createA2uiNode(node: Accessor<ComponentNode>): A2uiNodeView {
     valid: () => validation().valid,
     errors: () => validation().errors,
     results: () => validation().results,
+    touched,
+    invalid: () => reveal().invalid,
+    message: () => reveal().message,
   }
 }
 

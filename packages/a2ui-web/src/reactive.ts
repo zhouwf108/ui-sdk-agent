@@ -7,6 +7,7 @@ import {
   getValue,
   peekValue,
   readNodeProps,
+  revealOf,
   validationOf,
 } from "@ui-sdk-a2ui/core"
 import type {
@@ -136,6 +137,8 @@ export class NodeRuntime implements A2uiComponentContext {
   private props: ResolvedNodeProps
   private stop: (() => void) | undefined
   private destroyed = false
+  /** 用户是否写过值：没写过就先不显示校验提示（协议没有 touched，这是渲染器决策）。 */
+  private touchedFlag = false
 
   constructor(node: ComponentNode, depth: number, factory: NodeHostFactory, host: A2uiWebHostHooks = {}) {
     this.node = node
@@ -182,6 +185,18 @@ export class NodeRuntime implements A2uiComponentContext {
     return validationOf(this.props.values).results
   }
 
+  get touched(): boolean {
+    return this.touchedFlag
+  }
+
+  get invalid(): true | undefined {
+    return revealOf(validationOf(this.props.values), this.touchedFlag, this.props.values.value).invalid
+  }
+
+  get message(): string | undefined {
+    return revealOf(validationOf(this.props.values), this.touchedFlag, this.props.values.value).message
+  }
+
   children(key = "children"): ComponentNode[] {
     return childNodesOf(this.props.values[key])
   }
@@ -193,6 +208,7 @@ export class NodeRuntime implements A2uiComponentContext {
   set(key: string, value: A2uiPropValue): boolean {
     const setter = this.props.setters[key]
     if (!setter) return false
+    this.touchedFlag = true
     setter(value)
     return true
   }

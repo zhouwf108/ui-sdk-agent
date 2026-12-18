@@ -5,13 +5,13 @@ import { Field, FieldError, FieldLabel } from "@ui-sdk/vue/field"
 import { TimeInput } from "@ui-sdk/vue/time-input"
 import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { stringProp } from "@ui-sdk-a2ui/core"
-import { asBoolean, asText, invalidOf, isoBound, writeBack } from "@ui-sdk-a2ui/core"
+import { asBoolean, asText, isoBound, writeBack } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
 import { errorSlotStyle, invalidFieldStyle } from "../layout"
 
 const props = defineProps<{ node: ComponentNode }>()
 
-const { values, dataAttrs, ariaAttrs, weightStyle, set, valid, errors } = useA2uiNode(() => props.node)
+const { values, dataAttrs, ariaAttrs, weightStyle, set, invalid, message } = useA2uiNode(() => props.node)
 
 /** 常驻的错误槽：提示出现/消失时字段高度不变，同一行里的邻居不会被挤动。 */
 const errorSlot = errorSlotStyle()
@@ -20,8 +20,7 @@ const label = computed(() => stringProp(values.value, "label"))
 const withDate = computed(() => asBoolean(values.value.enableDate))
 const withTime = computed(() => asBoolean(values.value.enableTime))
 
-/** `@checks` 失败时的 invalid 状态，以及要补到部件上的红边 / 淡红环。 */
-const invalid = computed(() => invalidOf(valid.value))
+/** `@checks` 失败时补到部件上的红边 / 淡红环。`invalid` 已按交互时机过滤过。 */
 const invalidStyle = computed(() => invalidFieldStyle(invalid.value))
 
 /**
@@ -77,7 +76,7 @@ const onValue = writeBack(set, "value", (next) => (next == null ? "" : String(ne
     />
 
     <div :style="errorSlot">
-      <FieldError v-if="errors.length">{{ errors[0] }}</FieldError>
+      <FieldError v-if="message">{{ message }}</FieldError>
     </div>
   </Field>
 </template>

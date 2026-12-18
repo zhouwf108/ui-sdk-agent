@@ -3,7 +3,7 @@ import { DateInput } from "@ui-sdk/solid/date-input"
 import { Field, FieldError, FieldLabel } from "@ui-sdk/solid/field"
 import { TimeInput } from "@ui-sdk/solid/time-input"
 import { stringProp } from "@ui-sdk-a2ui/core"
-import { asBoolean, asText, invalidOf, isoBound, writeBack } from "@ui-sdk-a2ui/core"
+import { asBoolean, asText, isoBound, writeBack } from "@ui-sdk-a2ui/core"
 import { errorSlotStyle, invalidFieldStyle } from "../layout"
 import { createA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
@@ -31,13 +31,13 @@ export function A2uiDateTimeInput(props: A2uiNodeProps) {
   const onValue = writeBack(view.set, "value", (next) => (next == null ? "" : String(next)))
 
   /** `@checks` 失败时的 invalid 状态，以及要补到部件上的红边 / 淡红环。 */
-  const invalidStyle = () => invalidFieldStyle(invalidOf(view.valid()))
+  const invalidStyle = () => invalidFieldStyle(view.invalid())
 
   return (
     <Field
       {...view.dataAttrs()}
       data-a2ui-mode={mode()}
-      invalid={invalidOf(view.valid())}
+      invalid={view.invalid()}
       style={view.weightStyle()}
     >
       <Show when={label()}>{(name) => <FieldLabel>{name()}</FieldLabel>}</Show>
@@ -68,8 +68,8 @@ export function A2uiDateTimeInput(props: A2uiNodeProps) {
       </Switch>
 
       <div style={errorSlotStyle()}>
-        <Show when={view.errors().length > 0}>
-          <FieldError>{view.errors()[0]}</FieldError>
+        <Show when={view.message()}>
+          <FieldError>{view.message()}</FieldError>
         </Show>
       </div>
     </Field>

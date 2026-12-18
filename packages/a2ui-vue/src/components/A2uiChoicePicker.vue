@@ -7,7 +7,7 @@ import { Radio, RadioGroup, RadioIndicator } from "@ui-sdk/vue/radio"
 import { Toggle, ToggleGroup } from "@ui-sdk/vue/toggle"
 import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { enumProp, stringProp } from "@ui-sdk-a2ui/core"
-import { asBoolean, asStringList, asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
+import { asBoolean, asStringList, asText, writeBack } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
 import { chipStyle, chipsGroupStyle, errorSlotStyle } from "../layout"
 
@@ -16,7 +16,7 @@ const DISPLAY_STYLES = ["checkbox", "chips"] as const
 
 const props = defineProps<{ node: ComponentNode }>()
 
-const { values, dataAttrs, ariaAttrs, weightStyle, set, valid, errors } = useA2uiNode(() => props.node)
+const { values, dataAttrs, ariaAttrs, weightStyle, set, invalid, message } = useA2uiNode(() => props.node)
 
 /** 常驻的错误槽：提示出现/消失时字段高度不变，同一行里的邻居不会被挤动。 */
 const errorSlot = errorSlotStyle()
@@ -81,7 +81,7 @@ const onChips = writeBack(set, "value", (next) => asStringList(next))
     v-bind="dataAttrs"
     :data-a2ui-variant="variant"
     :data-a2ui-display-style="displayStyle"
-    :invalid="invalidOf(valid)"
+    :invalid="invalid"
     :style="weightStyle"
   >
     <FieldLabel v-if="label">{{ label }}</FieldLabel>
@@ -133,7 +133,7 @@ const onChips = writeBack(set, "value", (next) => asStringList(next))
     <span v-if="visibleOptions.length === 0" data-a2ui-empty hidden />
 
     <div :style="errorSlot">
-      <FieldError v-if="errors.length">{{ errors[0] }}</FieldError>
+      <FieldError v-if="message">{{ message }}</FieldError>
     </div>
   </Field>
 </template>

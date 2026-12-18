@@ -2,7 +2,7 @@ import { Show } from "solid-js"
 import { Checkbox, CheckboxIndicator } from "@ui-sdk/solid/checkbox"
 import { Field, FieldError, FieldLabel } from "@ui-sdk/solid/field"
 import { stringProp } from "@ui-sdk-a2ui/core"
-import { asBoolean, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
+import { asBoolean, writeBack } from "@ui-sdk-a2ui/core"
 import { errorSlotStyle } from "../layout"
 import { createA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
@@ -16,15 +16,15 @@ export function A2uiCheckBox(props: A2uiNodeProps) {
   const onChecked = writeBack(view.set, "value", (next) => next === true)
 
   return (
-    <Field {...view.dataAttrs()} invalid={invalidOf(view.valid())} style={view.weightStyle()}>
+    <Field {...view.dataAttrs()} invalid={view.invalid()} style={view.weightStyle()}>
       {/* FieldLabel 放在控件之后：点标签切换勾选，这是 ui-sdk 在 Field 内约定的顺序。 */}
       <Checkbox {...view.ariaAttrs()} checked={checked()} onCheckedChange={onChecked}>
         <CheckboxIndicator />
       </Checkbox>
       <Show when={label()}>{(name) => <FieldLabel>{name()}</FieldLabel>}</Show>
       <div style={errorSlotStyle()}>
-        <Show when={view.errors().length > 0}>
-          <FieldError>{view.errors()[0]}</FieldError>
+        <Show when={view.message()}>
+          <FieldError>{view.message()}</FieldError>
         </Show>
       </div>
     </Field>

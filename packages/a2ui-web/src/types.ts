@@ -70,9 +70,16 @@ export interface A2uiComponentContext {
   /** 写回 dataModel；字面量属性返回 `false`，不会静默生效。 */
   set(key: string, value: A2uiPropValue): boolean
   readonly accessibility: A2uiAccessibility
+  /** `@checks` 的原始结果，未经「该不该显示」过滤。 */
   readonly valid: boolean
   readonly errors: string[]
   readonly results: A2uiValidationResult[]
+  /** 用户是否在这个节点上写过值：字段组件据此决定校验提示的时机。 */
+  readonly touched: boolean
+  /** 此刻该显示的 invalid；没到该提示的时候是 `undefined`。 */
+  readonly invalid: true | undefined
+  /** 此刻该显示的第一条错误文案。 */
+  readonly message: string | undefined
   /** 注册一次重绘；在元素连接后立刻执行一次。 */
   watch(update: (view: A2uiComponentContext) => void): void
   /** 注册卸载回调（事件监听、定时器）。逆序执行。 */

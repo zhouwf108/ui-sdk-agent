@@ -50,8 +50,8 @@ describe("表单组件", () => {
   })
 
   it("@checks 失败时数字框与日期框也拿到红边（底座没写全的两处）", async () => {
-    const required = (path: string, message: string) => ({
-      condition: { "@call": "required", args: { value: { "@path": path } } },
+    const fails = (path: string, message: string, args: Record<string, unknown>) => ({
+      condition: { "@call": "length", args: { value: { "@path": path }, ...args } },
       message,
     })
     const { a2ui, view } = await mountSurface(
@@ -63,17 +63,18 @@ describe("表单组件", () => {
           label: "金额",
           variant: "number",
           value: { "@path": "/amount" },
-          "@checks": [required("/amount", "请填写金额")],
+          "@checks": [fails("/amount", "请填写金额", { min: 4 })],
         },
         {
           id: "when",
           component: "DateTimeInput",
           label: "返回日期",
           value: { "@path": "/when" },
-          "@checks": [required("/when", "请选择返回日期")],
+          "@checks": [fails("/when", "请选择返回日期", { min: 20 })],
         },
       ],
-      { amount: "", when: "" },
+      // 两个字段都有内容、都不满足 @checks：预填值不合法时应当立刻提示。
+      { amount: "12", when: "2024-01-01" },
     )
 
     // 数字框在底座里没有 [data-invalid] 分支，必填只红提示文字。
@@ -86,10 +87,39 @@ describe("表单组件", () => {
 
     // 校验通过后内联样式要撤掉，边框回到底座。
     await flush(() => {
-      a2ui.process([{ version: "1.0", updateDataModel: { surfaceId: "main", path: "/amount", value: "12" } }])
+      a2ui.process([{ version: "1.0", updateDataModel: { surfaceId: "main", path: "/amount", value: "1234" } }])
     })
     const cleared = view.container.querySelector('[data-slot="number-input-control"]') as HTMLElement
     expect(cleared.style.borderColor).toBe("")
+    a2ui.store.dispose()
+  })
+
+  it("空字段开局不红：用户写一次才显示校验提示", async () => {
+    const { a2ui, view } = await mountSurface(
+      [
+        {
+          id: "root",
+          component: "TextField",
+          label: "金额",
+          value: { "@path": "/amount" },
+          "@checks": [
+            { condition: { "@call": "required", args: { value: { "@path": "/amount" } } }, message: "请填写金额" },
+          ],
+        },
+      ],
+      { amount: "" },
+    )
+
+    // 刚生成的表单：没碰过、没内容 → 不红、不出文案。
+    const input = view.container.querySelector('[data-slot="input"]') as HTMLInputElement
+    expect(view.queryByText("请填写金额")).toBeNull()
+    expect(input.getAttribute("aria-invalid")).not.toBe("true")
+
+    // 输入一次再清空：用户碰过这个字段，提示才出来。
+    await fire(input, "input", "1")
+    await fire(input, "input", "")
+    expect(view.getByText("请填写金额")).toBeTruthy()
+    expect(input.getAttribute("aria-invalid")).toBe("true")
     a2ui.store.dispose()
   })
 

@@ -1,7 +1,7 @@
 import { Field, FieldError, FieldLabel } from "@ui-sdk/react/field"
 import { Slider, SliderControl, SliderIndicator, SliderThumb, SliderTrack, SliderValue } from "@ui-sdk/react/slider"
 import { numberProp, stringProp } from "@ui-sdk-a2ui/core"
-import { asNumber, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
+import { asNumber, writeBack } from "@ui-sdk-a2ui/core"
 import { errorSlotStyle } from "../layout"
 import { useA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
@@ -25,7 +25,7 @@ const thumbStyle = {
 
 /** ui-sdk `Slider`；`steps` 是离散份数，不是步长。 */
 export function A2uiSlider({ node }: A2uiNodeProps) {
-  const { values, dataAttrs, ariaAttrs, weightStyle, set, valid, errors } = useA2uiNode(node)
+  const { values, dataAttrs, ariaAttrs, weightStyle, set, invalid, message } = useA2uiNode(node)
 
   const label = stringProp(values, "label")
   const min = numberProp(values, "min", 0)
@@ -45,7 +45,7 @@ export function A2uiSlider({ node }: A2uiNodeProps) {
   })
 
   return (
-    <Field {...(dataAttrs as Record<string, string>)} invalid={invalidOf(valid)} style={weightStyle}>
+    <Field {...(dataAttrs as Record<string, string>)} invalid={invalid} style={weightStyle}>
       {label ? <FieldLabel>{label}</FieldLabel> : null}
 
       <Slider
@@ -66,7 +66,7 @@ export function A2uiSlider({ node }: A2uiNodeProps) {
       </Slider>
 
       <div style={errorSlotStyle()}>
-        {errors.length > 0 ? <FieldError>{errors[0]}</FieldError> : null}
+        {message ? <FieldError>{message}</FieldError> : null}
       </div>
     </Field>
   )

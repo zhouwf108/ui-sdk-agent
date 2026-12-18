@@ -354,6 +354,9 @@ A2UI 1.0 已移除 `theme`，这本来就是渲染方的职责。
   `javascript:` / `data:text/html` 不生成属性；
 - 组件名必须在 catalog 与注册表里都声明；
 - `@checks` 由 web_core 在 JS 里求值，接到 `<ui-field>` 的 `invalid` 与 `<ui-field-error>` 上；
+  但求值结果先过 `revealOf(validation, touched, value)`（core 提供），用户没写过这个字段、
+  agent 也没预填内容时不显示 —— 空表单开局不会整屏红，agent 预填了非空但不合法的值仍立刻提示。
+  上下文里的 `touched` / `invalid` / `message` 就是这三档，`valid` / `errors` 不变；
 - `@accessibility.label` 落到真正的控件或 `role="dialog"` 容器上。
 
 ## 限制

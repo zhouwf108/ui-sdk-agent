@@ -5,7 +5,7 @@ import { NumberInput, NumberInputControl, NumberInputGroup } from "@ui-sdk/solid
 import { PasswordInput, PasswordInputControl } from "@ui-sdk/solid/password-input"
 import { Textarea } from "@ui-sdk/solid/textarea"
 import { enumProp, stringProp } from "@ui-sdk-a2ui/core"
-import { asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
+import { asText, writeBack } from "@ui-sdk-a2ui/core"
 import { errorSlotStyle, invalidFieldStyle } from "../layout"
 import { createA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
@@ -33,13 +33,13 @@ export function A2uiTextField(props: A2uiNodeProps) {
   const onNumber = writeBack(view.set, "value", (next) => (next == null ? "" : String(next)))
 
   /** `@checks` 失败时的 invalid 状态，以及要补到部件上的红边 / 淡红环。 */
-  const invalidStyle = () => invalidFieldStyle(invalidOf(view.valid()))
+  const invalidStyle = () => invalidFieldStyle(view.invalid())
 
   return (
     <Field
       {...view.dataAttrs()}
       data-a2ui-variant={variant()}
-      invalid={invalidOf(view.valid())}
+      invalid={view.invalid()}
       style={view.weightStyle()}
     >
       <Show when={label()}>{(name) => <FieldLabel>{name()}</FieldLabel>}</Show>
@@ -67,8 +67,8 @@ export function A2uiTextField(props: A2uiNodeProps) {
       </Switch>
 
       <div style={errorSlotStyle()}>
-        <Show when={view.errors().length > 0}>
-          <FieldError>{view.errors()[0]}</FieldError>
+        <Show when={view.message()}>
+          <FieldError>{view.message()}</FieldError>
         </Show>
       </div>
     </Field>

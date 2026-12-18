@@ -90,7 +90,10 @@ string; `Tabs` selection and `Modal` open state are view state (the protocol has
 
 Every editable value is read from the data model and written back through `set(path, value)`; literal
 props have no setter (`set()` returns `false`). `@checks` is evaluated by web_core and reaches
-`Field` + `FieldError` as `isValid` / `validationErrors`.
+`Field` + `FieldError` as `isValid` / `validationErrors`, but only after
+`revealOf(validation, touched, value)`: nothing is shown while valid, nor until the user has written
+to the field (`touched`, set inside `set()`) or the agent prefilled content. An agent-prefilled value
+that fails checks still shows immediately; submit-time validation is the agent's call.
 
 ## Styling
 

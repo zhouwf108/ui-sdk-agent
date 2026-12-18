@@ -5,7 +5,7 @@ import { PasswordInput, PasswordInputControl } from "@ui-sdk/react/password-inpu
 import { Textarea } from "@ui-sdk/react/textarea"
 import type { CSSProperties } from "react"
 import { enumProp, stringProp } from "@ui-sdk-a2ui/core"
-import { asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
+import { asText, writeBack } from "@ui-sdk-a2ui/core"
 import { errorSlotStyle, invalidFieldStyle } from "../layout"
 import { useA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
@@ -14,7 +14,7 @@ const VARIANTS = ["shortText", "longText", "number", "obscured"] as const
 
 /** `Field` + `Input` / `Textarea` / `NumberInput` / `PasswordInput`。 */
 export function A2uiTextField({ node }: A2uiNodeProps) {
-  const { values, dataAttrs, ariaAttrs, weightStyle, set, valid, errors } = useA2uiNode(node)
+  const { values, dataAttrs, ariaAttrs, weightStyle, set, invalid, message } = useA2uiNode(node)
 
   const variant = enumProp(values, "variant", VARIANTS, "shortText")
   const label = stringProp(values, "label")
@@ -30,8 +30,7 @@ export function A2uiTextField({ node }: A2uiNodeProps) {
   const onNumber = writeBack(set, "value", (next) => (next == null ? "" : String(next)))
   const inputAttrs = ariaAttrs as Record<string, string>
 
-  /** `@checks` 失败时的 invalid 状态，以及要补到部件上的红边 / 淡红环。 */
-  const invalid = invalidOf(valid)
+  /** `@checks` 失败时补到部件上的红边 / 淡红环。`invalid` 已按交互时机过滤过。 */
   const invalidStyle = invalidFieldStyle(invalid) as CSSProperties | undefined
 
   return (
@@ -61,7 +60,7 @@ export function A2uiTextField({ node }: A2uiNodeProps) {
       )}
 
       <div style={errorSlotStyle()}>
-        {errors.length > 0 ? <FieldError>{errors[0]}</FieldError> : null}
+        {message ? <FieldError>{message}</FieldError> : null}
       </div>
     </Field>
   )

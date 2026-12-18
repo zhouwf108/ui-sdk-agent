@@ -216,6 +216,12 @@ await a2ui.processAsync(messages, { userActivated: true })
 结果以 `isValid` / `validationErrors` 注入，`A2ui*` 表单组件再把它接到 `Field` 的
 `invalid` 与 `FieldError` 上。
 
+求值结果还要过一道 `revealOf(validation, touched, value)`（`@ui-sdk-a2ui/core` 提供）：`valid`
+不显示；用户没在这个字段写过值、agent 也没预填内容时不显示；其余才给红边与 `errors[0]`。
+`touched` 在组件 `set()` 写回时置位，不是 blur。所以一个刚生成、还没人碰过的空表单不会整屏红；
+而 agent 预填了非空但不合法的值仍然一出来就提示。节点视图多出 `touched()` / `invalid()` /
+`message()` 三个访问器，组件只消费后两个；提交时的整体校验留给 agent。
+
 ## 宿主渲染钩子（非协议）
 
 协议里 `Text` 只有 `text`，三个媒体组件也没有"兜底内容"字段，所以这两个开关只能是宿主级的，

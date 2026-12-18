@@ -5,7 +5,7 @@ import { Input } from "@ui-sdk/react/input"
 import { Radio, RadioGroup, RadioIndicator } from "@ui-sdk/react/radio"
 import { Toggle, ToggleGroup } from "@ui-sdk/react/toggle"
 import { enumProp, stringProp } from "@ui-sdk-a2ui/core"
-import { asBoolean, asStringList, asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
+import { asBoolean, asStringList, asText, writeBack } from "@ui-sdk-a2ui/core"
 import { chipStyle, chipsGroupStyle, errorSlotStyle } from "../layout"
 import { useA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
@@ -37,7 +37,7 @@ function optionsOf(raw: unknown): Choice[] {
  * chips 的语义就是官方参考实现的 `role="group"` + `button[aria-pressed]`，正好是部件的形态。
  */
 export function A2uiChoicePicker({ node }: A2uiNodeProps) {
-  const { values, dataAttrs, ariaAttrs, weightStyle, set, valid, errors } = useA2uiNode(node)
+  const { values, dataAttrs, ariaAttrs, weightStyle, set, invalid, message } = useA2uiNode(node)
 
   const variant = enumProp(values, "variant", VARIANTS, "mutuallyExclusive")
   const displayStyle = enumProp(values, "displayStyle", DISPLAY_STYLES, "checkbox")
@@ -65,7 +65,7 @@ export function A2uiChoicePicker({ node }: A2uiNodeProps) {
     <Field
       {...(dataAttrs as Record<string, string>)}
       {...{ "data-a2ui-variant": variant, "data-a2ui-display-style": displayStyle }}
-      invalid={invalidOf(valid)}
+      invalid={invalid}
       style={weightStyle}
     >
       {label ? <FieldLabel>{label}</FieldLabel> : null}
@@ -119,7 +119,7 @@ export function A2uiChoicePicker({ node }: A2uiNodeProps) {
 
       {visibleOptions.length === 0 ? <span data-a2ui-empty="" hidden /> : null}
       <div style={errorSlotStyle()}>
-        {errors.length > 0 ? <FieldError>{errors[0]}</FieldError> : null}
+        {message ? <FieldError>{message}</FieldError> : null}
       </div>
     </Field>
   )

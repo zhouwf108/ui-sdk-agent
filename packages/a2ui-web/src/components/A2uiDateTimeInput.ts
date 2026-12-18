@@ -2,7 +2,7 @@ import { stringProp } from "@ui-sdk-a2ui/core"
 import { errorSlotStyle } from "@ui-sdk-a2ui/core"
 import type { UiDateInputElement, UiFieldElement, UiTimeInputElement } from "@ui-sdk/web/events"
 import { applyAttrs, applyInvalidStyle, applyStyle, mergeStyle, setErrorMessage, setHidden, uiElement } from "../dom"
-import { asBoolean, asText, cancelable, eventValue, invalidOf, isoBound, writeBack } from "../inputs"
+import { asBoolean, asText, cancelable, eventValue, isoBound, writeBack } from "../inputs"
 import type { A2uiComponentContext, A2uiComponentRenderer } from "../types"
 
 type Mode = "date" | "time" | "datetime"
@@ -39,13 +39,13 @@ export const A2uiDateTimeInput: A2uiComponentRenderer = (ctx) => {
     const nextMode: Mode = withDate && withTime ? "datetime" : withTime ? "time" : "date"
     const labelText = stringProp(view.values, "label")
     const current = asText(view.values.value)
-    const message = view.errors[0] ?? ""
+    const message = view.message ?? ""
     const boundMode = nextMode === "time" ? "time" : "date"
     const min = isoBound(view.values.min, boundMode)
     const max = isoBound(view.values.max, boundMode)
 
     applyAttrs(root, { ...view.dataAttrs, "data-a2ui-mode": nextMode })
-    root.invalid = invalidOf(view.valid)
+    root.invalid = view.invalid
     applyStyle(root, view.weightStyle)
 
     label.textContent = labelText
@@ -80,7 +80,7 @@ export const A2uiDateTimeInput: A2uiComponentRenderer = (ctx) => {
     if (control.value !== nextValue) control.value = nextValue
 
     // 日期 / 时间控件的聚焦环固定画 --ui-ring 实心色，会把 1px 红边淹掉；这里把环染红。
-    applyInvalidStyle(control, invalidOf(view.valid))
+    applyInvalidStyle(control, view.invalid)
 
     setErrorMessage(error, message)
   }

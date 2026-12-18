@@ -5,7 +5,7 @@ import { TimeInput } from "@ui-sdk/angular/time-input"
 import { stringProp } from "@ui-sdk-a2ui/core"
 import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { A2uiAttrs } from "../attrs"
-import { asBoolean, asText, invalidFieldStyle, invalidOf, isoBound, writeBack } from "@ui-sdk-a2ui/core"
+import { asBoolean, asText, invalidFieldStyle, isoBound, writeBack } from "@ui-sdk-a2ui/core"
 import { weightStyle } from "@ui-sdk-a2ui/core"
 import { errorSlotStyle } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
@@ -51,8 +51,8 @@ import { useA2uiNode } from "../reactive"
       }
 
       <div [style]="errorSlot">
-        @if (view.errors().length > 0) {
-          <div uiFieldError>{{ view.errors()[0] }}</div>
+        @if (view.message()) {
+          <div uiFieldError>{{ view.message() }}</div>
         }
       </div>
     </div>
@@ -80,7 +80,7 @@ export class A2uiDateTimeInput {
     }
   })
 
-  protected readonly invalid = computed(() => invalidOf(this.view.valid()))
+  protected readonly invalid = computed(() => this.view.invalid())
 
   /** `@checks` 失败时要补到部件上的红边 / 淡红环（日期 / 时间控件的聚焦环会盖掉红边）。 */
   protected readonly invalidStyle = computed(() => invalidFieldStyle(this.invalid()))

@@ -137,6 +137,11 @@ core's `mediaFallbackStateOf()` so the payload is identical across frameworks. R
 2. **Literal props have no setter.** `set()` returns `false` instead of pretending to be writable.
 3. **`@checks` is never translated into `required` / `pattern`.** web_core's binder evaluates it in JS
    and injects `isValid` / `validationErrors`, which the form components wire to `Field`'s `invalid` and `FieldError`.
+   The result then passes through `revealOf(validation, touched, value)` from `@ui-sdk-a2ui/core`:
+   nothing is shown while the value is valid, and nothing is shown until the user has written to the
+   field (`touched`, set inside `set()`) or the agent prefilled content — so a freshly generated empty
+   form is not painted red. An agent-prefilled value that fails checks still shows immediately.
+   Submit-time validation is the agent's call; the renderer only reports per-field state.
 
 ## Catalog
 

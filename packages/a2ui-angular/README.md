@@ -155,7 +155,10 @@ action 本身不带业务返回值，结果由 agent 用 `updateDataModel` 写�
 1. 所有可编辑值都从 dataModel 读、经 `set(path, value)` 写回，组件不保留本地副本。
 2. 字面量属性没有 setter：`set()` 返回 `false`，部件保持原值。
 3. `@checks` 由 web_core 的绑定器求值，不翻译成 `required` / `pattern`；结果通过
-   `isValid` / `validationErrors` 进 `Field` + `FieldError`。
+   `isValid` / `validationErrors` 进 `Field` + `FieldError`。但求值结果先过一道
+   `revealOf(validation, touched, value)`：用户没写过这个字段（节点视图的 `touched`，在
+   `set()` 写回时置位）、agent 也没预填内容时不显示，空表单开局不会整屏红；agent 预填了
+   非空但不合法的值仍立刻提示。`valid` / `errors` 保留原始结果，提交级校验由 agent 判断。
 
 ## 样式
 

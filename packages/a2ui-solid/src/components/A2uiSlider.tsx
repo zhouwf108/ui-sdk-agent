@@ -3,7 +3,7 @@ import type { JSX } from "@solidjs/web"
 import { Field, FieldError, FieldLabel } from "@ui-sdk/solid/field"
 import { Slider, SliderControl, SliderIndicator, SliderThumb, SliderTrack, SliderValue } from "@ui-sdk/solid/slider"
 import { numberProp, stringProp } from "@ui-sdk-a2ui/core"
-import { asNumber, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
+import { asNumber, writeBack } from "@ui-sdk-a2ui/core"
 import { errorSlotStyle } from "../layout"
 import { createA2uiNode } from "../reactive"
 import type { A2uiNodeProps } from "../types"
@@ -67,7 +67,7 @@ export function A2uiSlider(props: A2uiNodeProps) {
   })
 
   return (
-    <Field {...view.dataAttrs()} invalid={invalidOf(view.valid())} style={view.weightStyle()}>
+    <Field {...view.dataAttrs()} invalid={view.invalid()} style={view.weightStyle()}>
       <Show when={label()}>{(name) => <FieldLabel>{name()}</FieldLabel>}</Show>
 
       <Slider
@@ -88,8 +88,8 @@ export function A2uiSlider(props: A2uiNodeProps) {
       </Slider>
 
       <div style={errorSlotStyle()}>
-        <Show when={view.errors().length > 0}>
-          <FieldError>{view.errors()[0]}</FieldError>
+        <Show when={view.message()}>
+          <FieldError>{view.message()}</FieldError>
         </Show>
       </div>
     </Field>

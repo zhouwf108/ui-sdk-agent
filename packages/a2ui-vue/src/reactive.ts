@@ -5,7 +5,7 @@ import { effect, getValue, peekValue } from "@ui-sdk-a2ui/core"
 import { childNodeOf, childNodesOf, MAX_RENDER_DEPTH } from "@ui-sdk-a2ui/core"
 import { readNodeProps } from "@ui-sdk-a2ui/core"
 import type { A2uiAccessibility, A2uiProps, A2uiValidationResult, ResolvedNodeProps, Unsubscribe } from "@ui-sdk-a2ui/core"
-import { accessibilityOf, ariaAttributesOf, validationOf } from "@ui-sdk-a2ui/core"
+import { accessibilityOf, ariaAttributesOf, revealOf, validationOf } from "@ui-sdk-a2ui/core"
 import { useA2uiContext } from "./context"
 
 /** 递归深度，由 `ComponentHost` 逐层 provide，避免作为 prop 落到 DOM 上。 */
@@ -29,9 +29,16 @@ export interface A2uiNodeView {
   /** 写回 dataModel；字面量属性返回 `false`，不会静默生效。 */
   set: (key: string, value: unknown) => boolean
   accessibility: ComputedRef<A2uiAccessibility>
+  /** `@checks` 的原始结果，未经「该不该显示」过滤。 */
   valid: ComputedRef<boolean>
   errors: ComputedRef<string[]>
   results: ComputedRef<A2uiValidationResult[]>
+  /** 用户是否在这个节点上写过值：字段组件据此决定校验提示的时机。 */
+  touched: ComputedRef<boolean>
+  /** 此刻该显示的 invalid；没到该提示的时候是 `undefined`。 */
+  invalid: ComputedRef<true | undefined>
+  /** 此刻该显示的第一条错误文案。 */
+  message: ComputedRef<string | undefined>
 }
 
 /**
@@ -78,6 +85,10 @@ export function useA2uiNode(node: MaybeRefOrGetter<ComponentNode | undefined>): 
   })
 
   const values = computed(() => snapshot.value.values)
+  const validation = computed(() => validationOf(values.value))
+  /** 用户是否写过值：没写过就先不显示校验提示（协议没有 touched，这是渲染器决策）。 */
+  const touched = shallowRef(false)
+  const reveal = computed(() => revealOf(validation.value, touched.value, values.value.value))
 
   const dataAttrs = computed<Record<string, string>>(() => ({
     "data-a2ui-component": nodeType.value,
@@ -104,13 +115,17 @@ export function useA2uiNode(node: MaybeRefOrGetter<ComponentNode | undefined>): 
     set: (key, value) => {
       const setter = snapshot.value.setters[key]
       if (!setter) return false
+      touched.value = true
       setter(value)
       return true
     },
     accessibility: computed(() => accessibilityOf(snapshot.value.values)),
-    valid: computed(() => validationOf(snapshot.value.values).valid),
-    errors: computed(() => validationOf(snapshot.value.values).errors),
-    results: computed(() => validationOf(snapshot.value.values).results),
+    valid: computed(() => validation.value.valid),
+    errors: computed(() => validation.value.errors),
+    results: computed(() => validation.value.results),
+    touched: computed(() => touched.value),
+    invalid: computed(() => reveal.value.invalid),
+    message: computed(() => reveal.value.message),
   }
 }
 

@@ -8,7 +8,7 @@ import type {
   UiTextareaElement,
 } from "@ui-sdk/web/events"
 import { applyAttrs, applyInvalidStyle, applyStyle, mergeStyle, setErrorMessage, setHidden, uiElement } from "../dom"
-import { asText, cancelable, eventValue, invalidOf, writeBack } from "../inputs"
+import { asText, cancelable, eventValue, writeBack } from "../inputs"
 import type { A2uiComponentContext, A2uiComponentRenderer } from "../types"
 
 const VARIANTS = ["shortText", "longText", "number", "obscured"] as const
@@ -42,10 +42,10 @@ export const A2uiTextField: A2uiComponentRenderer = (ctx) => {
     const text = asText(view.values.value)
     const labelText = stringProp(view.values, "label")
     const placeholder = stringProp(view.values, "placeholder")
-    const message = view.errors[0] ?? ""
+    const message = view.message ?? ""
 
     applyAttrs(root, { ...view.dataAttrs, "data-a2ui-variant": next })
-    root.invalid = invalidOf(view.valid)
+    root.invalid = view.invalid
     applyStyle(root, view.weightStyle)
 
     label.textContent = labelText
@@ -66,7 +66,7 @@ export const A2uiTextField: A2uiComponentRenderer = (ctx) => {
     // 密码框补在 `ui-password-input` 盒子上（它就是底座画边框的那一层）。
     const bordered =
       next === "number" ? control.querySelector("input") : next === "obscured" ? control : null
-    applyInvalidStyle(bordered, invalidOf(view.valid))
+    applyInvalidStyle(bordered, view.invalid)
 
     setErrorMessage(error, message)
   }

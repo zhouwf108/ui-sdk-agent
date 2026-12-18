@@ -7,7 +7,7 @@ import { PasswordInput, PasswordInputControl } from "@ui-sdk/vue/password-input"
 import { Textarea } from "@ui-sdk/vue/textarea"
 import type { ComponentNode } from "@ui-sdk-a2ui/core"
 import { enumProp, stringProp } from "@ui-sdk-a2ui/core"
-import { asText, invalidOf, writeBack } from "@ui-sdk-a2ui/core"
+import { asText, writeBack } from "@ui-sdk-a2ui/core"
 import { useA2uiNode } from "../reactive"
 import { errorSlotStyle, invalidFieldStyle } from "../layout"
 
@@ -16,7 +16,7 @@ type Variant = (typeof VARIANTS)[number]
 
 const props = defineProps<{ node: ComponentNode }>()
 
-const { values, dataAttrs, ariaAttrs, weightStyle, set, valid, errors } = useA2uiNode(() => props.node)
+const { values, dataAttrs, ariaAttrs, weightStyle, set, invalid, message } = useA2uiNode(() => props.node)
 
 /** 常驻的错误槽：提示出现/消失时字段高度不变，同一行里的邻居不会被挤动。 */
 const errorSlot = errorSlotStyle()
@@ -26,8 +26,7 @@ const label = computed(() => stringProp(values.value, "label"))
 const placeholder = computed(() => stringProp(values.value, "placeholder"))
 const text = computed(() => asText(values.value.value))
 
-/** `@checks` 失败时的 invalid 状态，以及要补到部件上的红边 / 淡红环。 */
-const invalid = computed(() => invalidOf(valid.value))
+/** `@checks` 失败时补到部件上的红边 / 淡红环。`invalid` 已按交互时机过滤过。 */
 const invalidStyle = computed(() => invalidFieldStyle(invalid.value))
 
 /** `variant: "number"` 的 `value` 在协议里仍是字符串；这里只做边界转换，dataModel 保持字符串。 */
@@ -82,7 +81,7 @@ const onNumber = writeBack(set, "value", (next) => (next == null ? "" : String(n
     />
 
     <div :style="errorSlot">
-      <FieldError v-if="errors.length">{{ errors[0] }}</FieldError>
+      <FieldError v-if="message">{{ message }}</FieldError>
     </div>
   </Field>
 </template>
