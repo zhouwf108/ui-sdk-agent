@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
 import { A2uiSurface } from "@ui-sdk-a2ui/vue"
+import { Button } from "@ui-sdk/vue/button"
+import { Textarea } from "@ui-sdk/vue/textarea"
 import { useTypewriter } from "../../app/typewriter"
 import type { TypingTail } from "../../app/typewriter"
 import { GREETING, busy, sendMessage, turns } from "./chat"
@@ -171,41 +173,61 @@ function kb(bytes?: number): string {
 </script>
 
 <template>
-  <section class="chat">
-    <div ref="scroller" class="chat-scroll">
-      <article v-if="turns.length === 0" class="empty">
-        <h2>一句话，变成能操作的界面</h2>
-        <p>{{ GREETING }}</p>
-        <div class="empty-hints">
-          <button v-for="hint in suggestions" :key="hint" type="button" class="hint" @click="useSuggestion(hint)">
+  <section class="flex h-full min-h-0 flex-col">
+    <div ref="scroller" class="flex flex-1 flex-col gap-[18px] overflow-y-auto px-7 pb-3 pt-6">
+      <article v-if="turns.length === 0" class="m-auto max-w-[520px] text-center text-slate-600">
+        <h2 class="m-0 mb-2 text-xl font-semibold tracking-tight text-slate-900">一句话，变成能操作的界面</h2>
+        <p class="m-0 text-sm leading-7">{{ GREETING }}</p>
+        <div class="mt-5 flex flex-wrap justify-center gap-2">
+          <Button
+            v-for="hint in suggestions"
+            :key="hint"
+            class="h-auto rounded-full border-slate-200 bg-white px-3 py-1.5 text-[13px] font-normal text-slate-700 hover:border-brand-200 hover:bg-brand-50"
+            @click="useSuggestion(hint)"
+          >
             {{ hint }}
-          </button>
+          </Button>
         </div>
       </article>
 
-      <article v-for="turn in turns" :key="turn.id" class="turn" :data-role="turn.role">
-        <p v-if="turn.role === 'user'" class="bubble user">{{ turn.text }}</p>
+      <article
+        v-for="turn in turns"
+        :key="turn.id"
+        class="flex flex-col gap-2"
+        :class="turn.role === 'user' ? 'items-end' : 'items-stretch'"
+        :data-role="turn.role"
+      >
+        <p
+          v-if="turn.role === 'user'"
+          class="m-0 max-w-[78%] whitespace-pre-wrap rounded-[14px] bg-brand-600 px-3.5 py-2.5 text-sm leading-relaxed text-white"
+        >{{ turn.text }}</p>
 
-        <p v-else-if="turn.role === 'event'" class="event-line">{{ turn.text }}</p>
+        <p v-else-if="turn.role === 'event'" class="m-0 pl-0.5 text-xs text-slate-400">{{ turn.text }}</p>
 
-        <div v-else class="bubble assistant">
+        <div v-else class="flex flex-col gap-3 text-sm text-slate-900">
           <template v-for="(block, index) in turn.blocks" :key="index">
-            <p v-if="block.type === 'text'" class="answer">{{ blockText(turn, index, block.text) }}<span
+            <p v-if="block.type === 'text'" class="answer m-0 whitespace-pre-wrap">{{ blockText(turn, index, block.text) }}<span
                 v-if="isTypingBlock(turn, index)"
-                class="caret"
+                class="caret ml-0.5 inline-block h-[1em] w-0.5 animate-[caret-blink_1s_steps(1)_infinite] bg-brand-600 align-[-0.15em]"
               /></p>
-            <div v-else-if="block.type === 'surface'" class="surface">
+            <div v-else-if="block.type === 'surface'" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <A2uiSurface :surface-id="block.surfaceId" />
             </div>
-            <p v-else class="notice" :data-tone="block.tone">{{ block.text }}</p>
+            <p
+              v-else
+              class="m-0 rounded-lg bg-slate-100 px-3 py-2 text-[13px] text-slate-600 data-[tone=error]:border data-[tone=error]:border-red-200 data-[tone=error]:bg-red-50 data-[tone=error]:text-red-700"
+              :data-tone="block.tone"
+            >{{ block.text }}</p>
           </template>
 
-          <p v-if="showsActivity(turn)" class="activity">
-            <span class="dot" /><span class="dot" /><span class="dot" />
-            <span class="activity-text">{{ activityText(turn) }}</span>
+          <p v-if="showsActivity(turn)" class="m-0 flex h-[18px] items-center gap-1 text-xs tabular-nums text-slate-400">
+            <span class="size-1.5 rounded-full bg-brand-200 animate-[dot-pulse_1.1s_ease-in-out_infinite]" />
+            <span class="size-1.5 rounded-full bg-brand-200 animate-[dot-pulse_1.1s_ease-in-out_infinite] [animation-delay:150ms]" />
+            <span class="size-1.5 rounded-full bg-brand-200 animate-[dot-pulse_1.1s_ease-in-out_infinite] [animation-delay:300ms]" />
+            <span class="ml-1">{{ activityText(turn) }}</span>
           </p>
 
-          <p v-if="turn.status === 'done' && turn.model" class="turn-meta">
+          <p v-if="turn.status === 'done' && turn.model" class="m-0 text-[11px] tabular-nums text-slate-400">
             {{ turn.model }}
             <span v-if="turn.promptBytes"> · prompt {{ kb(turn.promptBytes) }}KB</span>
             <span v-if="turn.updates"> · 更新数据 {{ turn.updates }} 处</span>
@@ -214,259 +236,22 @@ function kb(bytes?: number): string {
       </article>
     </div>
 
-    <form class="composer" @submit.prevent="submit">
-      <textarea
-        v-model="draft"
+    <form class="flex items-end gap-2.5 border-t border-slate-200 bg-white px-7 pb-5 pt-3.5" @submit.prevent="submit">
+      <Textarea
+        v-model:value="draft"
         rows="2"
         placeholder="说需求，或者描述要改哪里…（Enter 发送，Shift+Enter 换行）"
         :disabled="busy"
+        class="min-h-[68px] flex-1 resize-none rounded-[10px] border-slate-200 px-3 py-2.5 text-sm leading-6 text-slate-900 placeholder:text-slate-400 focus-visible:border-brand-500 focus-visible:ring-[3px] focus-visible:ring-brand-600/10 focus-visible:outline-none"
         @keydown="onKeydown"
       />
-      <button type="submit" class="send" :disabled="busy || !draft.trim()">
+      <Button
+        type="submit"
+        :disabled="busy || !draft.trim()"
+        class="h-auto rounded-[10px] border-transparent bg-brand-600 px-4.5 py-2.5 text-sm font-medium text-white hover:bg-brand-500 disabled:bg-brand-200 disabled:text-white"
+      >
         {{ busy ? "生成中…" : "发送" }}
-      </button>
+      </Button>
     </form>
   </section>
 </template>
-
-<style scoped>
-.chat {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  height: 100%;
-}
-
-.chat-scroll {
-  flex: 1;
-  overflow-y: auto;
-  padding: 24px 28px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-
-.empty {
-  margin: auto;
-  max-width: 520px;
-  text-align: center;
-  color: #4b5563;
-}
-
-.empty h2 {
-  margin: 0 0 8px;
-  font-size: 20px;
-  color: #111827;
-  letter-spacing: -0.01em;
-}
-
-.empty p {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.7;
-}
-
-.empty-hints {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: center;
-  margin-top: 20px;
-}
-
-.hint {
-  padding: 7px 12px;
-  border: 1px solid #e5e7eb;
-  border-radius: 999px;
-  background: #fff;
-  color: #374151;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.hint:hover {
-  border-color: #c7d2fe;
-  background: #f5f7ff;
-}
-
-.turn {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.turn[data-role="user"] {
-  align-items: flex-end;
-}
-
-.bubble {
-  max-width: 100%;
-  border-radius: 14px;
-  font-size: 14px;
-  line-height: 1.65;
-}
-
-.bubble.user {
-  padding: 10px 14px;
-  background: #4f46e5;
-  color: #fff;
-  max-width: 78%;
-  white-space: pre-wrap;
-}
-
-.bubble.assistant {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  color: #111827;
-}
-
-.answer {
-  margin: 0;
-  white-space: pre-wrap;
-}
-
-/* 正在逐字显示的那段末尾的光标：让"还在写"这件事在字与字之间也看得出来。 */
-.caret {
-  display: inline-block;
-  width: 2px;
-  height: 1em;
-  margin-left: 2px;
-  vertical-align: -0.15em;
-  background: #4f46e5;
-  animation: caret-blink 1s steps(1) infinite;
-}
-
-@keyframes caret-blink {
-  0%,
-  50% {
-    opacity: 1;
-  }
-  50.01%,
-  100% {
-    opacity: 0;
-  }
-}
-
-.surface {
-  padding: 16px 18px;
-  border: 1px solid #e5e7eb;
-  border-radius: 14px;
-  background: #fff;
-  box-shadow: 0 1px 2px rgb(17 24 39 / 4%);
-}
-
-.notice {
-  margin: 0;
-  padding: 8px 12px;
-  border-radius: 8px;
-  font-size: 13px;
-  background: #f3f4f6;
-  color: #4b5563;
-}
-
-.notice[data-tone="error"] {
-  background: #fef2f2;
-  color: #b91c1c;
-  border: 1px solid #fecaca;
-}
-
-.event-line {
-  margin: 0;
-  font-size: 12px;
-  color: #9ca3af;
-  padding-left: 2px;
-}
-
-.turn-meta {
-  margin: 0;
-  font-size: 11px;
-  color: #9ca3af;
-  font-variant-numeric: tabular-nums;
-}
-
-.activity {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  margin: 0;
-  height: 18px;
-  font-size: 12px;
-  color: #9ca3af;
-  font-variant-numeric: tabular-nums;
-}
-
-.activity-text {
-  margin-left: 4px;
-}
-
-.dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #c7d2fe;
-  animation: pulse 1.1s ease-in-out infinite;
-}
-
-.dot:nth-child(2) {
-  animation-delay: 0.15s;
-}
-
-.dot:nth-child(3) {
-  animation-delay: 0.3s;
-}
-
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 0.35;
-    transform: translateY(0);
-  }
-  50% {
-    opacity: 1;
-    transform: translateY(-2px);
-  }
-}
-
-.composer {
-  display: flex;
-  gap: 10px;
-  align-items: flex-end;
-  padding: 14px 28px 20px;
-  border-top: 1px solid #eef0f3;
-  background: #fff;
-}
-
-.composer textarea {
-  flex: 1;
-  resize: none;
-  padding: 10px 12px;
-  border: 1px solid #e5e7eb;
-  border-radius: 10px;
-  font: inherit;
-  font-size: 14px;
-  line-height: 1.5;
-  outline: none;
-}
-
-.composer textarea:focus {
-  border-color: #a5b4fc;
-  box-shadow: 0 0 0 3px rgb(79 70 229 / 10%);
-}
-
-.send {
-  padding: 10px 18px;
-  border: none;
-  border-radius: 10px;
-  background: #4f46e5;
-  color: #fff;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.send:disabled {
-  background: #c7d2fe;
-  cursor: not-allowed;
-}
-</style>

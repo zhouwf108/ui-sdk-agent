@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue"
+import { Button } from "@ui-sdk/vue/button"
 import { trace, traceClear } from "./trace"
 import type { TraceEntry } from "./trace"
 
@@ -8,6 +9,9 @@ import type { TraceEntry } from "./trace"
  *
  * 这是"试验台"的核心价值 —— 一次对话到底发了几次请求、prompt 多大、走了哪个模型、
  * 服务端回了什么，全在这一列里，不用开 devtools。
+ *
+ * 每一行都是 `@ui-sdk/vue` 的 Button，不是手写的 div：后面接 driver 时，agent 展开一条记录、
+ * 清空面板都走真实控件，`createAgent().snapshot()` 里看得见。
  */
 const open = ref<number | null>(null)
 
@@ -33,173 +37,50 @@ function pretty(payload: unknown): string {
 </script>
 
 <template>
-  <section class="trace">
-    <header class="trace-head">
-      <h3>运行记录 <span class="count">{{ trace.length }}</span></h3>
-      <button type="button" class="ghost" @click="traceClear">清空</button>
+  <section class="flex flex-col gap-2.5">
+    <header class="flex items-center justify-between">
+      <h3 class="m-0 text-[13px] font-semibold text-slate-700">
+        运行记录 <span class="font-normal text-slate-400">{{ trace.length }}</span>
+      </h3>
+      <Button
+        class="h-auto rounded-lg border-0 bg-transparent px-1.5 py-0.5 text-xs font-normal text-slate-500 hover:bg-slate-50"
+        @click="traceClear"
+      >
+        清空
+      </Button>
     </header>
 
-    <p v-if="trace.length === 0" class="muted">
+    <p v-if="trace.length === 0" class="m-0 text-xs leading-6 text-slate-400">
       还没有请求。发一句话，这里会出现 chat（模型生成）与 action / agent-function（界面回传）。
     </p>
 
-    <ul v-else class="trace-list">
-      <li v-for="entry in trace" :key="entry.id" :data-status="entry.status">
-        <button type="button" class="row" @click="toggle(entry)">
-          <span class="dot" />
-          <span class="kind">{{ entry.kind }}</span>
-          <span class="label">{{ entry.label }}</span>
-          <span class="duration">{{ entry.durationMs === undefined ? "…" : `${entry.durationMs}ms` }}</span>
-        </button>
-        <p class="summary">{{ entry.summary }}</p>
-        <div v-if="open === entry.id" class="payload">
-          <p class="time">{{ time(entry.at) }}</p>
-          <pre v-if="entry.payload !== undefined">{{ pretty(entry.payload) }}</pre>
+    <ul v-else class="m-0 flex list-none flex-col gap-1.5 p-0">
+      <li
+        v-for="entry in trace"
+        :key="entry.id"
+        class="group rounded-lg border border-slate-200 bg-white px-2 py-1.5"
+        :data-status="entry.status"
+      >
+        <Button
+          class="flex h-auto w-full items-center justify-start gap-1.5 rounded-none border-0 bg-transparent px-0 py-0 text-left text-xs font-normal text-slate-700 hover:bg-transparent"
+          @click="toggle(entry)"
+        >
+          <span
+            class="size-1.5 flex-none rounded-full bg-amber-500 group-data-[status=ok]:bg-emerald-500 group-data-[status=error]:bg-red-500"
+          />
+          <span class="flex-none rounded bg-slate-100 px-1.5 py-px text-[11px] text-slate-500">{{ entry.kind }}</span>
+          <span class="flex-1 truncate">{{ entry.label }}</span>
+          <span class="flex-none tabular-nums text-slate-400">{{ entry.durationMs === undefined ? "…" : `${entry.durationMs}ms` }}</span>
+        </Button>
+        <p class="mb-0 mt-[3px] truncate text-[11px] text-slate-400">{{ entry.summary }}</p>
+        <div v-if="open === entry.id" class="mt-1.5 border-t border-dashed border-slate-200 pt-1.5">
+          <p class="m-0 mb-1 text-[11px] text-slate-400">{{ time(entry.at) }}</p>
+          <pre
+            v-if="entry.payload !== undefined"
+            class="m-0 max-h-[220px] overflow-auto whitespace-pre-wrap break-all rounded-md bg-slate-50 p-2 text-[11px] leading-normal"
+          >{{ pretty(entry.payload) }}</pre>
         </div>
       </li>
     </ul>
   </section>
 </template>
-
-<style scoped>
-.trace {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.trace-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.trace-head h3 {
-  margin: 0;
-  font-size: 13px;
-  color: #374151;
-}
-
-.count {
-  color: #9ca3af;
-  font-weight: 400;
-}
-
-.ghost {
-  border: none;
-  background: none;
-  color: #6b7280;
-  font-size: 12px;
-  cursor: pointer;
-  padding: 2px 4px;
-}
-
-.muted {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.6;
-  color: #9ca3af;
-}
-
-.trace-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.trace-list li {
-  border: 1px solid #eef0f3;
-  border-radius: 8px;
-  padding: 6px 8px;
-  background: #fff;
-}
-
-.row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  border: none;
-  background: none;
-  padding: 0;
-  cursor: pointer;
-  text-align: left;
-  font-size: 12px;
-  color: #374151;
-}
-
-.dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #f59e0b;
-  flex: none;
-}
-
-li[data-status="ok"] .dot {
-  background: #10b981;
-}
-
-li[data-status="error"] .dot {
-  background: #ef4444;
-}
-
-.kind {
-  font-size: 11px;
-  color: #6b7280;
-  background: #f3f4f6;
-  border-radius: 4px;
-  padding: 1px 5px;
-  flex: none;
-}
-
-.label {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.duration {
-  flex: none;
-  color: #9ca3af;
-  font-variant-numeric: tabular-nums;
-}
-
-.summary {
-  margin: 3px 0 0;
-  font-size: 11px;
-  color: #9ca3af;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.payload {
-  margin-top: 6px;
-  border-top: 1px dashed #eef0f3;
-  padding-top: 6px;
-}
-
-.time {
-  margin: 0 0 4px;
-  font-size: 11px;
-  color: #9ca3af;
-}
-
-pre {
-  margin: 0;
-  max-height: 220px;
-  overflow: auto;
-  font-size: 11px;
-  line-height: 1.5;
-  background: #f9fafb;
-  border-radius: 6px;
-  padding: 8px;
-  white-space: pre-wrap;
-  word-break: break-all;
-}
-</style>
