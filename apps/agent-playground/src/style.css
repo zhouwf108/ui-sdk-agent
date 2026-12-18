@@ -1,43 +1,84 @@
-/* ui-sdk 的部件只出结构，颜色 / 边框 / 间距都在 web.css 里。
-   不引这一条，表单和按钮就会退化成原生 input / button 的样子（截图里那样）。
-   第一行先声明 `ui-sdk` 层，第二行把组件样式放进该层，于是本文件里未分层的手写样式照样压得住它。 */
+/* 全局样式：Tailwind 在前，ui-sdk 的默认皮肤在后。
+ *
+ * ui-sdk 的部件是 **unstyled** 的（官方 installation 文档：components are unstyled, style them with
+ * your app's CSS or Tailwind），所以外壳直接用 Tailwind 写。`web.css` 是它自带的默认皮肤，只给
+ * A2UI 渲染出来的那批部件用；放进 `layer(components)` 之后，Tailwind 的 utilities 压得住它，
+ * 而 `layer.css` 里那几条「关闭的弹层要隐藏」之类的必需样式仍然生效。
+ * 顺序与 `apps/web` 一致，不要调换。
+ */
 @import "@ui-sdk/core/layer.css";
+@import "tailwindcss";
 @import "@ui-sdk/core/web.css" layer(components);
 
-:root {
-  /* 组件 token 用 light-dark() 取色，不写死就会跟着系统的深色模式翻过去。 */
-  color-scheme: light;
-  /* web.css 出厂的 --ui-radius 是 0（直角）；六个 a2ui demo 都覆盖成 0.6rem，
-     这里跟上，否则 surface 里的输入框 / 按钮会和卡片、对话气泡的圆角打架。 */
-  --ui-radius: 0.6rem;
-  font-family:
-    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
-    sans-serif;
-  color: #111827;
-  background: #f6f7f9;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
+@theme {
+  /* 与原来手写版本同一个品牌色（indigo-600）。surface 内的主按钮走的是 web.css 的
+     `--ui-primary`，两边取值一样，外壳和界面块才像同一个产品。 */
+  --color-brand-50: #eef2ff;
+  --color-brand-100: #e2e8ff;
+  --color-brand-200: #c7d2fe;
+  --color-brand-500: #6366f1;
+  --color-brand-600: #4f46e5;
+  --color-brand-700: #4338ca;
 }
 
-* {
-  box-sizing: border-box;
+/* 打字机光标与「正在生成」的三个点：节奏是实测调出来的，Tailwind 自带的 animate-* 对不上。 */
+@keyframes caret-blink {
+  0%,
+  50% {
+    opacity: 1;
+  }
+
+  50.01%,
+  100% {
+    opacity: 0;
+  }
 }
 
-html,
-body,
-#app {
-  margin: 0;
-  height: 100%;
+@keyframes dot-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+
+  50% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
 }
 
-button,
-input,
-select,
-textarea {
-  font-family: inherit;
-}
+@layer base {
+  :root {
+    /* 组件 token 用 light-dark() 取色，不写死就会跟着系统的深色模式翻过去。 */
+    color-scheme: light;
+    /* web.css 出厂的 --ui-radius 是 0（直角）；六个 a2ui demo 都覆盖成 0.6rem，
+       这里跟上，否则 surface 里的输入框 / 按钮会和卡片、对话气泡的圆角打架。 */
+    --ui-radius: 0.6rem;
+  }
 
-/* A2UI 的 surface 由 @ui-sdk/vue 组件渲染，这里只约束它的外层容器。 */
-[data-a2ui-surface] {
-  min-width: 0;
+  html,
+  body,
+  #app {
+    height: 100%;
+    margin: 0;
+  }
+
+  body {
+    background: var(--color-slate-50);
+    color: var(--color-slate-900);
+    font-family:
+      "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB",
+      "Microsoft YaHei", sans-serif;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* 面板里的行内代码，出现频率高，统一在 base 里给一份；需要时 utilities 仍可覆盖。 */
+  code {
+    border-radius: 4px;
+    background: var(--color-brand-50);
+    padding: 1px 4px;
+    font-size: 11px;
+    color: var(--color-brand-700);
+  }
 }

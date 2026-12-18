@@ -1,3 +1,4 @@
+import tailwindcss from "@tailwindcss/vite"
 import vue from "@vitejs/plugin-vue"
 import { defineConfig } from "vitest/config"
 
@@ -15,7 +16,7 @@ import { defineConfig } from "vitest/config"
 const api = { target: "http://127.0.0.1:5181", changeOrigin: false, timeout: 120_000 }
 
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [vue(), tailwindcss()],
   server: { port: 5180, strictPort: true, proxy: { "/api": api } },
   preview: { port: 5180, strictPort: true, proxy: { "/api": api } },
   test: {
